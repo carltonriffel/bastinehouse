@@ -107,6 +107,9 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .card h3{margin:0 0 8px;font:600 14px var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 .opts{display:grid;gap:8px}
 .opt{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.segbtns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}.segbtns .btn{padding:6px 10px;font-size:12px}
+.sum b.warn,.note.warn{color:var(--warn)}
+input[type=range]{width:100%;accent-color:var(--accent,#e3a548)}
 select,input[type=number],input[type=text]{background:var(--bg);border:1px solid var(--line-2);border-radius:6px;padding:5px 8px;min-width:0;width:100%}
 input[type=number]{font-family:var(--mono);font-size:12.5px;text-align:right}
 
@@ -275,6 +278,7 @@ tfoot td{font-weight:600;border-bottom:0}
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 /* =====================================================================
    1. GEOMETRY FROM THE DRAWINGS  (plan coords, feet)
@@ -464,6 +468,7 @@ const COL = {stud:'#dcbf92',pt:'#87b285',plate:'#ccaa7a',header:'#c4864a',lvl:'#
    ===================================================================== */
 const DEFAULT_WASTE = {L:7,E:3,P:8,H:5,N:0};
 const state = {
+  site:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,op:0.85,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true,
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
@@ -1314,6 +1319,50 @@ const pslab=new THREE.Mesh(new THREE.BoxGeometry(26+2/12,0.5,8),concrete); pslab
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:'#121a21',roughness:1})); ground.rotation.x=-Math.PI/2; ground.position.y=-0.52; ground.receiveShadow=true; scene.add(ground);
 const grid=new THREE.GridHelper(160,80,'#22303c','#1a252f'); grid.position.y=-0.5; scene.add(grid);
 
+// ===================== SITE GRADE (survey CSV → TIN mesh) =====================
+// Survey points in feet: X east, Y north, Z elevation (Grounds.csv, 51 unique points). Path 1 (0,0)→(14.86,0) is the reference line.
+const SURVEY=[[0.0,0.0,0.0],[14.86,0.0,-0.99],[25.47,2.48,-1.66],[37.51,-8.45,-4.33],[45.0,-15.15,-5.44],[50.56,-14.11,-6.4],[54.42,-23.71,-7.28],[50.69,-30.44,-7.68],[34.79,-47.44,-5.27],[17.2,-57.48,-3.45],[-14.45,-75.77,-4.98],[-20.72,-58.29,-1.66],[-26.18,-37.7,2.4],[-33.19,-21.33,4.14],[-33.62,-2.51,3.92],[-37.04,15.61,3.29],[-39.18,33.44,2.4],[-40.94,44.11,1.63],[-39.34,61.38,-0.35],[-33.34,68.71,-2.37],[-19.95,73.04,-4.75],[-24.52,56.15,-1.69],[-21.03,46.27,-0.92],[-12.73,45.54,-1.74],[-11.48,57.24,-3.08],[-3.48,69.85,-6.19],[6.12,66.02,-6.4],[17.18,72.89,-8.3],[30.14,68.9,-8.44],[40.79,70.85,-9.47],[53.36,61.96,-9.39],[56.16,51.97,-8.43],[36.79,46.82,-7.39],[24.18,48.33,-6.42],[8.9,47.58,-4.72],[-3.28,48.38,-3.11],[-1.4,45.85,-2.58],[11.01,46.37,-3.11],[20.42,47.97,-4.05],[32.79,47.73,-4.19],[34.52,35.9,-4.14],[38.06,15.42,-3.98],[39.22,10.62,-4.55],[46.94,-4.72,-5.77],[71.68,-5.79,-9.21],[61.43,8.7,-7.72],[55.91,26.65,-7.39],[37.38,21.48,-6.63],[35.54,33.43,-6.86],[55.15,38.05,-7.7],[57.97,27.06,-7.52]];
+const SURVEY_REF=[[0,0,0],[14.86,0,-0.99]];
+function delaunay(P){                       // Bowyer–Watson on the XY plane; P = [[x,y,z],...]
+  const n=P.length, xs=P.map(p=>p[0]), ys=P.map(p=>p[1]), mx=Math.min(...xs), Mx=Math.max(...xs), my=Math.min(...ys), My=Math.max(...ys), d=Math.max(Mx-mx,My-my)*20, cx=(mx+Mx)/2, cy=(my+My)/2;
+  const V=P.map(p=>[p[0],p[1]]).concat([[cx-d,cy-d],[cx+d,cy-d],[cx,cy+d]]);
+  const circ=(a,b,c)=>{ const [ax,ay]=V[a],[bx,by]=V[b],[qx,qy]=V[c], D=2*(ax*(by-qy)+bx*(qy-ay)+qx*(ay-by));
+    const ux=((ax*ax+ay*ay)*(by-qy)+(bx*bx+by*by)*(qy-ay)+(qx*qx+qy*qy)*(ay-by))/D, uy=((ax*ax+ay*ay)*(qx-bx)+(bx*bx+by*by)*(ax-qx)+(qx*qx+qy*qy)*(bx-ax))/D; return [ux,uy,(ax-ux)**2+(ay-uy)**2]; };
+  let T=[[n,n+1,n+2,...circ(n,n+1,n+2)]];
+  for(let i=0;i<n;i++){ const [x,y]=V[i], bad=[], keep=[];
+    for(const t of T) ((x-t[3])**2+(y-t[4])**2<t[5]-1e-9?bad:keep).push(t);
+    const E=new Map(); for(const t of bad) for(const [a,b] of [[t[0],t[1]],[t[1],t[2]],[t[2],t[0]]]){ const k=a<b?a+','+b:b+','+a; E.set(k,E.has(k)?null:[a,b]); }
+    T=keep; for(const e of E.values()) if(e) T.push([e[0],e[1],i,...circ(e[0],e[1],i)]); }
+  return T.filter(t=>t[0]<n&&t[1]<n&&t[2]<n).map(t=>t.slice(0,3));
+}
+const SITE_MAXEDGE=55;                      // drop long sliver triangles on the survey hull
+const SITE_TRI=delaunay(SURVEY).filter(([a,b,c])=>{ const L=(i,j)=>Math.hypot(SURVEY[i][0]-SURVEY[j][0],SURVEY[i][1]-SURVEY[j][1]); return Math.max(L(a,b),L(b,c),L(c,a))<=SITE_MAXEDGE; });
+const siteGroup=new THREE.Group(); siteGroup.name='site'; scene.add(siteGroup);
+{ // local frame = survey frame mapped to three axes: (x, z, -y); the group transform places it against the house
+  const zs=SURVEY.map(p=>p[2]), zmin=Math.min(...zs), zmax=Math.max(...zs);
+  const pos=[], col=[], lo=new THREE.Color('#2f5d3a'), hi=new THREE.Color('#b9a16b'), c=new THREE.Color();
+  for(const p of SURVEY){ pos.push(p[0],p[2],-p[1]); c.copy(lo).lerp(hi,(p[2]-zmin)/((zmax-zmin)||1)); col.push(c.r,c.g,c.b); }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(SITE_TRI.flatMap(([a,b,c2])=>{ const A=SURVEY[a],B=SURVEY[b],C=SURVEY[c2]; return ((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))>0?[a,c2,b]:[a,b,c2]; })); geo.computeVertexNormals();
+  const smat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+  const surf=new THREE.Mesh(geo,smat); surf.receiveShadow=true; surf.name='siteSurface'; siteGroup.add(surf);
+  const wire=new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:'#7fa07f',transparent:true,opacity:0.25})); siteGroup.add(wire);
+  // 1' contours (every 5' heavier)
+  const seg1=[], seg5=[];
+  for(const [a,b,c2] of SITE_TRI){ const T=[SURVEY[a],SURVEY[b],SURVEY[c2]], z0=Math.min(...T.map(p=>p[2])), z1=Math.max(...T.map(p=>p[2]));
+    for(let L=Math.ceil(z0); L<=Math.floor(z1); L++){ const hits=[]; for(const [P,Q] of [[T[0],T[1]],[T[1],T[2]],[T[2],T[0]]]){ if((P[2]-L)*(Q[2]-L)<0||(P[2]===L&&Q[2]!==L)){ const t=(L-P[2])/(Q[2]-P[2]); hits.push([P[0]+t*(Q[0]-P[0]),P[1]+t*(Q[1]-P[1])]); } }
+      if(hits.length>=2){ const arr=L%5===0?seg5:seg1; arr.push(hits[0][0],L+0.04,-hits[0][1],hits[1][0],L+0.04,-hits[1][1]); } } }
+  const cl=(arr,color,op)=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3)); return new THREE.LineSegments(g,new THREE.LineBasicMaterial({color,transparent:true,opacity:op})); };
+  siteGroup.add(cl(seg1,'#d8e6c8',0.45)); siteGroup.add(cl(seg5,'#f2f7ea',0.9));
+  const pm=new THREE.InstancedMesh(new THREE.ConeGeometry(0.25,0.7,6),new THREE.MeshStandardMaterial({color:'#e8b04a'}),SURVEY.length), m4=new THREE.Matrix4();
+  SURVEY.forEach((p,i)=>{ m4.makeTranslation(p[0],p[2]+0.35,-p[1]); pm.setMatrixAt(i,m4); }); siteGroup.add(pm);
+  const rl=new THREE.BufferGeometry().setFromPoints(SURVEY_REF.map(p=>new THREE.Vector3(p[0],p[2]+0.08,-p[1]))); siteGroup.add(new THREE.Line(rl,new THREE.LineBasicMaterial({color:'#ff6b5a'})));
+  siteGroup.userData={surf,smat,zmin,zmax};
+}
+const tcSite=new TransformControls(persp,renderer.domElement); tcSite.attach(siteGroup); tcSite.setSize(0.9); scene.add(tcSite);
+tcSite.addEventListener('dragging-changed',e=>{ controls.enabled=!e.value; if(!e.value) siteFromGroup(true); });
+tcSite.addEventListener('objectChange',()=>siteFromGroup(false));
+
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 const matCache=new Map();
 function mat(color,op=1){ const k=color+'|'+op; if(!matCache.has(k)) matCache.set(k,new THREE.MeshStandardMaterial({color,roughness:0.82,metalness:0,transparent:op<1,opacity:op,side:op<1?THREE.DoubleSide:THREE.FrontSide,depthWrite:op>=1}));
@@ -1681,12 +1730,12 @@ function scheduleData(){
 // white-background snapshots of the 3D model for the cover and views sheet
 function snapView(dirName, ortho){
   const bg=scene.background, fog=scene.fog, dv=dimsGroup.visible, mv=measGroup.visible, cv=cursorDot.visible, pv=prevLine.visible, gv=ground.visible, gr=grid.visible;
-  scene.background=new THREE.Color('#ffffff'); scene.fog=null; dimsGroup.visible=false; measGroup.visible=false; cursorDot.visible=false; prevLine.visible=false; ground.visible=false; grid.visible=false;
+  scene.background=new THREE.Color('#ffffff'); scene.fog=null; dimsGroup.visible=false; measGroup.visible=false; cursorDot.visible=false; prevLine.visible=false; ground.visible=false; grid.visible=false; tcSite.visible=false;
   const el=renderer.domElement, aspect=el.width/el.height, d=new THREE.Vector3(...VIEWS[dirName]).normalize(), tg=new THREE.Vector3(0,9,0);
   let c; if(ortho){ const halfW=(dirName==='left'||dirName==='right')?25:18, hh=Math.max(15, halfW/aspect)*1.08; tg.y=11.2; c=new THREE.OrthographicCamera(-hh*aspect,hh*aspect,hh,-hh,-500,500); } else { c=new THREE.PerspectiveCamera(36,aspect,0.5,600); }
   c.position.copy(tg).addScaledVector(d,ortho?150:78); c.lookAt(tg); c.updateProjectionMatrix();
   renderer.render(scene,c); const url=el.toDataURL('image/jpeg',0.92);
-  scene.background=bg; scene.fog=fog; dimsGroup.visible=dv; measGroup.visible=mv; cursorDot.visible=cv; prevLine.visible=pv; ground.visible=gv; grid.visible=gr; renderer.render(scene,cam);
+  scene.background=bg; scene.fog=fog; dimsGroup.visible=dv; measGroup.visible=mv; cursorDot.visible=cv; prevLine.visible=pv; ground.visible=gv; grid.visible=gr; tcSite.visible=state.site.vis&&state.site.tool!=='none'; renderer.render(scene,cam);
   return {url,aspect};
 }
 async function exportPdfSet(){
@@ -1841,6 +1890,7 @@ async function buildUSDZ(){
   scene.updateMatrixWorld(true);
   for(const L of LAYERS){ const g=groups[L.id]; if(!g.visible) continue;
     g.traverseVisible(o=>{ if(!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return; const c=new THREE.Mesh(o.geometry,o.userData.mat||o.material); c.matrixAutoUpdate=false; c.matrix.copy(o.matrixWorld); root.add(c); }); }
+  if(siteGroup.visible){ const sf=siteGroup.userData.surf, c=new THREE.Mesh(sf.geometry,new THREE.MeshStandardMaterial({color:'#5f7f4f',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(sf.matrixWorld); root.add(c); }
   root.updateMatrixWorld(true);
   const data=await new USDZExporter().parse(root,{quickLookCompatible:true});
   return new Blob([data],{type:'model/vnd.usdz+zip'});
@@ -1864,7 +1914,7 @@ async function viewInAR(){
 }
 document.getElementById('b-ar').addEventListener('click',viewInAR);
 
-function loop(now){ requestAnimationFrame(loop); stepAnim(now); if(!anim) controls.update(); renderer.render(scene,cam); updateCube(); updateLabels(); updateMeasLabels(); }
+function loop(now){ requestAnimationFrame(loop); if(tcSite.camera!==cam) tcSite.camera=cam; stepAnim(now); if(!anim) controls.update(); renderer.render(scene,cam); updateCube(); updateLabels(); updateMeasLabels(); }
 
 /* =====================================================================
    9. PANEL UI
@@ -1877,6 +1927,62 @@ function measureText(L,c){ const m=c.meas; switch(L.basis){ case 'LF wall': retu
 function linesTable(lines){ if(!lines.length) return '<p class="note">No priced items.</p>';
   return `<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Unit</th><th class="n">Ext.</th></tr></thead><tbody>${lines.map(l=>`<tr><td>${esc(l.desc)}<small>${esc(l.uses)}</small></td><td class="n">${num(l.qty)} ${l.unit}</td><td class="n">${money2(l.uc)}</td><td class="n">${money(l.cost)}</td></tr>`).join('')}</tbody></table></div>`; }
 
+// ---- site grade placement ----
+const D2R=Math.PI/180;
+function applySite(save=true){ const S=state.site, g=siteGroup;
+  g.position.set(S.x-15, S.z, 14-S.y); g.rotation.set(0, S.rot*D2R, 0); g.visible=S.vis; g.userData.smat.opacity=S.op;
+  ground.visible=!S.vis; grid.visible=!S.vis;
+  const on=S.vis && S.tool!=='none'; tcSite.visible=on; tcSite.enabled=on;
+  if(on){ tcSite.setMode(S.tool); tcSite.showX=S.tool==='translate'; tcSite.showZ=S.tool==='translate'; tcSite.showY=true; }
+  if(save){ try{ const {tool,...keep}=S; localStorage.setItem('bastine.site',JSON.stringify(keep)); }catch(e){} }
+  siteReadout(); }
+function siteFromGroup(final){ const S=state.site, g=siteGroup; g.rotation.x=0; g.rotation.z=0;
+  S.x=+(g.position.x+15).toFixed(2); S.y=+(14-g.position.z).toFixed(2); S.z=+g.position.y.toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; S.rot=+r.toFixed(1);
+  for(const k of ['x','y','z','rot']){ const el=document.getElementById('site-'+k); if(el && document.activeElement!==el) el.value=S[k]; }
+  if(final) applySite(true); else siteReadout(); }
+function gradeAt(X,Y){ const S=state.site, t=S.rot*D2R, dx=X-S.x, dy=Y-S.y, x=dx*Math.cos(t)+dy*Math.sin(t), y=-dx*Math.sin(t)+dy*Math.cos(t);
+  for(const [a,b,c] of SITE_TRI){ const A=SURVEY[a],B=SURVEY[b],C=SURVEY[c], d=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);
+    const l1=((B[1]-C[1])*(x-C[0])+(C[0]-B[0])*(y-C[1]))/d, l2=((C[1]-A[1])*(x-C[0])+(A[0]-C[0])*(y-C[1]))/d, l3=1-l1-l2;
+    if(l1>=-1e-6&&l2>=-1e-6&&l3>=-1e-6) return l1*A[2]+l2*B[2]+l3*C[2]+S.z; }
+  return null; }
+function footprintSamples(){ const poly=[[0,0],[WD,0],[WD,BK],[14.5,BK],[14.5,DP],[0,DP]], out=[];
+  poly.forEach((p,i)=>{ const q=poly[(i+1)%poly.length], L=Math.hypot(q[0]-p[0],q[1]-p[1]), n=Math.max(1,Math.ceil(L)); for(let k=0;k<n;k++) out.push([p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]); });
+  return {poly,out}; }
+const CLEAR=8/12;                            // R317.1.2: wood framing/sheathing 8" above exposed earth (slab top = 0)
+function seatHouse(){ const {out}=footprintSamples(), g=out.map(([x,y])=>gradeAt(x,y)).filter(v=>v!==null); if(!g.length) return false;
+  state.site.z=+(state.site.z+(-CLEAR-Math.max(...g))).toFixed(2); applySite(true); siteFromGroup(false); return true; }
+function siteReadout(){ const el=document.getElementById('site-read'); if(!el) return; const S=state.site;
+  if(!S.vis){ el.innerHTML='<p class="note">Site grade hidden.</p>'; return; }
+  const {poly,out}=footprintSamples(), g=out.map(([x,y])=>gradeAt(x,y)), miss=g.filter(v=>v===null).length, ok=g.filter(v=>v!==null);
+  if(!ok.length){ el.innerHTML='<p class="note warn">The house footprint is off the surveyed area. Move the grade under the house.</p>'; return; }
+  const hi=Math.max(...ok), lo=Math.min(...ok), avg=ok.reduce((a,b)=>a+b,0)/ok.length, inch=v=>`${v>=0?'':'−'}${ftin(Math.abs(v))}`;
+  const corners=[['Front-left',0,0],['Front-right',WD,0],['Rear-right (bedroom)',WD,BK],['Rear-left (bedroom)',14.5,BK],['Rear-left (main)',0,DP]].map(([n,x,y])=>{ const z=gradeAt(x,y); return `<tr><td>${n}</td><td class="n">${z===null?'off survey':inch(z)}</td><td class="n">${z===null?'':ftin(-z)}</td></tr>`; }).join('');
+  const clr=-hi, okc=clr>=CLEAR-1/96;
+  el.innerHTML=`<div class="sum"><span>Grade under the footprint</span><b>${inch(lo)} to ${inch(hi)}</b>
+     <span>Fall across the footprint</span><b>${ftin(hi-lo)}</b>
+     <span>Slab above highest grade</span><b class="${okc?'':'warn'}">${clr>=0?ftin(clr):'−'+ftin(-clr)+' (buried)'}</b>
+     <span>Slab above lowest grade (exposed edge / fill)</span><b>${ftin(-lo)}</b>
+     <span>Average fill under slab</span><b>${ftin(Math.max(0,-avg))}</b></div>
+   <div class="tw"><table><thead><tr><th>Corner</th><th class="n">Grade vs slab</th><th class="n">Slab exposure</th></tr></thead><tbody>${corners}</tbody></table></div>
+   <p class="note">${okc?'Meets the 8" minimum between grade and wood framing at the high side.':'Under 8" at the high side: raise the slab or cut grade (R317.1.2 wants 8" from earth to wood framing; R404.1.6 wants 6" of foundation exposed where wood siding is used).'}${miss?` ${miss} footprint sample point(s) fall outside the survey.`:''} Slab top = 0 (top of the 1st floor plates' bearing).</p>`; }
+function siteCard(){ const S=state.site;
+  return `<div class="card" id="site-card"><div class="grp"><h3>Site grade (survey)</h3><button class="eye" data-sact="vis" aria-pressed="${S.vis}" aria-label="Show site grade">${S.vis?EYE_ON:EYE_OFF}</button></div>
+   <p class="note">${SURVEY.length} survey points from Grounds.csv, triangulated into a grade surface with 1' contours (heavy every 5'). Red line = the survey's reference line. Position the grade under the house, then seat the slab.</p>
+   <div class="opts">
+     <label class="opt" for="site-x">Survey origin X (ft →)<input id="site-x" type="number" step="0.25" value="${S.x}"></label>
+     <label class="opt" for="site-y">Survey origin Y (ft ↑ back)<input id="site-y" type="number" step="0.25" value="${S.y}"></label>
+     <label class="opt" for="site-z">Grade elevation shift (ft)<input id="site-z" type="number" step="0.05" value="${S.z}"></label>
+     <label class="opt" for="site-rot">Rotation (° CCW)<input id="site-rot" type="number" step="0.5" value="${S.rot}"></label>
+     <label class="opt" for="site-op">Opacity<input id="site-op" type="range" min="0.2" max="1" step="0.05" value="${S.op}"></label>
+   </div>
+   <div class="segbtns" role="group" aria-label="Drag in 3D">
+     <button class="btn${S.tool==='translate'?' pri':''}" data-sact="translate" title="Drag the arrows in 3D to move the grade along X, Y or Z">Move</button>
+     <button class="btn${S.tool==='rotate'?' pri':''}" data-sact="rotate" title="Drag the ring in 3D to spin the grade">Spin</button>
+     <button class="btn${S.tool==='none'?' pri':''}" data-sact="none">Lock</button>
+     <button class="btn" data-sact="seat" title="Shift the grade so the high side sits 8&quot; below the slab top">Seat slab 8" above high grade</button>
+     <button class="btn" data-sact="reset">Reset</button>
+   </div>
+   <div id="site-read"></div></div>`; }
 function renderLayers(){
   const c=COST;
   const stack=LAYERS.filter(L=>state.layers[L.id].inc && c.layers[L.id].total>0).map(L=>`<i style="width:${c.layers[L.id].total/(c.mat||1)*100}%;background:${L.color}" title="${esc(L.name)}"></i>`).join('');
@@ -1893,6 +1999,7 @@ function renderLayers(){
      <label class="opt" for="o-bd">Bedroom depth<select id="o-bd"><option value="11">11'-0" clear (owner sketch)</option><option value="10">10'-0" clear</option><option value="0">As drawn</option></select></label>
      <label class="opt" for="o-h">Headers<select id="o-h"><option value="auto">Built-up SYP, sized by span</option><option value="std">Built-up SYP, deepest that fits</option><option value="lvl">LVL headers</option></select></label>
    </div></div>
+   ${siteCard()}
    <div class="card"><h3>Package summary</h3>
      <div class="sum"><span>Lumber, trusses, panels & hardware (${state.market===1?'SE average':'×'+state.market.toFixed(2)})</span><b data-k="mat">${money(c.mat)}</b>
      <span>Sales tax ${state.tax}% on material</span><b data-k="tax">${money(c.tax)}</b>
@@ -1916,6 +2023,14 @@ function renderLayers(){
    <p class="note">Quantities include ${state.waste.L}% lumber cull allowance, ${state.waste.P}% panels, ${state.waste.E}% engineered. ${state.cutopt?`Dimensional lumber is cut-optimized (${num((COST.yield||0)*100,1)}% yield).`:'Short cuts are nested from 16-foot stock.'}</p>`;
   $('#o-bd').value=String(state.bedClear||0); $('#o-st').value=state.stair; $('#o-pp').value=String(state.porchPosts); $('#o-tp').value=String(state.patioPosts); $('#o-g').value=state.geo; $('#o-s').value=state.snap?'1':'0'; $('#o-c').value=state.cutopt?'1':'0'; $('#o-oc').value=String(state.extOC); $('#o-j').value=state.joist; $('#o-h').value=state.header;
 }
+$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!id.startsWith('site-')) return; const k=id.slice(5), v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; state.site[k]=v; applySite(true); });
+$('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[data-sact]'); if(!b) return; const a=b.dataset.sact, S=state.site;
+  if(a==='vis'){ S.vis=!S.vis; if(!S.vis) S.tool='none'; }
+  else if(a==='translate'||a==='rotate'||a==='none'){ S.tool=a; if(a!=='none') S.vis=true; }
+  else if(a==='seat'){ if(!seatHouse()){ alertNote('Move the grade under the house first.'); } }
+  else if(a==='reset'){ Object.assign(S,{x:0,y:0,z:0,rot:0,op:0.85,tool:'none'}); }
+  applySite(true); const card=document.getElementById('site-card'); if(card){ card.outerHTML=siteCard(); siteReadout(); } });
+function alertNote(t){ const el=document.getElementById('site-read'); if(el) el.insertAdjacentHTML('afterbegin',`<p class="note warn">${esc(t)}</p>`); }
 $('#tab-layers').addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='o-oc'){ state.extOC=+e.target.value; rebuild(); return; }
@@ -2003,7 +2118,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-rebuild(); renderPrices(); requestAnimationFrame(loop);
+rebuild(); renderPrices(); applySite(false); requestAnimationFrame(loop);
 window.__app={buildUSDZ,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
