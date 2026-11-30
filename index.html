@@ -107,7 +107,9 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .card h3{margin:0 0 8px;font:600 14px var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 .opts{display:grid;gap:8px}
 .opt{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
-.segbtns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}.segbtns .btn{padding:6px 10px;font-size:12px}
+.segbtns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+.dirtbox{border-top:1px solid var(--line-2);margin-top:6px;padding-top:8px}
+.segbtns .btn[disabled]{opacity:.45}.segbtns .btn{padding:6px 10px;font-size:12px}
 .sum b.warn,.note.warn{color:var(--warn)}
 input[type=range]{width:100%;accent-color:var(--accent,#e3a548)}
 select,input[type=number],input[type=text]{background:var(--bg);border:1px solid var(--line-2);border-radius:6px;padding:5px 8px;min-width:0;width:100%}
@@ -468,7 +470,7 @@ const COL = {stud:'#dcbf92',pt:'#87b285',plate:'#ccaa7a',header:'#c4864a',lvl:'#
    ===================================================================== */
 const DEFAULT_WASTE = {L:7,E:3,P:8,H:5,N:0};
 const state = {
-  site:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,op:0.85,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
+  site:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true,
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
@@ -1335,33 +1337,68 @@ function delaunay(P){                       // Bowyer–Watson on the XY plane; 
     T=keep; for(const e of E.values()) if(e) T.push([e[0],e[1],i,...circ(e[0],e[1],i)]); }
   return T.filter(t=>t[0]<n&&t[1]<n&&t[2]<n).map(t=>t.slice(0,3));
 }
-const SITE_MAXEDGE=55;                      // drop long sliver triangles on the survey hull
-const SITE_TRI=delaunay(SURVEY).filter(([a,b,c])=>{ const L=(i,j)=>Math.hypot(SURVEY[i][0]-SURVEY[j][0],SURVEY[i][1]-SURVEY[j][1]); return Math.max(L(a,b),L(b,c),L(c,a))<=SITE_MAXEDGE; });
+const SITE_TRI=delaunay(SURVEY);           // full survey hull (no gaps)
+function tinZ(x,y){ for(const [a,b,c] of SITE_TRI){ const A=SURVEY[a],B=SURVEY[b],C=SURVEY[c], d=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);
+    const l1=((B[1]-C[1])*(x-C[0])+(C[0]-B[0])*(y-C[1]))/d, l2=((C[1]-A[1])*(x-C[0])+(A[0]-C[0])*(y-C[1]))/d, l3=1-l1-l2;
+    if(l1>=-1e-6&&l2>=-1e-6&&l3>=-1e-6) return l1*A[2]+l2*B[2]+l3*C[2]; } return null; }
+// Editable grade: 1' grid in the survey frame. h0 = surveyed grade, d = earthwork (+fill / −cut)
+const GRID=(()=>{ const cs=1, xs=SURVEY.map(p=>p[0]), ys=SURVEY.map(p=>p[1]), x0=Math.floor(Math.min(...xs)), y0=Math.floor(Math.min(...ys)), nx=Math.ceil(Math.max(...xs))-x0+1, ny=Math.ceil(Math.max(...ys))-y0+1;
+  const N=nx*ny, h0=new Float32Array(N), m=new Uint8Array(N);
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const z=tinZ(x0+i*cs,y0+j*cs), k=j*nx+i; if(z!==null){ h0[k]=z; m[k]=1; } }
+  return {cs,x0,y0,nx,ny,N,h0,m,d:new Float32Array(N)}; })();
+try{ const sv=JSON.parse(localStorage.getItem('bastine.dirt')||'null'); if(sv&&sv.nx===GRID.nx&&sv.ny===GRID.ny) for(const [k,v] of sv.e) GRID.d[k]=v; }catch(e){}
 const siteGroup=new THREE.Group(); siteGroup.name='site'; scene.add(siteGroup);
-{ // local frame = survey frame mapped to three axes: (x, z, -y); the group transform places it against the house
-  const zs=SURVEY.map(p=>p[2]), zmin=Math.min(...zs), zmax=Math.max(...zs);
-  const pos=[], col=[], lo=new THREE.Color('#2f5d3a'), hi=new THREE.Color('#b9a16b'), c=new THREE.Color();
-  for(const p of SURVEY){ pos.push(p[0],p[2],-p[1]); c.copy(lo).lerp(hi,(p[2]-zmin)/((zmax-zmin)||1)); col.push(c.r,c.g,c.b); }
-  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  geo.setIndex(SITE_TRI.flatMap(([a,b,c2])=>{ const A=SURVEY[a],B=SURVEY[b],C=SURVEY[c2]; return ((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))>0?[a,c2,b]:[a,b,c2]; })); geo.computeVertexNormals();
+{ const {nx,ny,x0,y0,cs,h0,m}=GRID, zs=SURVEY.map(p=>p[2]);
+  const pos=new Float32Array(GRID.N*3), col=new Float32Array(GRID.N*3), idx=[];
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; pos[k*3]=x0+i*cs; pos[k*3+1]=m[k]?h0[k]+GRID.d[k]:0; pos[k*3+2]=-(y0+j*cs); }
+  for(let j=0;j<ny-1;j++) for(let i=0;i<nx-1;i++){ const a=j*nx+i, b=a+1, c=a+nx, d=c+1; if(m[a]&&m[b]&&m[c]&&m[d]) idx.push(a,b,c,b,d,c); else if(m[a]&&m[b]&&m[c]) idx.push(a,b,c); else if(m[b]&&m[d]&&m[c]) idx.push(b,d,c); else if(m[a]&&m[b]&&m[d]) idx.push(a,b,d); else if(m[a]&&m[d]&&m[c]) idx.push(a,d,c); }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.BufferAttribute(col,3)); geo.setIndex(idx); geo.computeVertexNormals();
   const smat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
   const surf=new THREE.Mesh(geo,smat); surf.receiveShadow=true; surf.name='siteSurface'; siteGroup.add(surf);
-  const wire=new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:'#7fa07f',transparent:true,opacity:0.25})); siteGroup.add(wire);
-  // 1' contours (every 5' heavier)
-  const seg1=[], seg5=[];
-  for(const [a,b,c2] of SITE_TRI){ const T=[SURVEY[a],SURVEY[b],SURVEY[c2]], z0=Math.min(...T.map(p=>p[2])), z1=Math.max(...T.map(p=>p[2]));
-    for(let L=Math.ceil(z0); L<=Math.floor(z1); L++){ const hits=[]; for(const [P,Q] of [[T[0],T[1]],[T[1],T[2]],[T[2],T[0]]]){ if((P[2]-L)*(Q[2]-L)<0||(P[2]===L&&Q[2]!==L)){ const t=(L-P[2])/(Q[2]-P[2]); hits.push([P[0]+t*(Q[0]-P[0]),P[1]+t*(Q[1]-P[1])]); } }
-      if(hits.length>=2){ const arr=L%5===0?seg5:seg1; arr.push(hits[0][0],L+0.04,-hits[0][1],hits[1][0],L+0.04,-hits[1][1]); } } }
-  const cl=(arr,color,op)=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3)); return new THREE.LineSegments(g,new THREE.LineBasicMaterial({color,transparent:true,opacity:op})); };
-  siteGroup.add(cl(seg1,'#d8e6c8',0.45)); siteGroup.add(cl(seg5,'#f2f7ea',0.9));
+  const c1=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#d8e6c8',transparent:true,opacity:0.45})), c5=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#f2f7ea',transparent:true,opacity:0.9}));
+  siteGroup.add(c1); siteGroup.add(c5);
   const pm=new THREE.InstancedMesh(new THREE.ConeGeometry(0.25,0.7,6),new THREE.MeshStandardMaterial({color:'#e8b04a'}),SURVEY.length), m4=new THREE.Matrix4();
   SURVEY.forEach((p,i)=>{ m4.makeTranslation(p[0],p[2]+0.35,-p[1]); pm.setMatrixAt(i,m4); }); siteGroup.add(pm);
   const rl=new THREE.BufferGeometry().setFromPoints(SURVEY_REF.map(p=>new THREE.Vector3(p[0],p[2]+0.08,-p[1]))); siteGroup.add(new THREE.Line(rl,new THREE.LineBasicMaterial({color:'#ff6b5a'})));
-  siteGroup.userData={surf,smat,zmin,zmax};
+  const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:48},(_,i)=>new THREE.Vector3(Math.cos(i/48*Math.PI*2),0,Math.sin(i/48*Math.PI*2)))),new THREE.LineBasicMaterial({color:'#ffd27a',depthTest:false,transparent:true}));
+  ring.visible=false; ring.renderOrder=10; siteGroup.add(ring);
+  const arrow=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:'#ffd27a',depthTest:false})); arrow.visible=false; arrow.renderOrder=10; siteGroup.add(arrow);
+  siteGroup.userData={surf,smat,c1,c5,ring,arrow,zmin:Math.min(...zs),zmax:Math.max(...zs)};
 }
+function siteColors(){ const {surf,zmin,zmax}=siteGroup.userData, col=surf.geometry.attributes.color, {h0,d,m,N}=GRID, cf=state.site.view==='cutfill';
+  const lo=new THREE.Color('#2f5d3a'), hi=new THREE.Color('#b9a16b'), cut=new THREE.Color('#d0603f'), fill=new THREE.Color('#4f8fd6'), zero=new THREE.Color('#5b6b58'), c=new THREE.Color();
+  for(let k=0;k<N;k++){ if(!m[k]) continue;
+    if(cf){ const v=d[k]; if(Math.abs(v)<0.02) c.copy(zero); else c.copy(zero).lerp(v>0?fill:cut,Math.min(1,0.35+Math.abs(v)/3)); }
+    else c.copy(lo).lerp(hi,Math.max(0,Math.min(1,(h0[k]+d[k]-zmin)/((zmax-zmin)||1))));
+    col.array[k*3]=c.r; col.array[k*3+1]=c.g; col.array[k*3+2]=c.b; }
+  col.needsUpdate=true; }
+function siteHeights(){ const pos=siteGroup.userData.surf.geometry.attributes.position, {h0,d,m,N}=GRID; for(let k=0;k<N;k++) if(m[k]) pos.array[k*3+1]=h0[k]+d[k]; pos.needsUpdate=true; siteGroup.userData.surf.geometry.computeVertexNormals(); siteGroup.userData.surf.geometry.computeBoundingSphere(); }
+function siteContours(){ const {nx,ny,x0,y0,cs,h0,d,m}=GRID, s1=[], s5=[], H=k=>h0[k]+d[k];
+  const tri=(P)=>{ const z0=Math.min(P[0][2],P[1][2],P[2][2]), z1=Math.max(P[0][2],P[1][2],P[2][2]);
+    for(let L=Math.ceil(z0); L<=Math.floor(z1); L++){ const hits=[]; for(const [A,B] of [[P[0],P[1]],[P[1],P[2]],[P[2],P[0]]]){ if((A[2]-L)*(B[2]-L)<0||(A[2]===L&&B[2]!==L)){ const t=(L-A[2])/(B[2]-A[2]); hits.push([A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])]); } }
+      if(hits.length>=2){ const arr=L%5===0?s5:s1; arr.push(hits[0][0],L+0.04,-hits[0][1],hits[1][0],L+0.04,-hits[1][1]); } } };
+  for(let j=0;j<ny-1;j++) for(let i=0;i<nx-1;i++){ const a=j*nx+i,b=a+1,c=a+nx,e=c+1; if(!(m[a]&&m[b]&&m[c]&&m[e])) continue; const X=x0+i*cs, Y=y0+j*cs;
+    tri([[X,Y,H(a)],[X+cs,Y,H(b)],[X,Y+cs,H(c)]]); tri([[X+cs,Y,H(b)],[X+cs,Y+cs,H(e)],[X,Y+cs,H(c)]]); }
+  const {c1,c5}=siteGroup.userData; c1.geometry.dispose(); c5.geometry.dispose();
+  c1.geometry=new THREE.BufferGeometry(); c1.geometry.setAttribute('position',new THREE.Float32BufferAttribute(s1,3));
+  c5.geometry=new THREE.BufferGeometry(); c5.geometry.setAttribute('position',new THREE.Float32BufferAttribute(s5,3)); }
 const tcSite=new TransformControls(persp,renderer.domElement); tcSite.attach(siteGroup); tcSite.setSize(0.9); scene.add(tcSite);
 tcSite.addEventListener('dragging-changed',e=>{ controls.enabled=!e.value; if(!e.value) siteFromGroup(true); });
 tcSite.addEventListener('objectChange',()=>siteFromGroup(false));
+let dirtActive=false, dirtStroke=null, dirtBusy=false; const dRay=new THREE.Raycaster(), dPtr=new THREE.Vector2();
+function dirtHit(e){ const r=renderer.domElement.getBoundingClientRect(); dPtr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1); dRay.setFromCamera(dPtr,cam);
+  const h=dRay.intersectObject(siteGroup.userData.surf,false)[0]; if(!h) return null; const lp=siteGroup.worldToLocal(h.point.clone()); return {x:lp.x,y:-lp.z,h:lp.y}; }
+function dirtRing(p){ const {ring}=siteGroup.userData; if(!p){ ring.visible=false; return; } ring.visible=true; ring.position.set(p.x,p.h+0.12,-p.y); ring.scale.setScalar(state.site.rad); }
+renderer.domElement.addEventListener('pointerdown',e=>{ if(!dirtActive||e.button!==0||e.altKey) return; const p=dirtHit(e); if(!p) return;
+  dirtSnap(); dirtStroke={a:p,last:p,mode:state.site.mode}; if(dirtStroke.mode!=='push'){ dirtDab(dirtStroke.mode,p.x,p.y); dirtRefresh(false); } },true);
+renderer.domElement.addEventListener('pointermove',e=>{ if(!dirtActive) return; const p=dirtHit(e); dirtRing(p); if(!dirtStroke||!p) return;
+  if(dirtStroke.mode==='push'){ const {arrow}=siteGroup.userData, A=dirtStroke.a; arrow.geometry.setFromPoints([new THREE.Vector3(A.x,A.h+0.3,-A.y),new THREE.Vector3(p.x,p.h+0.3,-p.y)]); arrow.visible=true; dirtStroke.last=p; return; }
+  if(Math.hypot(p.x-dirtStroke.last.x,p.y-dirtStroke.last.y)>=state.site.rad*0.5){ dirtDab(dirtStroke.mode,p.x,p.y); dirtStroke.last=p; dirtRefresh(false); } },true);
+renderer.domElement.addEventListener('pointerup',e=>{ if(!dirtStroke) return; const st=dirtStroke; dirtStroke=null; dirtBusy=true;
+  if(st.mode==='push'){ const p=dirtHit(e)||st.last; siteGroup.userData.arrow.visible=false; if(Math.hypot(p.x-st.a.x,p.y-st.a.y)>0.5){ const v=dirtPush(st.a.x,st.a.y,p.x,p.y); state.site.lastPush=v; } else { dirtUndo.pop(); dirtBusy=false; } }
+  dirtRefresh(true); },true);
+addEventListener('keydown',e=>{ if(e.key==='Alt'&&dirtActive) controls.enableRotate=true; });
+addEventListener('keyup',e=>{ if(e.key==='Alt'&&dirtActive) controls.enableRotate=false; });
 
 const boxGeo=new THREE.BoxGeometry(1,1,1);
 const matCache=new Map();
@@ -1464,7 +1501,7 @@ function updateCube(){ _m.extractRotation(cam.matrixWorldInverse); const e=_m.el
 /* ---------- picking ---------- */
 const ray=new THREE.Raycaster(); const ptr=new THREE.Vector2(); let selected=null, downXY=null;
 renderer.domElement.addEventListener('pointerdown',e=>{downXY=[e.clientX,e.clientY];});
-renderer.domElement.addEventListener('pointerup',e=>{ if(!downXY||Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>4) return;
+renderer.domElement.addEventListener('pointerup',e=>{ if(dirtBusy){ dirtBusy=false; return; } if(!downXY||Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>4) return;
   if(measuring){ measureClick(e); return; }
   const r=renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ptr,cam);
   const hits=ray.intersectObjects(meshes.filter(m=>m.parent.visible),false); select(hits[0]?.object||null); });
@@ -1932,7 +1969,7 @@ const D2R=Math.PI/180;
 function applySite(save=true){ const S=state.site, g=siteGroup;
   g.position.set(S.x-15, S.z, 14-S.y); g.rotation.set(0, S.rot*D2R, 0); g.visible=S.vis; g.userData.smat.opacity=S.op;
   ground.visible=!S.vis; grid.visible=!S.vis;
-  const on=S.vis && S.tool!=='none'; tcSite.visible=on; tcSite.enabled=on;
+  const on=S.vis && (S.tool==='translate'||S.tool==='rotate'); tcSite.visible=on; tcSite.enabled=on; siteColors(); dirtActive=S.vis&&S.tool==='dirt'; controls.enableRotate=!dirtActive; if(!dirtActive){ siteGroup.userData.ring.visible=false; siteGroup.userData.arrow.visible=false; }
   if(on){ tcSite.setMode(S.tool); tcSite.showX=S.tool==='translate'; tcSite.showZ=S.tool==='translate'; tcSite.showY=true; }
   if(save){ try{ const {tool,...keep}=S; localStorage.setItem('bastine.site',JSON.stringify(keep)); }catch(e){} }
   siteReadout(); }
@@ -1940,11 +1977,43 @@ function siteFromGroup(final){ const S=state.site, g=siteGroup; g.rotation.x=0; 
   S.x=+(g.position.x+15).toFixed(2); S.y=+(14-g.position.z).toFixed(2); S.z=+g.position.y.toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; S.rot=+r.toFixed(1);
   for(const k of ['x','y','z','rot']){ const el=document.getElementById('site-'+k); if(el && document.activeElement!==el) el.value=S[k]; }
   if(final) applySite(true); else siteReadout(); }
-function gradeAt(X,Y){ const S=state.site, t=S.rot*D2R, dx=X-S.x, dy=Y-S.y, x=dx*Math.cos(t)+dy*Math.sin(t), y=-dx*Math.sin(t)+dy*Math.cos(t);
-  for(const [a,b,c] of SITE_TRI){ const A=SURVEY[a],B=SURVEY[b],C=SURVEY[c], d=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);
-    const l1=((B[1]-C[1])*(x-C[0])+(C[0]-B[0])*(y-C[1]))/d, l2=((C[1]-A[1])*(x-C[0])+(A[0]-C[0])*(y-C[1]))/d, l3=1-l1-l2;
-    if(l1>=-1e-6&&l2>=-1e-6&&l3>=-1e-6) return l1*A[2]+l2*B[2]+l3*C[2]+S.z; }
-  return null; }
+const toLocal=(X,Y)=>{ const S=state.site, t=S.rot*D2R, dx=X-S.x, dy=Y-S.y; return [dx*Math.cos(t)+dy*Math.sin(t), -dx*Math.sin(t)+dy*Math.cos(t)]; };
+const siteToPlan=(x,y)=>{ const S=state.site, t=S.rot*D2R; return [S.x+x*Math.cos(t)-y*Math.sin(t), S.y+x*Math.sin(t)+y*Math.cos(t)]; };
+function gridZ(x,y){ const {x0,y0,cs,nx,ny,h0,d,m}=GRID, fi=(x-x0)/cs, fj=(y-y0)/cs, i=Math.floor(fi), j=Math.floor(fj); if(i<0||j<0||i>=nx-1||j>=ny-1) return null;
+  const a=j*nx+i, b=a+1, c=a+nx, e=c+1; if(!(m[a]&&m[b]&&m[c]&&m[e])) return null; const u=fi-i, v=fj-j, H=k=>h0[k]+d[k];
+  return (H(a)*(1-u)+H(b)*u)*(1-v)+(H(c)*(1-u)+H(e)*u)*v; }
+function gradeAt(X,Y){ const [x,y]=toLocal(X,Y), z=gridZ(x,y); return z===null?null:z+state.site.z; }
+// ---- earthwork (dirt tool) ----
+const dirtUndo=[];
+function dirtSnap(){ dirtUndo.push(GRID.d.slice()); if(dirtUndo.length>40) dirtUndo.shift(); }
+function dirtSave(){ try{ const e=[]; GRID.d.forEach((v,k)=>{ if(Math.abs(v)>=0.005) e.push([k,+v.toFixed(3)]); }); localStorage.setItem('bastine.dirt',JSON.stringify({nx:GRID.nx,ny:GRID.ny,e})); }catch(err){} }
+function dirtVolumes(){ const {d,m,N,cs}=GRID; let cut=0, fill=0; for(let k=0;k<N;k++){ if(!m[k]) continue; const v=d[k]*cs*cs; if(v>0) fill+=v; else cut-=v; } return {cut:cut/27, fill:fill/27}; }
+function brushCells(cx,cy,R){ const {x0,y0,cs,nx,ny,m}=GRID, out=[]; const i0=Math.max(0,Math.floor((cx-R-x0)/cs)), i1=Math.min(nx-1,Math.ceil((cx+R-x0)/cs)), j0=Math.max(0,Math.floor((cy-R-y0)/cs)), j1=Math.min(ny-1,Math.ceil((cy+R-y0)/cs));
+  for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const k=j*nx+i; if(!m[k]) continue; const r=Math.hypot(x0+i*cs-cx,y0+j*cs-cy); if(r<R) out.push([k,0.5*(1+Math.cos(Math.PI*r/R))]); } return out; }
+const dabYd=()=>state.site.inc*Math.PI*state.site.rad**2*(0.5-2/Math.PI**2)/27;   // volume of one brush dab on flat ground (cosine falloff)
+function dirtDab(mode,cx,cy){ const S=state.site, R=S.rad, inc=S.inc, cells=brushCells(cx,cy,R), {h0,d,nx}=GRID;
+  if(mode==='raise') for(const [k,w] of cells) d[k]+=inc*w;
+  else if(mode==='lower') for(const [k,w] of cells) d[k]-=inc*w;
+  else if(mode==='level'){ const t=S.target-S.z; for(const [k,w] of cells){ const h=h0[k]+d[k]; d[k]+=Math.max(-inc,Math.min(inc,t-h))*w; } }
+  else if(mode==='smooth'){ const H=k=>h0[k]+d[k], nv=cells.map(([k,w])=>{ let s2=0,n=0; for(const o of [-nx-1,-nx,-nx+1,-1,0,1,nx-1,nx,nx+1]){ const q=k+o; if(q>=0&&q<GRID.N&&GRID.m[q]){ s2+=H(q); n++; } } return [k,w,s2/n]; }); for(const [k,w,avg] of nv) d[k]+=(avg-H(k))*0.6*w; }
+  return cells; }
+function dirtPush(ax,ay,bx,by){ const S=state.site, R=S.rad, inc=S.inc, A=brushCells(ax,ay,R), B=brushCells(bx,by,R), {d,cs}=GRID; if(!A.length||!B.length) return 0;
+  let vol=0; for(const [k,w] of A){ d[k]-=inc*w; vol+=inc*w*cs*cs; } const wb=B.reduce((t,[,w])=>t+w,0); for(const [k,w] of B) d[k]+=vol/(cs*cs)/wb*w; return vol/27; }
+function dirtPad(){ dirtSnap(); GRID.d.set(padCompute(GRID.d,state.site.target-state.site.z)); dirtRefresh(true); }
+function dirtBalance(){ // shift the grade vs. the slab until the pad's cut and fill balance (overall net ≈ 0)
+  const S=state.site, base=GRID.d.slice(), net=Z=>{ const dd=padCompute(base,S.target-Z); let v=0; for(let k=0;k<GRID.N;k++) if(GRID.m[k]) v+=dd[k]; return v; };
+  let lo=S.z-25, hi=S.z+25; if(net(lo)<0||net(hi)>0) return false; for(let it=0;it<28;it++){ const mid=(lo+hi)/2; if(net(mid)>0) lo=mid; else hi=mid; }
+  dirtSnap(); S.z=+((lo+hi)/2).toFixed(2); GRID.d.set(padCompute(base,S.target-S.z)); applySite(true); siteFromGroup(false); dirtRefresh(true); return true; }
+function padCompute(base,t){ // level pad under the house + porch at the target, 2' apron, 3:1 slopes back to the existing (surveyed) grade
+  const polys=[[[0,0],[WD,0],[WD,BK],[14.5,BK],[14.5,DP],[0,DP]],[[1+11/12,-8],[WD-(1+11/12),-8],[WD-(1+11/12),0],[1+11/12,0]]];
+  const inPoly=(P,x,y)=>{ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [xi,yi]=P[i],[xj,yj]=P[j]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; };
+  const segD=(px,py,[ax,ay],[bx,by])=>{ const vx=bx-ax, vy=by-ay, u=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/(vx*vx+vy*vy))); return Math.hypot(px-ax-u*vx,py-ay-u*vy); };
+  const dist=(X,Y)=>Math.min(...polys.map(P=>inPoly(P,X,Y)?0:Math.min(...P.map((q,i)=>segD(X,Y,q,P[(i+1)%P.length])))));
+  const {x0,y0,cs,nx,ny,h0,m}=GRID, d=base.slice();
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; if(!m[k]) continue; const [X,Y]=siteToPlan(x0+i*cs,y0+j*cs), r=dist(X,Y)-2; if(r>40) continue;
+    const cur=h0[k]+d[k], want=r<=0?t:t+Math.max(-r/3,Math.min(r/3,cur-t)); if(r<=0||Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
+  return d; }
+function dirtRefresh(final){ siteHeights(); siteColors(); if(final){ siteContours(); dirtSave(); } siteReadout(); const ub=document.querySelector('[data-sact="undo"]'); if(ub) ub.disabled=!dirtUndo.length; }
 function footprintSamples(){ const poly=[[0,0],[WD,0],[WD,BK],[14.5,BK],[14.5,DP],[0,DP]], out=[];
   poly.forEach((p,i)=>{ const q=poly[(i+1)%poly.length], L=Math.hypot(q[0]-p[0],q[1]-p[1]), n=Math.max(1,Math.ceil(L)); for(let k=0;k<n;k++) out.push([p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]); });
   return {poly,out}; }
@@ -1962,9 +2031,14 @@ function siteReadout(){ const el=document.getElementById('site-read'); if(!el) r
      <span>Fall across the footprint</span><b>${ftin(hi-lo)}</b>
      <span>Slab above highest grade</span><b class="${okc?'':'warn'}">${clr>=0?ftin(clr):'−'+ftin(-clr)+' (buried)'}</b>
      <span>Slab above lowest grade (exposed edge / fill)</span><b>${ftin(-lo)}</b>
-     <span>Average fill under slab</span><b>${ftin(Math.max(0,-avg))}</b></div>
+     <span>Average slab height above grade</span><b>${ftin(Math.max(0,-avg))}</b></div>
    <div class="tw"><table><thead><tr><th>Corner</th><th class="n">Grade vs slab</th><th class="n">Slab exposure</th></tr></thead><tbody>${corners}</tbody></table></div>
+   ${earthHTML()}
    <p class="note">${okc?'Meets the 8" minimum between grade and wood framing at the high side.':'Under 8" at the high side: raise the slab or cut grade (R317.1.2 wants 8" from earth to wood framing; R404.1.6 wants 6" of foundation exposed where wood siding is used).'}${miss?` ${miss} footprint sample point(s) fall outside the survey.`:''} Slab top = 0 (top of the 1st floor plates' bearing).</p>`; }
+function earthHTML(){ const v=dirtVolumes(), net=v.fill-v.cut, f=x=>num(x,1);
+  return `<h3 style="margin:12px 0 6px">Earthwork vs. surveyed grade</h3><div class="sum"><span>Cut (dirt removed)</span><b>${f(v.cut)} yd³</b><span>Fill (dirt placed)</span><b>${f(v.fill)} yd³</b>
+    <span>Net</span><b class="${Math.abs(net)<0.5?'':'warn'}">${Math.abs(net)<0.5?'balanced':net>0?f(net)+' yd³ import':f(-net)+' yd³ export'}</b>
+    <span>One dab (${ftin(state.site.inc)} × ${ftin(state.site.rad)} brush)</span><b>≈ ${num(dabYd(),2)} yd³</b></div>`; }
 function siteCard(){ const S=state.site;
   return `<div class="card" id="site-card"><div class="grp"><h3>Site grade (survey)</h3><button class="eye" data-sact="vis" aria-pressed="${S.vis}" aria-label="Show site grade">${S.vis?EYE_ON:EYE_OFF}</button></div>
    <p class="note">${SURVEY.length} survey points from Grounds.csv, triangulated into a grade surface with 1' contours (heavy every 5'). Red line = the survey's reference line. Position the grade under the house, then seat the slab.</p>
@@ -1978,10 +2052,25 @@ function siteCard(){ const S=state.site;
    <div class="segbtns" role="group" aria-label="Drag in 3D">
      <button class="btn${S.tool==='translate'?' pri':''}" data-sact="translate" title="Drag the arrows in 3D to move the grade along X, Y or Z">Move</button>
      <button class="btn${S.tool==='rotate'?' pri':''}" data-sact="rotate" title="Drag the ring in 3D to spin the grade">Spin</button>
+     <button class="btn${S.tool==='dirt'?' pri':''}" data-sact="dirt" title="Push, raise, lower, level or smooth the grade with a brush">Dirt</button>
      <button class="btn${S.tool==='none'?' pri':''}" data-sact="none">Lock</button>
      <button class="btn" data-sact="seat" title="Shift the grade so the high side sits 8&quot; below the slab top">Seat slab 8" above high grade</button>
      <button class="btn" data-sact="reset">Reset</button>
    </div>
+   ${S.tool==='dirt'?`<div class="dirtbox"><p class="note">Click-drag on the grade. <b>Push</b>: drag from where you dig to where you dump (one increment of volume moves, balanced). <b>Raise / Lower / Level / Smooth</b>: each dab changes the grade by one increment under the brush. Hold Alt/Option and drag to orbit; right-drag pans.</p>
+     <div class="segbtns" role="group" aria-label="Dirt mode">${['push','raise','lower','level','smooth'].map(m=>`<button class="btn${S.mode===m?' pri':''}" data-sact="mode-${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+     <div class="opts">
+       <label class="opt" for="site-inc">Increment<select id="site-inc">${[[1/12,'1"'],[0.25,'3"'],[0.5,'6"'],[1,"1'"],[2,"2'"]].map(([v,t])=>`<option value="${v}"${Math.abs(S.inc-v)<1e-3?' selected':''}>${t}</option>`).join('')}</select></label>
+       <label class="opt" for="site-rad">Brush radius<select id="site-rad">${[2,4,8,12,20].map(v=>`<option value="${v}"${S.rad===v?' selected':''}>${v}'</option>`).join('')}</select></label>
+       <label class="opt" for="site-target">Level / pad grade (ft vs slab)<input id="site-target" type="number" step="0.05" value="${+S.target.toFixed(2)}"></label>
+     </div>
+     <div class="segbtns">
+       <button class="btn" data-sact="balance" title="Raise or lower the house against the grade until the pad needs no import or export (cut = fill)">Balanced pad (cut = fill)</button>
+       <button class="btn" data-sact="pad" title="Level the footprint + porch and a 2' apron to the pad grade, sloping 3:1 back to existing grade">Grade pad under house</button>
+       <button class="btn${S.view==='cutfill'?' pri':''}" data-sact="view">${S.view==='cutfill'?'Showing cut / fill':'Show cut / fill'}</button>
+       <button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button>
+       <button class="btn" data-sact="cleardirt">Restore survey grade</button>
+     </div></div>`:''}
    <div id="site-read"></div></div>`; }
 function renderLayers(){
   const c=COST;
@@ -2026,7 +2115,13 @@ function renderLayers(){
 $('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!id.startsWith('site-')) return; const k=id.slice(5), v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; state.site[k]=v; applySite(true); });
 $('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[data-sact]'); if(!b) return; const a=b.dataset.sact, S=state.site;
   if(a==='vis'){ S.vis=!S.vis; if(!S.vis) S.tool='none'; }
-  else if(a==='translate'||a==='rotate'||a==='none'){ S.tool=a; if(a!=='none') S.vis=true; }
+  else if(a==='translate'||a==='rotate'||a==='none'||a==='dirt'){ S.tool=a; if(a!=='none') S.vis=true; }
+  else if(a.startsWith('mode-')) S.mode=a.slice(5);
+  else if(a==='pad') dirtPad();
+  else if(a==='balance'){ if(!dirtBalance()) alertNote('Could not balance the pad within ±25 ft.'); }
+  else if(a==='view') S.view=S.view==='cutfill'?'elev':'cutfill';
+  else if(a==='undo'){ const u=dirtUndo.pop(); if(u){ GRID.d.set(u); dirtRefresh(true); } }
+  else if(a==='cleardirt'){ dirtSnap(); GRID.d.fill(0); dirtRefresh(true); }
   else if(a==='seat'){ if(!seatHouse()){ alertNote('Move the grade under the house first.'); } }
   else if(a==='reset'){ Object.assign(S,{x:0,y:0,z:0,rot:0,op:0.85,tool:'none'}); }
   applySite(true); const card=document.getElementById('site-card'); if(card){ card.outerHTML=siteCard(); siteReadout(); } });
@@ -2118,7 +2213,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-rebuild(); renderPrices(); applySite(false); requestAnimationFrame(loop);
+rebuild(); renderPrices(); siteHeights(); siteContours(); applySite(false); requestAnimationFrame(loop);
 window.__app={buildUSDZ,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
