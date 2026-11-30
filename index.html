@@ -108,6 +108,40 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .opts{display:grid;gap:8px}
 .opt{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
 .segbtns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+/* ---- property panel system ---- */
+.sec{background:var(--panel-2);border:1px solid var(--line);border-radius:10px}
+.sec>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;user-select:none}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary h3{margin:0;flex:1;font:600 13px var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sec>summary .chev{transform:rotate(-90deg)} .sec[open]>summary .chev{transform:none}
+.sec>.sb{padding:2px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
+.sub{font:600 10.5px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:6px 0 -2px;display:flex;align-items:center;gap:8px}
+.sub::after{content:"";flex:1;height:1px;background:var(--line)}
+.prow{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;min-height:30px}
+.prow>label,.prow>span.pl{font-size:12px;color:var(--muted);line-height:1.2}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line-2);border-radius:7px;padding:2px;gap:2px;min-width:0}
+.seg button{flex:1;min-width:0;background:none;border:0;border-radius:5px;padding:5px 6px;font:500 12px var(--sans,inherit);color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button:hover{color:var(--fg)} .seg button[aria-pressed="true"]{background:var(--panel);color:var(--fg);box-shadow:inset 0 0 0 1px var(--accent)}
+.seg.tool button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.stp{display:flex;align-items:stretch;background:var(--bg);border:1px solid var(--line-2);border-radius:7px;overflow:hidden}
+.stp button{background:none;border:0;width:28px;color:var(--muted);cursor:pointer;font:600 15px var(--mono)} .stp button:hover{color:var(--fg);background:var(--panel)}
+.stp input{border:0;border-radius:0;background:none;text-align:center;padding:5px 2px;width:100%}
+.stp .u{align-self:center;font:500 11px var(--mono);color:var(--dim);padding-right:6px}
+.sld{display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center} .sld output{font:500 12px var(--mono);color:var(--fg);text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line-2);border-radius:999px;padding:4px 10px 4px 8px;font-size:12px;color:var(--muted);cursor:pointer}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c,#888);opacity:.35} .chip[aria-pressed="true"]{color:var(--fg);border-color:var(--c,var(--accent))} .chip[aria-pressed="true"] i{opacity:1}
+.acts{display:flex;flex-wrap:wrap;gap:6px} .acts .btn{padding:6px 10px;font-size:11px;flex:1 1 auto} .acts .btn[disabled]{opacity:.4;cursor:default}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0}
+.tile span{display:block;font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b{display:block;font:600 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--fg);margin-top:1px} .tile b.warn{color:var(--warn)} .tile b.ok{color:var(--ok)}
+.hint{font-size:11.5px;color:var(--dim);margin:0}
+.minidet>summary{font-size:12px;color:var(--muted);cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}.minidet>summary::-webkit-details-marker{display:none}
+.minidet>summary::before{content:"▸";font-size:10px;transition:transform .15s}.minidet[open]>summary::before{transform:rotate(90deg)}
+.minidet>div{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.hidesel{display:none}
+.seg button{padding:5px 3px;font-size:11.5px} .stp input[type=number]{text-align:center}
 .dirtbox{border-top:1px solid var(--line-2);margin-top:6px;padding-top:8px}
 .segbtns .btn[disabled]{opacity:.45}.segbtns .btn{padding:6px 10px;font-size:12px}
 .sum b.warn,.note.warn{color:var(--warn)}
@@ -470,7 +504,7 @@ const COL = {stud:'#dcbf92',pt:'#87b285',plate:'#ccaa7a',header:'#c4864a',lvl:'#
    ===================================================================== */
 const DEFAULT_WASTE = {L:7,E:3,P:8,H:5,N:0};
 const state = {
-  site:(()=>{ const d={vis:true,x:null,y:0,z:0,rot:0,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev',front:'N',old:true}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
+  site:(()=>{ const d={vis:true,x:null,y:0,z:0,rot:0,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev',front:'N',old:true,contrast:1,cont:true}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   wall:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,fit:false,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.wall.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true,
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
@@ -1376,13 +1410,18 @@ const siteGroup=new THREE.Group(); siteGroup.name='site'; scene.add(siteGroup);
   const arrow=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:'#ffd27a',depthTest:false})); arrow.visible=false; arrow.renderOrder=10; siteGroup.add(arrow);
   siteGroup.userData={oldHouse:siteGroup.userData_old,surf,smat,c1,c5,ring,arrow,zmin:Math.min(...zs),zmax:Math.max(...zs)};
 }
-function siteColors(){ const {surf,zmin,zmax}=siteGroup.userData, col=surf.geometry.attributes.color, {h0,d,m,N}=GRID, cf=state.site.view==='cutfill';
-  const lo=new THREE.Color('#2f5d3a'), hi=new THREE.Color('#b9a16b'), cut=new THREE.Color('#d0603f'), fill=new THREE.Color('#4f8fd6'), zero=new THREE.Color('#5b6b58'), c=new THREE.Color();
+function siteColors(){ const {surf,zmin,zmax}=siteGroup.userData, col=surf.geometry.attributes.color, {h0,d,m,N}=GRID, S=state.site, cf=S.view==='cutfill', K=S.contrast||1;
+  // elevation ramp centred on the grade under the house; contrast narrows the band so small differences take more of the color range
+  const ramp=[[0,'#1f3d4a'],[0.3,'#2f6b45'],[0.55,'#8fae6d'],[0.78,'#c9b27a'],[1,'#8a5a3c']].map(([t,h])=>[t,new THREE.Color(h)]);
+  let zc=(zmin+zmax)/2; { const g=[]; for(const [x,y] of footprintSamples().out){ const z=gradeAt(x,y); if(z!==null) g.push(z-S.z); } if(g.length) zc=g.reduce((a,b)=>a+b,0)/g.length; }
+  const span=(zmax-zmin)/K, full=2/K;                                           // cut/fill reaches full color at 2'/contrast
+  const cut=new THREE.Color('#e0522f'), fill=new THREE.Color('#3f86e0'), zero=new THREE.Color('#56604f'), c=new THREE.Color();
+  const rc=t=>{ t=Math.max(0,Math.min(1,t)); for(let i=1;i<ramp.length;i++) if(t<=ramp[i][0]){ const [a,A]=ramp[i-1],[b,B]=ramp[i]; return c.copy(A).lerp(B,(t-a)/(b-a)); } return c.copy(ramp[ramp.length-1][1]); };
   for(let k=0;k<N;k++){ if(!m[k]) continue;
-    if(cf){ const v=d[k]; if(Math.abs(v)<0.02) c.copy(zero); else c.copy(zero).lerp(v>0?fill:cut,Math.min(1,0.35+Math.abs(v)/3)); }
-    else c.copy(lo).lerp(hi,Math.max(0,Math.min(1,(h0[k]+d[k]-zmin)/((zmax-zmin)||1))));
+    if(cf){ const v=d[k]; if(Math.abs(v)<0.01) c.copy(zero); else c.copy(zero).lerp(v>0?fill:cut,Math.min(1,0.25+0.75*Math.pow(Math.abs(v)/full,0.7))); }
+    else rc(0.5+(h0[k]+d[k]-zc)/span);
     col.array[k*3]=c.r; col.array[k*3+1]=c.g; col.array[k*3+2]=c.b; }
-  col.needsUpdate=true; }
+  col.needsUpdate=true; const {c1,c5}=siteGroup.userData; c1.visible=c5.visible=S.cont!==false; }
 function siteHeights(){ const pos=siteGroup.userData.surf.geometry.attributes.position, {h0,d,m,N}=GRID; for(let k=0;k<N;k++) if(m[k]) pos.array[k*3+1]=h0[k]+d[k]; pos.needsUpdate=true; siteGroup.userData.surf.geometry.computeVertexNormals(); siteGroup.userData.surf.geometry.computeBoundingSphere(); }
 function siteContours(){ const {nx,ny,x0,y0,cs,h0,d,m}=GRID, s1=[], s5=[], H=k=>h0[k]+d[k];
   const tri=(P)=>{ const z0=Math.min(P[0][2],P[1][2],P[2][2]), z1=Math.max(P[0][2],P[1][2],P[2][2]);
@@ -2049,24 +2088,19 @@ const CLEAR=8/12;                            // R317.1.2: wood framing/sheathing
 function seatHouse(){ const {out}=footprintSamples(), g=out.map(([x,y])=>gradeAt(x,y)).filter(v=>v!==null); if(!g.length) return false;
   state.site.z=+(state.site.z+(-CLEAR-Math.max(...g))).toFixed(2); applySite(true); siteFromGroup(false); return true; }
 function siteReadout(){ const el=document.getElementById('site-read'); if(!el) return; const S=state.site;
-  if(!S.vis){ el.innerHTML='<p class="note">Site grade hidden.</p>'; return; }
-  const {poly,out}=footprintSamples(), g=out.map(([x,y])=>gradeAt(x,y)), miss=g.filter(v=>v===null).length, ok=g.filter(v=>v!==null);
-  if(!ok.length){ el.innerHTML='<p class="note warn">The house footprint is off the surveyed area. Move the grade under the house.</p>'; return; }
-  const hi=Math.max(...ok), lo=Math.min(...ok), avg=ok.reduce((a,b)=>a+b,0)/ok.length, inch=v=>`${v>=0?'':'−'}${ftin(Math.abs(v))}`;
-  const corners=[['Front-left',0,0],['Front-right',WD,0],['Rear-right (bedroom)',WD,BK],['Rear-left (bedroom)',14.5,BK],['Rear-left (main)',0,DP]].map(([n,x,y])=>{ const z=gradeAt(x,y); return `<tr><td>${n}</td><td class="n">${z===null?'off survey':inch(z)}</td><td class="n">${z===null?'':ftin(-z)}</td></tr>`; }).join('');
-  const clr=-hi, okc=clr>=CLEAR-1/96;
-  el.innerHTML=`<div class="sum"><span>Grade under the footprint</span><b>${inch(lo)} to ${inch(hi)}</b>
-     <span>Fall across the footprint</span><b>${ftin(hi-lo)}</b>
-     <span>Slab above highest grade</span><b class="${okc?'':'warn'}">${clr>=0?ftin(clr):'−'+ftin(-clr)+' (buried)'}</b>
-     <span>Slab above lowest grade (exposed edge / fill)</span><b>${ftin(-lo)}</b>
-     <span>Average slab height above grade</span><b>${ftin(Math.max(0,-avg))}</b></div>
-   <div class="tw"><table><thead><tr><th>Corner</th><th class="n">Grade vs slab</th><th class="n">Slab exposure</th></tr></thead><tbody>${corners}</tbody></table></div>
-   ${earthHTML()}
-   <p class="note">${okc?'Meets the 8" minimum between grade and wood framing at the high side.':'Under 8" at the high side: raise the slab or cut grade (R317.1.2 wants 8" from earth to wood framing; R404.1.6 wants 6" of foundation exposed where wood siding is used).'}${miss?` ${miss} footprint sample point(s) fall outside the survey.`:''} Slab top = 0 (top of the 1st floor plates' bearing).</p>`; }
-function earthHTML(){ const v=dirtVolumes(), net=v.fill-v.cut, f=x=>num(x,1);
-  return `<h3 style="margin:12px 0 6px">Earthwork vs. surveyed grade</h3><div class="sum"><span>Cut (dirt removed)</span><b>${f(v.cut)} yd³</b><span>Fill (dirt placed)</span><b>${f(v.fill)} yd³</b>
-    <span>Net</span><b class="${Math.abs(net)<0.5?'':'warn'}">${Math.abs(net)<0.5?'balanced':net>0?f(net)+' yd³ import':f(-net)+' yd³ export'}</b>
-    <span>One dab (${ftin(state.site.inc)} × ${ftin(state.site.rad)} brush)</span><b>≈ ${num(dabYd(),2)} yd³</b></div>`; }
+  if(!S.vis){ el.innerHTML=''; return; }
+  const {out}=footprintSamples(), ok=out.map(([x,y])=>gradeAt(x,y)).filter(v=>v!==null);
+  if(!ok.length){ el.innerHTML='<p class="hint" style="color:var(--warn)">House is off the surveyed grade.</p>'; return; }
+  const hi=Math.max(...ok), lo=Math.min(...ok), clr=-hi, okc=clr>=CLEAR-1/96, v=dirtVolumes(), net=v.fill-v.cut, y=x=>num(x,1);
+  const corners=[['Front-left',0,0],['Front-right',WD,0],['Rear-right',WD,BK],['Bedroom rear-left',14.5,BK],['Rear-left',0,DP]].map(([n,x,y2])=>{ const z=gradeAt(x,y2); return `<tr><td>${n}</td><td class="n">${z===null?'—':ftin(Math.max(0,-z))}</td></tr>`; }).join('');
+  el.innerHTML=`<div class="tiles">
+      <div class="tile" title="Grade fall across the footprint"><span>Fall</span><b>${ftin(hi-lo)}</b></div>
+      <div class="tile" title="Slab above the highest grade (8&quot; min, R317.1.2)"><span>High side</span><b class="${okc?'ok':'warn'}">${clr>=0?ftin(clr):'−'+ftin(-clr)}</b></div>
+      <div class="tile" title="Slab above the lowest grade (exposed edge / fill)"><span>Low side</span><b>${ftin(-lo)}</b></div>
+      <div class="tile" title="Dirt removed vs. the surveyed grade"><span>Cut</span><b>${y(v.cut)} yd³</b></div>
+      <div class="tile" title="Dirt placed vs. the surveyed grade"><span>Fill</span><b>${y(v.fill)} yd³</b></div>
+      <div class="tile" title="Fill − cut"><span>Net</span><b class="${Math.abs(net)<0.5?'ok':''}">${Math.abs(net)<0.5?'Balanced':(net>0?'+':'−')+y(Math.abs(net))}</b></div></div>
+    <details class="minidet" ${state.open.has('corners')?'open':''} data-det="corners"><summary>Slab height at corners</summary><div><div class="tw"><table><tbody>${corners}</tbody></table></div>${S.tool==='dirt'?`<p class="hint">One dab ≈ ${num(dabYd(),2)} yd³</p>`:''}</div></details>`; }
 // ---- retaining wall placement (in the grade's survey frame) ----
 const wallLocal=p=>{ const W=state.wall, t=W.rot*D2R; return [W.x+p[0]*Math.cos(t)-p[1]*Math.sin(t), W.y+p[0]*Math.sin(t)+p[1]*Math.cos(t), p[2]+W.z]; };
 function wallFitZ(){ const W=state.wall, dz=[]; for(const p of WALLPTS){ const [x,y]=wallLocal(p), g=gridZ(x,y); if(g!==null) dz.push(g-p[2]); } if(!dz.length) return false; W.z=+(dz.reduce((a,b)=>a+b,0)/dz.length).toFixed(2); return true; }
@@ -2083,30 +2117,11 @@ function wallFromGroup(final){ const W=state.wall, g=wallGroup; g.rotation.x=0; 
   W.x=+g.position.x.toFixed(2); W.y=+(-g.position.z).toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; W.rot=+r.toFixed(1); if(W.fit && final) wallFitZ(); else W.z=+g.position.y.toFixed(2);
   for(const k of ['x','y','z','rot']){ const el=document.getElementById('wall-'+k); if(el && document.activeElement!==el) el.value=W[k]; }
   if(final) applyWall(true); else wallReadout(); }
-function wallReadout(){ const el=document.getElementById('wall-read'); if(!el) return; const W=state.wall;
-  let L=0; for(let i=0;i<WALLPTS.length-1;i++) L+=Math.hypot(WALLPTS[i+1][0]-WALLPTS[i][0],WALLPTS[i+1][1]-WALLPTS[i][1]);
-  const dz=[], hs=[]; for(const p of WALLPTS){ const [x,y,z]=wallLocal(p), g=gridZ(x,y); if(g!==null){ dz.push(z-g); } }
-  const S=state.site, zs=WALLPTS.map(p=>wallLocal(p)[2]+S.z), rel=v=>`${v>=0?'+':'−'}${ftin(Math.abs(v))}`;
-  el.innerHTML=dz.length?`<div class="sum"><span>Traced loop</span><b>${num(L,1)} ft, ${WALLPTS.length} pts</b>
-    <span>Trace vs. grade (mean / worst)</span><b>${rel(dz.reduce((a,b)=>a+b,0)/dz.length)} / ${rel(dz.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0))}</b>
-    <span>Wall points vs. slab</span><b>${rel(Math.min(...zs))} to ${rel(Math.max(...zs))}</b></div>
-    <p class="note">${dz.length<WALLPTS.length?`${WALLPTS.length-dz.length} point(s) fall outside the surveyed grade. `:''}The two sides of the loop sit about 1'-2' apart in height, which is the step the wall retains.</p>`:'<p class="note warn">The wall is off the surveyed grade. Move it onto the grade.</p>'; }
-function wallCard(){ const W=state.wall;
-  return `<div class="card" id="wall-card"><div class="grp"><h3>Retaining wall (Moasure)</h3><button class="eye" data-wact="vis" aria-pressed="${W.vis}" aria-label="Show retaining wall">${W.vis?EYE_ON:EYE_OFF}</button></div>
-   <p class="note">${WALLPTS.length}-point loop from Moasure_Export.csv, drawn in orange with wall faces down to the grade. It's in the same Moasure model as the grade, so it sits in its measured spot (offsets 0). Move it only to correct the trace.</p>
-   <div class="opts">
-     <label class="opt" for="wall-x">Wall origin X on survey (ft)<input id="wall-x" type="number" step="0.25" value="${W.x}"></label>
-     <label class="opt" for="wall-y">Wall origin Y on survey (ft)<input id="wall-y" type="number" step="0.25" value="${W.y}"></label>
-     <label class="opt" for="wall-rot">Rotation (° CCW)<input id="wall-rot" type="number" step="0.5" value="${W.rot}"></label>
-     <label class="opt" for="wall-z">Height shift (ft)<input id="wall-z" type="number" step="0.05" value="${W.z}"${W.fit?' disabled':''}></label>
-     <label class="opt" for="wall-fit">Fit height to grade<select id="wall-fit"><option value="1"${W.fit?' selected':''}>Auto (trace sits on the grade)</option><option value="0"${W.fit?'':' selected'}>Manual</option></select></label>
-   </div>
-   <div class="segbtns">
-     <button class="btn${W.tool==='translate'?' pri':''}" data-wact="translate">Move</button>
-     <button class="btn${W.tool==='rotate'?' pri':''}" data-wact="rotate">Spin</button>
-     <button class="btn${W.tool==='none'?' pri':''}" data-wact="none">Lock</button>
-     <button class="btn" data-wact="reset">Reset</button>
-   </div><div id="wall-read"></div></div>`; }
+function wallReadout(){ const el=document.getElementById('wall-read'); if(!el) return;
+  const dz=[]; for(const p of WALLPTS){ const [x,y,z]=wallLocal(p), g=gridZ(x,y); if(g!==null) dz.push(z-g); }
+  if(!dz.length){ el.innerHTML='<p class="hint" style="color:var(--warn)">Wall is off the surveyed grade.</p>'; return; }
+  const mean=dz.reduce((a,b)=>a+b,0)/dz.length, worst=dz.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0), rel=v=>`${v>=0?'+':'−'}${ftin(Math.abs(v))}`;
+  el.innerHTML=`<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile" title="Average trace height vs. grade"><span>Trace vs grade</span><b>${rel(mean)}</b></div><div class="tile" title="Largest trace-to-grade difference"><span>Worst point</span><b>${rel(worst)}</b></div></div>`; }
 // Place the new house on the old house's footprint: main 30'x26' body centred on the old main body, walls parallel, front toward `dir` (survey N/E/S/W)
 const OLD_MAIN=[[-28.19,-10.68],[-28.62,-36.49],[10.93,-34.52],[9.2,-8.02]];
 function alignOld(dir){ const S=state.site, c=OLD_MAIN.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]);
@@ -2116,66 +2131,72 @@ function alignOld(dir){ const S=state.site, c=OLD_MAIN.reduce((a,p)=>[a[0]+p[0]/
   const ct=Math.cos(t), st=Math.sin(t), rc=[ct*c[0]-st*c[1], st*c[0]+ct*c[1]];
   S.rot=+(((t/D2R)%360+540)%360-180).toFixed(1); S.x=+(15-rc[0]).toFixed(2); S.y=+(13-rc[1]).toFixed(2); S.front=dir;
   applySite(false); seatHouse(); }
-function siteCard(){ const S=state.site;
-  return `<div class="card" id="site-card"><div class="grp"><h3>Site grade (survey)</h3><button class="eye" data-sact="vis" aria-pressed="${S.vis}" aria-label="Show site grade">${S.vis?EYE_ON:EYE_OFF}</button></div>
-   <p class="note">${SURVEY.length} grade points from Bastine_house_2.csv (Grounds layer: spot shots, traces and circles), triangulated into a grade surface with 1' contours (heavy every 5'). The old house outline (cyan) and the retaining wall (orange) come from the same Moasure model, so they line up with the grade automatically.</p>
-   <div class="segbtns" role="group" aria-label="Align on old house"><span class="note" style="align-self:center">Center on old house, front facing:</span>${['N','E','S','W'].map(d=>`<button class="btn${S.front===d?' pri':''}" data-sact="align-${d}">${d}</button>`).join('')}
-     <button class="btn${S.old?' pri':''}" data-sact="oldhouse">${S.old?'Old house shown':'Show old house'}</button></div>
-   <div class="opts">
-     <label class="opt" for="site-x">Survey origin X (ft →)<input id="site-x" type="number" step="0.25" value="${S.x}"></label>
-     <label class="opt" for="site-y">Survey origin Y (ft ↑ back)<input id="site-y" type="number" step="0.25" value="${S.y}"></label>
-     <label class="opt" for="site-z">Grade elevation shift (ft)<input id="site-z" type="number" step="0.05" value="${S.z}"></label>
-     <label class="opt" for="site-rot">Rotation (° CCW)<input id="site-rot" type="number" step="0.5" value="${S.rot}"></label>
-     <label class="opt" for="site-op">Opacity<input id="site-op" type="range" min="0.2" max="1" step="0.05" value="${S.op}"></label>
-   </div>
-   <div class="segbtns" role="group" aria-label="Drag in 3D">
-     <button class="btn${S.tool==='translate'?' pri':''}" data-sact="translate" title="Drag the arrows in 3D to move the grade along X, Y or Z">Move</button>
-     <button class="btn${S.tool==='rotate'?' pri':''}" data-sact="rotate" title="Drag the ring in 3D to spin the grade">Spin</button>
-     <button class="btn${S.tool==='dirt'?' pri':''}" data-sact="dirt" title="Push, raise, lower, level or smooth the grade with a brush">Dirt</button>
-     <button class="btn${S.tool==='none'?' pri':''}" data-sact="none">Lock</button>
-     <button class="btn" data-sact="seat" title="Shift the grade so the high side sits 8&quot; below the slab top">Seat slab 8" above high grade</button>
-     <button class="btn" data-sact="reset">Reset</button>
-   </div>
-   ${S.tool==='dirt'?`<div class="dirtbox"><p class="note">Click-drag on the grade. <b>Push</b>: drag from where you dig to where you dump (one increment of volume moves, balanced). <b>Raise / Lower / Level / Smooth</b>: each dab changes the grade by one increment under the brush. Hold Alt/Option and drag to orbit; right-drag pans.</p>
-     <div class="segbtns" role="group" aria-label="Dirt mode">${['push','raise','lower','level','smooth'].map(m=>`<button class="btn${S.mode===m?' pri':''}" data-sact="mode-${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
-     <div class="opts">
-       <label class="opt" for="site-inc">Increment<select id="site-inc">${[[1/12,'1"'],[0.25,'3"'],[0.5,'6"'],[1,"1'"],[2,"2'"]].map(([v,t])=>`<option value="${v}"${Math.abs(S.inc-v)<1e-3?' selected':''}>${t}</option>`).join('')}</select></label>
-       <label class="opt" for="site-rad">Brush radius<select id="site-rad">${[2,4,8,12,20].map(v=>`<option value="${v}"${S.rad===v?' selected':''}>${v}'</option>`).join('')}</select></label>
-       <label class="opt" for="site-target">Level / pad grade (ft vs slab)<input id="site-target" type="number" step="0.05" value="${+S.target.toFixed(2)}"></label>
-     </div>
-     <div class="segbtns">
-       <button class="btn" data-sact="balance" title="Raise or lower the house against the grade until the pad needs no import or export (cut = fill)">Balanced pad (cut = fill)</button>
-       <button class="btn" data-sact="pad" title="Level the footprint + porch and a 2' apron to the pad grade, sloping 3:1 back to existing grade">Grade pad under house</button>
-       <button class="btn${S.view==='cutfill'?' pri':''}" data-sact="view">${S.view==='cutfill'?'Showing cut / fill':'Show cut / fill'}</button>
-       <button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button>
-       <button class="btn" data-sact="cleardirt">Restore survey grade</button>
-     </div></div>`:''}
-   <div id="site-read"></div></div>`; }
+function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', ft=v=>`${v}`;
+  const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth']];
+  const body=`
+    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Retaining wall','#ff9a3c')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}</div>
+    ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
+    <div class="sub">House on site</div>
+    ${UI.row('Front faces',UI.seg('data-sact',['N','E','S','W'].map(d=>['align-'+d,d,'Center on the old house, front facing '+d]),'align-'+S.front),'Centers the new house on the old footprint')}
+    ${UI.row('Slab height',`<div class="acts"><button class="btn" data-sact="seat" title="Raise or lower the house so the highest grade under it is 8&quot; below the slab">8" above high grade</button></div>`)}
+    <details class="minidet" ${state.open.has('pos')?'open':''} data-det="pos"><summary>Fine-tune grade position</summary><div>
+      ${UI.row('Offset X',UI.stp('site-x',S.x,0.25,'ft'))}${UI.row('Offset Y',UI.stp('site-y',S.y,0.25,'ft'))}
+      ${UI.row('Rotation',UI.stp('site-rot',S.rot,0.5,'°'))}${UI.row('Elevation',UI.stp('site-z',S.z,0.05,'ft'),'Grade height vs. the slab')}</div></details>
+    <div class="sub">Display</div>
+    ${UI.row('Color',UI.seg('data-sact',[['view-elev','Elevation'],['view-cutfill','Cut / fill']],'view-'+S.view))}
+    ${UI.row('Contrast',UI.sld('site-contrast',S.contrast||1,1,8,0.5,v=>(+v).toFixed(1)+'×'),'Stretch the colors so small grade changes stand out')}
+    ${UI.row('Opacity',UI.sld('site-op',S.op,0.2,1,0.05,v=>Math.round(v*100)+'%'))}
+    ${sculpt?`<div class="sub">Sculpt</div>
+    ${UI.row('Brush',UI.seg('data-sact',[['mode-push','Push','Drag from the dig to the dump: moves one step of dirt'],['mode-raise','Raise'],['mode-lower','Lower'],['mode-level','Level','Step toward the pad grade'],['mode-smooth','Smooth']],'mode-'+S.mode))}
+    ${UI.row('Step',UI.seg('data-sset',[[1/12,'1"'],[0.25,'3"'],[0.5,'6"'],[1,"1'"],[2,"2'"]].map(([v,t])=>['inc:'+v,t]),'inc:'+S.inc))}
+    ${UI.row('Size',UI.seg('data-sset',[2,4,8,12,20].map(v=>['rad:'+v,v+"'"]),'rad:'+S.rad),'Brush radius')}
+    ${UI.row('Pad grade',UI.stp('site-targetin',Math.round(S.target*12),1,'in'),'Pad / level target, inches vs. the slab top')}
+    <div class="acts"><button class="btn" data-sact="pad" title="Level house + porch + 2' apron to the pad grade, 3:1 back to grade">Pad house</button><button class="btn" data-sact="balance" title="Move the house up/down until the pad's cut = fill">Balance pad</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
+    <p class="hint">Drag on the grade · Alt/Option-drag to orbit · right-drag to pan</p>`:''}
+    <div id="site-read"></div>
+    <details class="minidet" ${state.open.has('wall')?'open':''} data-det="wall"><summary>Retaining wall placement</summary><div>
+      ${UI.row('3D tool',UI.seg('data-wact',[['none','Off'],['translate','Move'],['rotate','Spin']],W.tool,'tool'))}
+      ${UI.row('Offset X',UI.stp('wall-x',W.x,0.25,'ft'))}${UI.row('Offset Y',UI.stp('wall-y',W.y,0.25,'ft'))}${UI.row('Rotation',UI.stp('wall-rot',W.rot,0.5,'°'))}
+      ${UI.row('Height',`<div style="display:grid;grid-template-columns:1fr auto;gap:6px">${UI.stp('wall-z',W.z,0.05,'ft',W.fit)}${UI.seg('data-wact',[['fit-off','Set'],['fit-on','Fit','Sit the trace on the grade']],W.fit?'fit-on':'fit-off')}</div>`)}
+      <div id="wall-read"></div><div class="acts"><button class="btn" data-wact="reset">Reset wall</button></div></div></details>`;
+  return `<div id="site-card">${UI.sec('site','Site',body)}</div>`; }
+// ---- panel control helpers (one look for every property) ----
+const UI={
+  seg:(attr,items,cur,cls='')=>`<div class="seg ${cls}" role="group">${items.map(([v,t,tip])=>`<button type="button" ${attr}="${v}" aria-pressed="${String(v)===String(cur)}"${tip?` title="${esc(tip)}"`:''}>${t}</button>`).join('')}</div>`,
+  stp:(id,val,step,unit,dis=false)=>`<div class="stp"><button type="button" data-stp="${id}" data-d="-${step}" aria-label="Decrease"${dis?' disabled':''}>−</button><input id="${id}" type="number" step="${step}" value="${val}"${dis?' disabled':''}><span class="u">${unit}</span><button type="button" data-stp="${id}" data-d="${step}" aria-label="Increase"${dis?' disabled':''}>+</button></div>`,
+  sld:(id,val,min,max,step,fmt)=>`<div class="sld"><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"><output for="${id}">${fmt(val)}</output></div>`,
+  row:(label,ctl,tip)=>`<div class="prow"${tip?` title="${esc(tip)}"`:''}><span class="pl">${label}</span>${ctl}</div>`,
+  chip:(attr,on,label,color,tip)=>`<button type="button" class="chip" ${attr} aria-pressed="${!!on}" style="--c:${color}"${tip?` title="${esc(tip)}"`:''}><i></i>${label}</button>`,
+  sec:(key,title,body,extra='')=>`<details class="sec" data-sec="${key}" ${state.open.has('sec:'+key)||!state.open.has('secx:'+key)?'open':''}><summary><h3>${title}</h3>${extra}<span class="chev">${CHEV}</span></summary><div class="sb">${body}</div></details>`,
+};
+function framingSection(){
+  // segmented controls drive the original <select>s (kept hidden) so every option keeps its rebuild logic
+  const o=(id,opts,cur)=>`${UI.seg('data-opt="'+id+'" data-val',opts,cur)}<select id="${id}" class="hidesel">${opts.map(([v])=>`<option value="${v}">${v}</option>`).join('')}</select>`;
+  const sel=(id,opts)=>`<select id="${id}">${opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`;
+  return UI.sec('framing','Framing',`
+    ${UI.row('Ext. studs',o('o-oc',[['16','16" o.c.'],['24','24" o.c.','Advanced framing']],state.extOC),'2x6 exterior walls')}
+    ${UI.row('2nd floor',sel('o-j',[['ft','12" floor truss @ 16"'],['ft16','16" floor truss @ 16"'],['ij','11-7/8" I-joist @ 16"'],['syp','2x12 SYP @ 16"']]))}
+    ${UI.row('Headers',sel('o-h',[['auto','Built-up, sized by span'],['std','Built-up, deepest fit'],['lvl','LVL']]))}
+    ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
+    ${UI.row('Bedroom',o('o-bd',[['11',"11'"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
+    ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
+    ${UI.row('Patio posts',o('o-tp',[['2','Corner + mid'],['1','Corner']],state.patioPosts))}
+    ${UI.row('Dimensions',o('o-g',[['resolved','Resolved'],['drawn','As drawn']],state.geo))}
+    ${UI.row('Openings',o('o-s',[['1','Snap to studs','Within 4"'],['0','As drawn']],state.snap?'1':'0'))}
+    ${UI.row('Cut list',o('o-c',[['1','Optimized'],['0','16\' nesting']],state.cutopt?'1':'0'))}`); }
 function renderLayers(){
   const c=COST;
   const stack=LAYERS.filter(L=>state.layers[L.id].inc && c.layers[L.id].total>0).map(L=>`<i style="width:${c.layers[L.id].total/(c.mat||1)*100}%;background:${L.color}" title="${esc(L.name)}"></i>`).join('');
   $('#tab-layers').innerHTML=`
-   <div class="card"><h3>Framing options</h3><div class="opts">
-     <label class="opt" for="o-oc">Exterior studs<select id="o-oc"><option value="16">2x6 @ 16" o.c.</option><option value="24">2x6 @ 24" o.c. (advanced framing)</option></select></label>
-     <label class="opt" for="o-j">2nd floor system<select id="o-j"><option value="ft">12" open-web floor truss @ 16"</option><option value="ft16">16" floor truss @ 16" (trunk chase)</option><option value="ij">11-7/8" I-joist @ 16"</option><option value="syp">2x12 #2 SYP @ 16"</option></select></label>
-     <label class="opt" for="o-g">Dimensions<select id="o-g"><option value="resolved">Resolved</option><option value="drawn">As drawn</option></select></label>
-     <label class="opt" for="o-s">Opening layout<select id="o-s"><option value="1">Align to stud layout (≤ 4")</option><option value="0">Keep drawn locations</option></select></label>
-     <label class="opt" for="o-c">Cut list<select id="o-c"><option value="1">Optimized cutting</option><option value="0">Simple 16' nesting</option></select></label>
-     <label class="opt" for="o-pp">Porch posts<select id="o-pp"><option value="4">4 posts, as drawn</option><option value="5">5 posts (one added in the long bay)</option></select></label>
-     <label class="opt" for="o-tp">Patio posts<select id="o-tp"><option value="2">Corner + mid post</option><option value="1">Corner post only, as drawn</option></select></label>
-     <label class="opt" for="o-st">Stair<select id="o-st"><option value="land2">1 step + landing step</option><option value="land1">Landing as the only step</option><option value="land6">6 steps + landing</option></select></label>
-     <label class="opt" for="o-bd">Bedroom depth<select id="o-bd"><option value="11">11'-0" clear (owner sketch)</option><option value="10">10'-0" clear</option><option value="0">As drawn</option></select></label>
-     <label class="opt" for="o-h">Headers<select id="o-h"><option value="auto">Built-up SYP, sized by span</option><option value="std">Built-up SYP, deepest that fits</option><option value="lvl">LVL headers</option></select></label>
-   </div></div>
+   ${framingSection()}
    ${siteCard()}
-   ${wallCard()}
    <div class="card"><h3>Package summary</h3>
      <div class="sum"><span>Lumber, trusses, panels & hardware (${state.market===1?'SE average':'×'+state.market.toFixed(2)})</span><b data-k="mat">${money(c.mat)}</b>
      <span>Sales tax ${state.tax}% on material</span><b data-k="tax">${money(c.tax)}</b>
      <span>Delivery</span><b>${money(c.mat>0?state.delivery:0)}</b>
      <span class="t">Package total</span><b data-k="tot">${money(c.total)}</b></div>
      <div class="stack" aria-hidden="true">${stack}</div>
-     <p class="note">Bar shows each included layer's share of material.</p></div>
+     </div>
    ${LAYERS.map(L=>{ const lc=c.layers[L.id], st=state.layers[L.id], open=state.open.has(L.id);
      return `<div class="layer${st.inc?'':' off'}" data-id="${L.id}">
       <div class="lh">
@@ -2189,34 +2210,42 @@ function renderLayers(){
       <div class="lb" ${open?'':'hidden'}>
         ${linesTable(lc.lines)}
       </div></div>`; }).join('')}
-   <p class="note">Quantities include ${state.waste.L}% lumber cull allowance, ${state.waste.P}% panels, ${state.waste.E}% engineered. ${state.cutopt?`Dimensional lumber is cut-optimized (${num((COST.yield||0)*100,1)}% yield).`:'Short cuts are nested from 16-foot stock.'}</p>`;
+   <p class="hint">Waste: ${state.waste.L}% lumber · ${state.waste.P}% panels · ${state.waste.E}% engineered${state.cutopt?` · ${num((COST.yield||0)*100,1)}% cut yield`:''}</p>`;
   $('#o-bd').value=String(state.bedClear||0); $('#o-st').value=state.stair; $('#o-pp').value=String(state.porchPosts); $('#o-tp').value=String(state.patioPosts); $('#o-g').value=state.geo; $('#o-s').value=state.snap?'1':'0'; $('#o-c').value=state.cutopt?'1':'0'; $('#o-oc').value=String(state.extOC); $('#o-j').value=state.joist; $('#o-h').value=state.header;
 }
-$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!id.startsWith('wall-')) return; const k=id.slice(5), W=state.wall;
-  if(k==='fit'){ W.fit=e.target.value==='1'; if(W.fit) wallFitZ(); const z=document.getElementById('wall-z'); if(z){ z.disabled=W.fit; z.value=W.z; } }
-  else { const v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; W[k]=v; if(W.fit&&k!=='z'){ wallFitZ(); const z=document.getElementById('wall-z'); if(z) z.value=W.z; } }
-  applyWall(true); });
-$('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[data-wact]'); if(!b) return; const a=b.dataset.wact, W=state.wall;
-  if(a==='vis'){ W.vis=!W.vis; if(!W.vis) W.tool='none'; }
-  else if(a==='translate'||a==='rotate'||a==='none'){ W.tool=a; if(a!=='none'){ W.vis=true; state.site.tool='none'; applySite(true); } }
-  else if(a==='reset'){ Object.assign(W,{x:0,y:0,z:0,rot:0,fit:false,tool:'none'}); }
-  applyWall(true); const c=document.getElementById('wall-card'); if(c){ c.outerHTML=wallCard(); wallReadout(); } });
-$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!id.startsWith('site-')) return; const k=id.slice(5), v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; state.site[k]=v; applySite(true); });
-$('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[data-sact]'); if(!b) return; const a=b.dataset.sact, S=state.site;
+function setProp(id,v){ // shared setter for site-/wall- inputs, steppers and sliders
+  if(id.startsWith('wall-')){ const k=id.slice(5), W=state.wall; W[k]=v; if(W.fit&&k!=='z') wallFitZ(); applyWall(true); const z=document.getElementById('wall-z'); if(z&&document.activeElement!==z) z.value=W.z; return; }
+  const S=state.site, k=id.slice(5); if(k==='targetin'){ S.target=v/12; applySite(true); return; }
+  S[k]=v; applySite(true); wallBuild(); wallReadout();
+  const o=document.querySelector(`output[for="${id}"]`); if(o) o.textContent = k==='op'?Math.round(v*100)+'%':(+v).toFixed(1)+'×'; }
+$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!(id.startsWith('site-')||id.startsWith('wall-'))) return; const v=parseFloat(e.target.value); if(Number.isFinite(v)) setProp(id,v); });
+$('#tab-layers').addEventListener('toggle',e=>{ const d=e.target; if(d.dataset?.sec){ const k=d.dataset.sec; if(d.open){ state.open.add('sec:'+k); state.open.delete('secx:'+k); } else { state.open.delete('sec:'+k); state.open.add('secx:'+k); } } else if(d.dataset?.det){ d.open?state.open.add(d.dataset.det):state.open.delete(d.dataset.det); } },true);
+$('#tab-layers').addEventListener('click',e=>{
+  const st=e.target.closest('button[data-stp]'); if(st){ const inp=document.getElementById(st.dataset.stp); if(!inp||inp.disabled) return; const v=+((parseFloat(inp.value)||0)+parseFloat(st.dataset.d)).toFixed(3); inp.value=v; setProp(inp.id,v); return; }
+  const op=e.target.closest('button[data-opt]'); if(op){ const sel=document.getElementById(op.dataset.opt); sel.value=op.dataset.val; op.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===op))); sel.dispatchEvent(new Event('change',{bubbles:true})); return; }
+  const ss=e.target.closest('button[data-sset]'); if(ss){ const [k,v]=ss.dataset.sset.split(':'); state.site[k]=parseFloat(v); applySite(true); redrawSite(); return; }
+  const wb=e.target.closest('button[data-wact]'); if(wb){ const a=wb.dataset.wact, W=state.wall;
+    if(a==='vis'){ W.vis=!W.vis; if(!W.vis) W.tool='none'; }
+    else if(a==='translate'||a==='rotate'||a==='none'){ W.tool=a; if(a!=='none'){ W.vis=true; state.site.tool='none'; applySite(true); } }
+    else if(a==='fit-on'){ W.fit=true; wallFitZ(); } else if(a==='fit-off') W.fit=false;
+    else if(a==='reset'){ Object.assign(W,{x:0,y:0,z:0,rot:0,fit:false,tool:'none'}); }
+    applyWall(true); redrawSite(); return; }
+  const b=e.target.closest('button[data-sact]'); if(!b) return; const a=b.dataset.sact, S=state.site;
   if(a==='vis'){ S.vis=!S.vis; if(!S.vis) S.tool='none'; }
   else if(a==='translate'||a==='rotate'||a==='none'||a==='dirt'){ S.tool=a; if(a!=='none'){ S.vis=true; state.wall.tool='none'; } }
   else if(a.startsWith('mode-')) S.mode=a.slice(5);
+  else if(a.startsWith('view-')) S.view=a.slice(5);
   else if(a.startsWith('align-')) alignOld(a.slice(6));
-  else if(a==='oldhouse') S.old=!S.old;
+  else if(a==='oldhouse') S.old=!(S.old!==false);
+  else if(a==='cont') S.cont=!(S.cont!==false);
   else if(a==='pad') dirtPad();
   else if(a==='balance'){ if(!dirtBalance()) alertNote('Could not balance the pad within ±25 ft.'); }
-  else if(a==='view') S.view=S.view==='cutfill'?'elev':'cutfill';
   else if(a==='undo'){ const u=dirtUndo.pop(); if(u){ GRID.d.set(u); dirtRefresh(true); } }
   else if(a==='cleardirt'){ dirtSnap(); GRID.d.fill(0); dirtRefresh(true); }
-  else if(a==='seat'){ if(!seatHouse()){ alertNote('Move the grade under the house first.'); } }
-  else if(a==='reset'){ Object.assign(S,{op:0.85,tool:'none'}); alignOld(S.front||'N'); }
-  applySite(true); wallBuild(); const card=document.getElementById('site-card'); if(card){ card.outerHTML=siteCard(); siteReadout(); } const wc=document.getElementById('wall-card'); if(wc){ wc.outerHTML=wallCard(); wallReadout(); } });
-function alertNote(t){ const el=document.getElementById('site-read'); if(el) el.insertAdjacentHTML('afterbegin',`<p class="note warn">${esc(t)}</p>`); }
+  else if(a==='seat'){ if(!seatHouse()) alertNote('Move the grade under the house first.'); }
+  applySite(true); wallBuild(); redrawSite(); });
+function redrawSite(){ const c=document.getElementById('site-card'); if(c){ c.outerHTML=siteCard(); siteReadout(); wallReadout(); } }
+function alertNote(t){ const el=document.getElementById('site-read'); if(el) el.insertAdjacentHTML('afterbegin',`<p class="hint" style="color:var(--warn)">${esc(t)}</p>`); }
 $('#tab-layers').addEventListener('change',e=>{
   const id=e.target.id;
   if(id==='o-oc'){ state.extOC=+e.target.value; rebuild(); return; }
