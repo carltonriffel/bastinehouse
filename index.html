@@ -471,6 +471,7 @@ const COL = {stud:'#dcbf92',pt:'#87b285',plate:'#ccaa7a',header:'#c4864a',lvl:'#
 const DEFAULT_WASTE = {L:7,E:3,P:8,H:5,N:0};
 const state = {
   site:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
+  wall:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,fit:true,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.wall')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true,
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
@@ -1385,6 +1386,22 @@ function siteContours(){ const {nx,ny,x0,y0,cs,h0,d,m}=GRID, s1=[], s5=[], H=k=>
 const tcSite=new TransformControls(persp,renderer.domElement); tcSite.attach(siteGroup); tcSite.setSize(0.9); scene.add(tcSite);
 tcSite.addEventListener('dragging-changed',e=>{ controls.enabled=!e.value; if(!e.value) siteFromGroup(true); });
 tcSite.addEventListener('objectChange',()=>siteFromGroup(false));
+// ===================== RETAINING WALL (Moasure trace) =====================
+// Moasure_Export.csv, layer "Retaining wall": one walked loop around the wall (21 points, own origin). Lives in the grade's survey frame.
+const WALLPTS=[[0.0,0.0,0.0],[4.63,0.0,0.07],[4.53,-6.76,0.14],[15.55,-7.47,0.13],[15.21,-15.77,-0.19],[15.2,-16.07,-0.87],[15.01,-20.58,-0.9],[15.0,-20.75,-1.54],[14.67,-34.61,-1.59],[14.2,-48.74,-1.13],[27.06,-48.65,-0.58],[19.37,-47.92,0.3],[22.94,-48.01,0.37],[23.13,-37.2,0.27],[18.35,-36.94,0.24],[18.82,-36.38,-0.85],[18.42,-22.38,-0.05],[18.87,-6.95,1.36],[4.91,-6.06,0.9],[4.54,0.17,0.87],[0.47,0.24,0.81]];
+const wallGroup=new THREE.Group(); wallGroup.name='wall'; siteGroup.add(wallGroup);
+{ const top=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(WALLPTS.map(p=>new THREE.Vector3(p[0],p[2]+0.02,-p[1]))),new THREE.LineBasicMaterial({color:'#ff9a3c'}));
+  const pts=new THREE.InstancedMesh(new THREE.SphereGeometry(0.18,10,8),new THREE.MeshStandardMaterial({color:'#ff9a3c'}),WALLPTS.length), m4=new THREE.Matrix4();
+  WALLPTS.forEach((p,i)=>{ m4.makeTranslation(p[0],p[2],-p[1]); pts.setMatrixAt(i,m4); });
+  let cap=null; try{ const tris=THREE.ShapeUtils.triangulateShape(WALLPTS.slice(0,-1).map(p=>new THREE.Vector2(p[0],p[1])),[]), g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(WALLPTS.slice(0,-1).flatMap(p=>[p[0],p[2],-p[1]]),3)); g.setIndex(tris.flat()); g.computeVertexNormals();
+    cap=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#9aa0a6',roughness:0.9,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false})); }catch(e){}
+  const faces=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:'#8d939a',roughness:0.95,side:THREE.DoubleSide,transparent:true,opacity:0.92}));
+  faces.castShadow=true; wallGroup.add(faces); if(cap) wallGroup.add(cap); wallGroup.add(top); wallGroup.add(pts); wallGroup.userData={faces};
+}
+const tcWall=new TransformControls(persp,renderer.domElement); tcWall.attach(wallGroup); tcWall.setSize(0.8); scene.add(tcWall);
+tcWall.addEventListener('dragging-changed',e=>{ controls.enabled=!e.value; if(!e.value) wallFromGroup(true); });
+tcWall.addEventListener('objectChange',()=>wallFromGroup(false));
 let dirtActive=false, dirtStroke=null, dirtBusy=false; const dRay=new THREE.Raycaster(), dPtr=new THREE.Vector2();
 function dirtHit(e){ const r=renderer.domElement.getBoundingClientRect(); dPtr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1); dRay.setFromCamera(dPtr,cam);
   const h=dRay.intersectObject(siteGroup.userData.surf,false)[0]; if(!h) return null; const lp=siteGroup.worldToLocal(h.point.clone()); return {x:lp.x,y:-lp.z,h:lp.y}; }
@@ -1767,12 +1784,12 @@ function scheduleData(){
 // white-background snapshots of the 3D model for the cover and views sheet
 function snapView(dirName, ortho){
   const bg=scene.background, fog=scene.fog, dv=dimsGroup.visible, mv=measGroup.visible, cv=cursorDot.visible, pv=prevLine.visible, gv=ground.visible, gr=grid.visible;
-  scene.background=new THREE.Color('#ffffff'); scene.fog=null; dimsGroup.visible=false; measGroup.visible=false; cursorDot.visible=false; prevLine.visible=false; ground.visible=false; grid.visible=false; tcSite.visible=false;
+  scene.background=new THREE.Color('#ffffff'); scene.fog=null; dimsGroup.visible=false; measGroup.visible=false; cursorDot.visible=false; prevLine.visible=false; ground.visible=false; grid.visible=false; tcSite.visible=false; tcWall.visible=false;
   const el=renderer.domElement, aspect=el.width/el.height, d=new THREE.Vector3(...VIEWS[dirName]).normalize(), tg=new THREE.Vector3(0,9,0);
   let c; if(ortho){ const halfW=(dirName==='left'||dirName==='right')?25:18, hh=Math.max(15, halfW/aspect)*1.08; tg.y=11.2; c=new THREE.OrthographicCamera(-hh*aspect,hh*aspect,hh,-hh,-500,500); } else { c=new THREE.PerspectiveCamera(36,aspect,0.5,600); }
   c.position.copy(tg).addScaledVector(d,ortho?150:78); c.lookAt(tg); c.updateProjectionMatrix();
   renderer.render(scene,c); const url=el.toDataURL('image/jpeg',0.92);
-  scene.background=bg; scene.fog=fog; dimsGroup.visible=dv; measGroup.visible=mv; cursorDot.visible=cv; prevLine.visible=pv; ground.visible=gv; grid.visible=gr; tcSite.visible=state.site.vis&&state.site.tool!=='none'; renderer.render(scene,cam);
+  scene.background=bg; scene.fog=fog; dimsGroup.visible=dv; measGroup.visible=mv; cursorDot.visible=cv; prevLine.visible=pv; ground.visible=gv; grid.visible=gr; tcSite.visible=state.site.vis&&(state.site.tool==='translate'||state.site.tool==='rotate'); tcWall.visible=state.wall.vis&&state.wall.tool!=='none'; renderer.render(scene,cam);
   return {url,aspect};
 }
 async function exportPdfSet(){
@@ -1927,6 +1944,7 @@ async function buildUSDZ(){
   scene.updateMatrixWorld(true);
   for(const L of LAYERS){ const g=groups[L.id]; if(!g.visible) continue;
     g.traverseVisible(o=>{ if(!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return; const c=new THREE.Mesh(o.geometry,o.userData.mat||o.material); c.matrixAutoUpdate=false; c.matrix.copy(o.matrixWorld); root.add(c); }); }
+  if(siteGroup.visible && wallGroup.visible){ const wf=wallGroup.userData.faces; wf.updateMatrixWorld(true); const c=new THREE.Mesh(wf.geometry,new THREE.MeshStandardMaterial({color:'#8d939a',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(wf.matrixWorld); root.add(c); }
   if(siteGroup.visible){ const sf=siteGroup.userData.surf, c=new THREE.Mesh(sf.geometry,new THREE.MeshStandardMaterial({color:'#5f7f4f',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(sf.matrixWorld); root.add(c); }
   root.updateMatrixWorld(true);
   const data=await new USDZExporter().parse(root,{quickLookCompatible:true});
@@ -1951,7 +1969,7 @@ async function viewInAR(){
 }
 document.getElementById('b-ar').addEventListener('click',viewInAR);
 
-function loop(now){ requestAnimationFrame(loop); if(tcSite.camera!==cam) tcSite.camera=cam; stepAnim(now); if(!anim) controls.update(); renderer.render(scene,cam); updateCube(); updateLabels(); updateMeasLabels(); }
+function loop(now){ requestAnimationFrame(loop); if(tcSite.camera!==cam){ tcSite.camera=cam; tcWall.camera=cam; } stepAnim(now); if(!anim) controls.update(); renderer.render(scene,cam); updateCube(); updateLabels(); updateMeasLabels(); }
 
 /* =====================================================================
    9. PANEL UI
@@ -2013,7 +2031,7 @@ function padCompute(base,t){ // level pad under the house + porch at the target,
   for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; if(!m[k]) continue; const [X,Y]=siteToPlan(x0+i*cs,y0+j*cs), r=dist(X,Y)-2; if(r>40) continue;
     const cur=h0[k]+d[k], want=r<=0?t:t+Math.max(-r/3,Math.min(r/3,cur-t)); if(r<=0||Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
   return d; }
-function dirtRefresh(final){ siteHeights(); siteColors(); if(final){ siteContours(); dirtSave(); } siteReadout(); const ub=document.querySelector('[data-sact="undo"]'); if(ub) ub.disabled=!dirtUndo.length; }
+function dirtRefresh(final){ siteHeights(); siteColors(); if(final){ siteContours(); dirtSave(); if(state.wall.fit) wallFitZ(); wallBuild(); wallReadout(); } siteReadout(); const ub=document.querySelector('[data-sact="undo"]'); if(ub) ub.disabled=!dirtUndo.length; }
 function footprintSamples(){ const poly=[[0,0],[WD,0],[WD,BK],[14.5,BK],[14.5,DP],[0,DP]], out=[];
   poly.forEach((p,i)=>{ const q=poly[(i+1)%poly.length], L=Math.hypot(q[0]-p[0],q[1]-p[1]), n=Math.max(1,Math.ceil(L)); for(let k=0;k<n;k++) out.push([p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]); });
   return {poly,out}; }
@@ -2039,6 +2057,46 @@ function earthHTML(){ const v=dirtVolumes(), net=v.fill-v.cut, f=x=>num(x,1);
   return `<h3 style="margin:12px 0 6px">Earthwork vs. surveyed grade</h3><div class="sum"><span>Cut (dirt removed)</span><b>${f(v.cut)} yd³</b><span>Fill (dirt placed)</span><b>${f(v.fill)} yd³</b>
     <span>Net</span><b class="${Math.abs(net)<0.5?'':'warn'}">${Math.abs(net)<0.5?'balanced':net>0?f(net)+' yd³ import':f(-net)+' yd³ export'}</b>
     <span>One dab (${ftin(state.site.inc)} × ${ftin(state.site.rad)} brush)</span><b>≈ ${num(dabYd(),2)} yd³</b></div>`; }
+// ---- retaining wall placement (in the grade's survey frame) ----
+const wallLocal=p=>{ const W=state.wall, t=W.rot*D2R; return [W.x+p[0]*Math.cos(t)-p[1]*Math.sin(t), W.y+p[0]*Math.sin(t)+p[1]*Math.cos(t), p[2]+W.z]; };
+function wallFitZ(){ const W=state.wall, dz=[]; for(const p of WALLPTS){ const [x,y]=wallLocal(p), g=gridZ(x,y); if(g!==null) dz.push(g-p[2]); } if(!dz.length) return false; W.z=+(dz.reduce((a,b)=>a+b,0)/dz.length).toFixed(2); return true; }
+function wallBuild(){ // vertical faces along the trace, from the measured top down to the (edited) grade, 6" embed
+  const W=state.wall, g=wallGroup, F=g.userData.faces, pos=[], n=WALLPTS.length;
+  g.position.set(W.x, W.z, -W.y); g.rotation.set(0,W.rot*D2R,0); g.visible=W.vis && state.site.vis;
+  const bot=WALLPTS.map(p=>{ const [x,y,z]=wallLocal(p), gz=gridZ(x,y); return (gz===null?z-1.5:Math.min(gz,z)-0.5)-W.z; });
+  for(let i=0;i<n;i++){ const j=(i+1)%n, A=WALLPTS[i], B=WALLPTS[j]; if(Math.hypot(A[0]-B[0],A[1]-B[1])<0.05) continue;
+    pos.push(A[0],A[2],-A[1], B[0],B[2],-B[1], B[0],bot[j],-B[1],  A[0],A[2],-A[1], B[0],bot[j],-B[1], A[0],bot[i],-A[1]); }
+  F.geometry.dispose(); F.geometry=new THREE.BufferGeometry(); F.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); F.geometry.computeVertexNormals();
+  const on=g.visible && (W.tool==='translate'||W.tool==='rotate'); tcWall.visible=on; tcWall.enabled=on; if(on){ tcWall.setMode(W.tool); tcWall.showX=W.tool==='translate'; tcWall.showZ=W.tool==='translate'; tcWall.showY=true; } }
+function applyWall(save=true){ wallBuild(); if(save){ try{ const {tool,...k}=state.wall; localStorage.setItem('bastine.wall',JSON.stringify(k)); }catch(e){} } wallReadout(); }
+function wallFromGroup(final){ const W=state.wall, g=wallGroup; g.rotation.x=0; g.rotation.z=0;
+  W.x=+g.position.x.toFixed(2); W.y=+(-g.position.z).toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; W.rot=+r.toFixed(1); if(W.fit && final) wallFitZ(); else W.z=+g.position.y.toFixed(2);
+  for(const k of ['x','y','z','rot']){ const el=document.getElementById('wall-'+k); if(el && document.activeElement!==el) el.value=W[k]; }
+  if(final) applyWall(true); else wallReadout(); }
+function wallReadout(){ const el=document.getElementById('wall-read'); if(!el) return; const W=state.wall;
+  let L=0; for(let i=0;i<WALLPTS.length-1;i++) L+=Math.hypot(WALLPTS[i+1][0]-WALLPTS[i][0],WALLPTS[i+1][1]-WALLPTS[i][1]);
+  const dz=[], hs=[]; for(const p of WALLPTS){ const [x,y,z]=wallLocal(p), g=gridZ(x,y); if(g!==null){ dz.push(z-g); } }
+  const S=state.site, zs=WALLPTS.map(p=>wallLocal(p)[2]+S.z), rel=v=>`${v>=0?'+':'−'}${ftin(Math.abs(v))}`;
+  el.innerHTML=dz.length?`<div class="sum"><span>Traced loop</span><b>${num(L,1)} ft, ${WALLPTS.length} pts</b>
+    <span>Trace vs. grade (mean / worst)</span><b>${rel(dz.reduce((a,b)=>a+b,0)/dz.length)} / ${rel(dz.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0))}</b>
+    <span>Wall points vs. slab</span><b>${rel(Math.min(...zs))} to ${rel(Math.max(...zs))}</b></div>
+    <p class="note">${dz.length<WALLPTS.length?`${WALLPTS.length-dz.length} point(s) fall outside the surveyed grade. `:''}The two sides of the loop sit about 1'-2' apart in height, which is the step the wall retains.</p>`:'<p class="note warn">The wall is off the surveyed grade. Move it onto the grade.</p>'; }
+function wallCard(){ const W=state.wall;
+  return `<div class="card" id="wall-card"><div class="grp"><h3>Retaining wall (Moasure)</h3><button class="eye" data-wact="vis" aria-pressed="${W.vis}" aria-label="Show retaining wall">${W.vis?EYE_ON:EYE_OFF}</button></div>
+   <p class="note">${WALLPTS.length}-point loop from Moasure_Export.csv, drawn in orange with wall faces down to the grade. It rides with the grade, so place the grade first, then line the wall up inside it.</p>
+   <div class="opts">
+     <label class="opt" for="wall-x">Wall origin X on survey (ft)<input id="wall-x" type="number" step="0.25" value="${W.x}"></label>
+     <label class="opt" for="wall-y">Wall origin Y on survey (ft)<input id="wall-y" type="number" step="0.25" value="${W.y}"></label>
+     <label class="opt" for="wall-rot">Rotation (° CCW)<input id="wall-rot" type="number" step="0.5" value="${W.rot}"></label>
+     <label class="opt" for="wall-z">Height shift (ft)<input id="wall-z" type="number" step="0.05" value="${W.z}"${W.fit?' disabled':''}></label>
+     <label class="opt" for="wall-fit">Fit height to grade<select id="wall-fit"><option value="1"${W.fit?' selected':''}>Auto (trace sits on the grade)</option><option value="0"${W.fit?'':' selected'}>Manual</option></select></label>
+   </div>
+   <div class="segbtns">
+     <button class="btn${W.tool==='translate'?' pri':''}" data-wact="translate">Move</button>
+     <button class="btn${W.tool==='rotate'?' pri':''}" data-wact="rotate">Spin</button>
+     <button class="btn${W.tool==='none'?' pri':''}" data-wact="none">Lock</button>
+     <button class="btn" data-wact="reset">Reset</button>
+   </div><div id="wall-read"></div></div>`; }
 function siteCard(){ const S=state.site;
   return `<div class="card" id="site-card"><div class="grp"><h3>Site grade (survey)</h3><button class="eye" data-sact="vis" aria-pressed="${S.vis}" aria-label="Show site grade">${S.vis?EYE_ON:EYE_OFF}</button></div>
    <p class="note">${SURVEY.length} survey points from Grounds.csv, triangulated into a grade surface with 1' contours (heavy every 5'). Red line = the survey's reference line. Position the grade under the house, then seat the slab.</p>
@@ -2089,6 +2147,7 @@ function renderLayers(){
      <label class="opt" for="o-h">Headers<select id="o-h"><option value="auto">Built-up SYP, sized by span</option><option value="std">Built-up SYP, deepest that fits</option><option value="lvl">LVL headers</option></select></label>
    </div></div>
    ${siteCard()}
+   ${wallCard()}
    <div class="card"><h3>Package summary</h3>
      <div class="sum"><span>Lumber, trusses, panels & hardware (${state.market===1?'SE average':'×'+state.market.toFixed(2)})</span><b data-k="mat">${money(c.mat)}</b>
      <span>Sales tax ${state.tax}% on material</span><b data-k="tax">${money(c.tax)}</b>
@@ -2112,10 +2171,19 @@ function renderLayers(){
    <p class="note">Quantities include ${state.waste.L}% lumber cull allowance, ${state.waste.P}% panels, ${state.waste.E}% engineered. ${state.cutopt?`Dimensional lumber is cut-optimized (${num((COST.yield||0)*100,1)}% yield).`:'Short cuts are nested from 16-foot stock.'}</p>`;
   $('#o-bd').value=String(state.bedClear||0); $('#o-st').value=state.stair; $('#o-pp').value=String(state.porchPosts); $('#o-tp').value=String(state.patioPosts); $('#o-g').value=state.geo; $('#o-s').value=state.snap?'1':'0'; $('#o-c').value=state.cutopt?'1':'0'; $('#o-oc').value=String(state.extOC); $('#o-j').value=state.joist; $('#o-h').value=state.header;
 }
+$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!id.startsWith('wall-')) return; const k=id.slice(5), W=state.wall;
+  if(k==='fit'){ W.fit=e.target.value==='1'; if(W.fit) wallFitZ(); const z=document.getElementById('wall-z'); if(z){ z.disabled=W.fit; z.value=W.z; } }
+  else { const v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; W[k]=v; if(W.fit&&k!=='z'){ wallFitZ(); const z=document.getElementById('wall-z'); if(z) z.value=W.z; } }
+  applyWall(true); });
+$('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[data-wact]'); if(!b) return; const a=b.dataset.wact, W=state.wall;
+  if(a==='vis'){ W.vis=!W.vis; if(!W.vis) W.tool='none'; }
+  else if(a==='translate'||a==='rotate'||a==='none'){ W.tool=a; if(a!=='none'){ W.vis=true; state.site.tool='none'; applySite(true); } }
+  else if(a==='reset'){ Object.assign(W,{x:0,y:0,z:0,rot:0,fit:true,tool:'none'}); wallFitZ(); }
+  applyWall(true); const c=document.getElementById('wall-card'); if(c){ c.outerHTML=wallCard(); wallReadout(); } });
 $('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!id.startsWith('site-')) return; const k=id.slice(5), v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; state.site[k]=v; applySite(true); });
 $('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[data-sact]'); if(!b) return; const a=b.dataset.sact, S=state.site;
   if(a==='vis'){ S.vis=!S.vis; if(!S.vis) S.tool='none'; }
-  else if(a==='translate'||a==='rotate'||a==='none'||a==='dirt'){ S.tool=a; if(a!=='none') S.vis=true; }
+  else if(a==='translate'||a==='rotate'||a==='none'||a==='dirt'){ S.tool=a; if(a!=='none'){ S.vis=true; state.wall.tool='none'; } }
   else if(a.startsWith('mode-')) S.mode=a.slice(5);
   else if(a==='pad') dirtPad();
   else if(a==='balance'){ if(!dirtBalance()) alertNote('Could not balance the pad within ±25 ft.'); }
@@ -2124,7 +2192,7 @@ $('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[
   else if(a==='cleardirt'){ dirtSnap(); GRID.d.fill(0); dirtRefresh(true); }
   else if(a==='seat'){ if(!seatHouse()){ alertNote('Move the grade under the house first.'); } }
   else if(a==='reset'){ Object.assign(S,{x:0,y:0,z:0,rot:0,op:0.85,tool:'none'}); }
-  applySite(true); const card=document.getElementById('site-card'); if(card){ card.outerHTML=siteCard(); siteReadout(); } });
+  applySite(true); wallBuild(); const card=document.getElementById('site-card'); if(card){ card.outerHTML=siteCard(); siteReadout(); } const wc=document.getElementById('wall-card'); if(wc){ wc.outerHTML=wallCard(); wallReadout(); } });
 function alertNote(t){ const el=document.getElementById('site-read'); if(el) el.insertAdjacentHTML('afterbegin',`<p class="note warn">${esc(t)}</p>`); }
 $('#tab-layers').addEventListener('change',e=>{
   const id=e.target.id;
@@ -2213,7 +2281,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-rebuild(); renderPrices(); siteHeights(); siteContours(); applySite(false); requestAnimationFrame(loop);
+rebuild(); renderPrices(); siteHeights(); siteContours(); applySite(false); if(state.wall.fit) wallFitZ(); applyWall(false); requestAnimationFrame(loop);
 window.__app={buildUSDZ,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
