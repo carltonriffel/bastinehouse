@@ -536,7 +536,7 @@ const state = {
   site:(()=>{ const d={vis:true,x:null,y:0,z:0,rot:0,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev',front:'N',old:true,contrast:1,cont:true}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   wall:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,fit:false,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.wall.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   sp:(()=>{ const d={vis:true,cz:null}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.sp')||'{}')}; }catch(e){ return d; } })(),
-  extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true,
+  extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
   layers:Object.fromEntries(LAYERS.map(l=>[l.id,{vis:l.vis,inc:l.inc!==false}])),
@@ -1400,8 +1400,11 @@ const fill=new THREE.DirectionalLight('#9fb8d6',0.55); fill.position.set(-40,25,
 const toV=([X,Y,Z])=>new THREE.Vector3(X-15,Z,14-Y);
 // site: slab + porch slab + grid
 const concrete=new THREE.MeshStandardMaterial({color:'#3a4149',roughness:1});
-const slab=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),concrete); slab.receiveShadow=true; scene.add(slab);
-const pslab=new THREE.Mesh(new THREE.BoxGeometry(26+2/12,0.5,8),concrete); pslab.position.copy(toV([15,-4,-0.27])); pslab.receiveShadow=true; scene.add(pslab);
+const houseRoot=new THREE.Group(); houseRoot.name='house'; scene.add(houseRoot);   // everything in plan coordinates; scale.x=-1 mirrors the plan left↔right
+const MX=X=>state.mirror?30-X:X;   // plan X → as-built X on the ground
+function applyMirror(){ houseRoot.scale.x=state.mirror?-1:1; houseRoot.updateMatrixWorld(true); }
+const slab=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),concrete); slab.receiveShadow=true; houseRoot.add(slab);
+const pslab=new THREE.Mesh(new THREE.BoxGeometry(26+2/12,0.5,8),concrete); pslab.position.copy(toV([15,-4,-0.27])); pslab.receiveShadow=true; houseRoot.add(pslab);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:'#121a21',roughness:1})); ground.rotation.x=-Math.PI/2; ground.position.y=-0.52; ground.receiveShadow=true; scene.add(ground);
 const grid=new THREE.GridHelper(160,80,'#22303c','#1a252f'); grid.position.y=-0.5; scene.add(grid);
 
@@ -1522,7 +1525,7 @@ function mat(color,op=1){ const k=color+'|'+op; if(!matCache.has(k)) matCache.se
   return matCache.get(k); }
 const selMat=new THREE.MeshStandardMaterial({color:'#ffd27a',emissive:'#7a4c00',emissiveIntensity:0.9,roughness:0.6});
 
-const groups={}; for(const L of LAYERS){ const g=new THREE.Group(); g.name=L.id; groups[L.id]=g; scene.add(g); }
+const groups={}; for(const L of LAYERS){ const g=new THREE.Group(); g.name=L.id; groups[L.id]=g; houseRoot.add(g); }
 let meshes=[];
 function buildScene(){
   for(const g of Object.values(groups)){ for(const c of [...g.children]){ if(c.geometry!==boxGeo) c.geometry.dispose(); g.remove(c); } }
@@ -1551,7 +1554,7 @@ function applyVisibility(){ for(const L of LAYERS) groups[L.id].visible=state.la
 function applyExplode(){ const e=state.explode*6; for(const m of meshes) m.position.y=m.userData.baseY+e*m.userData.lvl; dimsDirty=true; }
 
 /* ---------- dimensions overlay ---------- */
-const dimsGroup=new THREE.Group(); scene.add(dimsGroup);
+const dimsGroup=new THREE.Group(); houseRoot.add(dimsGroup);
 const labelsEl=document.getElementById('labels'); let dimLabels=[]; let dimsDirty=true;
 function buildDims(){
   const DIMDEF=[
@@ -1580,7 +1583,7 @@ function buildDims(){
 }
 const _v=new THREE.Vector3();
 function updateLabels(){ if(!state.dims) return; const w=stage.clientWidth, h=stage.clientHeight;
-  for(const d of dimLabels){ _v.copy(d.p).project(cam); const vis=_v.z<1&&_v.z>-1; d.el.style.display=vis?'':'none'; if(vis){ d.el.style.left=((_v.x+1)/2*w)+'px'; d.el.style.top=((1-_v.y)/2*h)+'px'; } } }
+  for(const d of dimLabels){ _v.copy(d.p).applyMatrix4(houseRoot.matrixWorld).project(cam); const vis=_v.z<1&&_v.z>-1; d.el.style.display=vis?'':'none'; if(vis){ d.el.style.left=((_v.x+1)/2*w)+'px'; d.el.style.top=((1-_v.y)/2*h)+'px'; } } }
 
 /* ---------- camera / views ---------- */
 function resize(){ const w=stage.clientWidth||1, h=stage.clientHeight||1; renderer.setSize(w,h,false); persp.aspect=w/h; persp.updateProjectionMatrix();
@@ -1723,7 +1726,7 @@ function renderPlan(opts={}){
   const rect=(x0,y0,x1,y1,fill,extra='')=>o.push(`<rect x="${Math.min(x0,x1).toFixed(3)}" y="${(-Math.max(y0,y1)).toFixed(3)}" width="${Math.abs(x1-x0).toFixed(3)}" height="${Math.abs(y1-y0).toFixed(3)}" fill="${fill}" ${extra}/>`);
   const line=(a,b,st,wd=0.04,extra='')=>o.push(`<line x1="${a[0].toFixed(3)}" y1="${(-a[1]).toFixed(3)}" x2="${b[0].toFixed(3)}" y2="${(-b[1]).toFixed(3)}" stroke="${st}" stroke-width="${wd}" ${extra}/>`);
   // Labels are collected first and placed afterwards in priority order, sliding or dropping any that would overlap
-  const labs=[]; const lab=(X,Y,t,sz,fill,opt={})=>labs.push({X,Y,t:String(t),sz,fill,prio:2,cands:[[0,0]],...opt});
+  const labs=[]; const lab=(X,Y,t,sz,fill,opt={})=>{ const L={X,Y,t:String(t),sz,fill,prio:2,cands:[[0,0]],...opt}; if(state.mirror){ L.X=30-L.X; L.cands=L.cands.map(([dx,dy])=>[-dx,dy]); } labs.push(L); };
   // site outlines
   if(lvl===1){ rect(0,0,WD,BK,'none',`stroke="${C.slab}" stroke-width="0.06"`); rect(1+11/12,-8,WD-(1+11/12),0,(PRINT?'#efefef':'rgba(58,65,73,.35)'),`stroke="${C.slab}" stroke-width="0.05"`);
     rect(0,DP,14.5,BK,(PRINT?'#efefef':'rgba(58,65,73,.35)')); line([0,12.0],[STATS.stairHole?STATS.b1End:WD,12.0],C.mut,0.035,'stroke-dasharray="0.4 0.25"'); lab(4.2,12.25,'FLUSH BEAM B1 ABOVE',0.36,C.mut,{prio:4,drop:true,cands:[[0,0],[3,0],[6,0]]});
@@ -1830,6 +1833,7 @@ function renderPlan(opts={}){
     if(lvl===1){ across('h',24.9); across('h',1.6); across('v',17.8); across('v',29.1); }
     else { across('h',1.5); across('v',29.0); }
   }
+  if(state.mirror){ const geo=o.splice(0,o.length); o.push(`<g transform="matrix(-1 0 0 1 30 0)">${geo.join('')}</g>`); }
   // place labels: highest priority first; each tries its candidate offsets, low-priority ones drop if nothing fits
   const placed=[];
   const boxOf=(L,dx,dy)=>{ const w=L.t.length*L.sz*(L.cond?0.48:0.6)+0.12, h=L.sz*1.15, [bw,bh]=L.rot?[h,w]:[w,h]; return [L.X+dx-bw/2,L.Y+dy-bh/2,L.X+dx+bw/2,L.Y+dy+bh/2]; };
@@ -2058,11 +2062,12 @@ document.getElementById('b-pdf').addEventListener('click',exportPdfSet);
 async function buildUSDZ(){
   const { USDZExporter } = await import('three/addons/exporters/USDZExporter.js');
   const root=new THREE.Group(); root.scale.setScalar(0.3048);
+  const bakeM=(c,o)=>{ const m=o.matrixWorld; if(m.determinant()>=0){ c.matrix.copy(m); return c; } const g=o.geometry.clone().applyMatrix4(m); const n=g.attributes.position.count, ix=g.index?Array.from(g.index.array):[...Array(n).keys()]; for(let i=0;i+2<ix.length;i+=3){ const t=ix[i+1]; ix[i+1]=ix[i+2]; ix[i+2]=t; } g.setIndex(ix); c.geometry=g; c.matrix.identity(); return c; };
   scene.updateMatrixWorld(true);
   for(const L of LAYERS){ const g=groups[L.id]; if(!g.visible) continue;
-    g.traverseVisible(o=>{ if(!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return; const c=new THREE.Mesh(o.geometry,o.userData.mat||o.material); c.matrixAutoUpdate=false; c.matrix.copy(o.matrixWorld); root.add(c); }); }
+    g.traverseVisible(o=>{ if(!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return; const c=new THREE.Mesh(o.geometry,o.userData.mat||o.material); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); }); }
   if(siteGroup.visible && wallGroup.visible){ const wf=wallGroup.userData.faces; wf.updateMatrixWorld(true); const c=new THREE.Mesh(wf.geometry,new THREE.MeshStandardMaterial({color:'#8d939a',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(wf.matrixWorld); root.add(c); }
-  if(sitePlanGroup.visible){ sitePlanGroup.updateMatrixWorld(true); sitePlanGroup.traverse(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,new THREE.MeshStandardMaterial({color:o.material.color,roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(o.matrixWorld); root.add(c); } }); }
+  if(sitePlanGroup.visible){ sitePlanGroup.updateMatrixWorld(true); sitePlanGroup.traverse(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,new THREE.MeshStandardMaterial({color:o.material.color,roughness:1})); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); } }); }
   if(siteGroup.visible){ const sf=siteGroup.userData.surf, c=new THREE.Mesh(sf.geometry,new THREE.MeshStandardMaterial({color:'#5f7f4f',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(sf.matrixWorld); root.add(c); }
   root.updateMatrixWorld(true);
   const data=await new USDZExporter().parse(root,{quickLookCompatible:true});
@@ -2119,8 +2124,8 @@ const SITE_PIV=[15,13];   // grade spins about the house center so the house sta
 const snap15=r=>{ r=Math.round(r/15)*15; return ((r%360)+540)%360-180; };
 function pivotTo(rot,L){ const S=state.site, t=rot*D2R; S.rot=rot; S.x=+(SITE_PIV[0]-(L[0]*Math.cos(t)-L[1]*Math.sin(t))).toFixed(2); S.y=+(SITE_PIV[1]-(L[0]*Math.sin(t)+L[1]*Math.cos(t))).toFixed(2); }
 function setSiteRot(rot){ pivotTo(snap15(rot),toLocal(SITE_PIV[0],SITE_PIV[1])); state.site.front=null; }
-const toLocal=(X,Y)=>{ const S=state.site, t=S.rot*D2R, dx=X-S.x, dy=Y-S.y; return [dx*Math.cos(t)+dy*Math.sin(t), -dx*Math.sin(t)+dy*Math.cos(t)]; };
-const siteToPlan=(x,y)=>{ const S=state.site, t=S.rot*D2R; return [S.x+x*Math.cos(t)-y*Math.sin(t), S.y+x*Math.sin(t)+y*Math.cos(t)]; };
+const toLocal=(X,Y)=>{ X=MX(X); const S=state.site, t=S.rot*D2R, dx=X-S.x, dy=Y-S.y; return [dx*Math.cos(t)+dy*Math.sin(t), -dx*Math.sin(t)+dy*Math.cos(t)]; };
+const siteToPlan=(x,y)=>{ const S=state.site, t=S.rot*D2R; return [MX(S.x+x*Math.cos(t)-y*Math.sin(t)), S.y+x*Math.sin(t)+y*Math.cos(t)]; };
 function gridZ(x,y){ const {x0,y0,cs,nx,ny,h0,d,m}=GRID, fi=(x-x0)/cs, fj=(y-y0)/cs, i=Math.floor(fi), j=Math.floor(fj); if(i<0||j<0||i>=nx-1||j>=ny-1) return null;
   const a=j*nx+i, b=a+1, c=a+nx, e=c+1; if(!(m[a]&&m[b]&&m[c]&&m[e])) return null; const u=fi-i, v=fj-j, H=k=>h0[k]+d[k];
   return (H(a)*(1-u)+H(b)*u)*(1-v)+(H(c)*(1-u)+H(e)*u)*v; }
@@ -2222,7 +2227,7 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5;
   ]; }
 const SP_PLANTS=[[2.3,-9.8,1.0,'#7fae3a'],[4.4,-9.9,0.9,'#8fbf45'],[6.7,-9.9,1.3,'#3f7a4a'],[15.5,-9.9,1.3,'#3f7a4a'],[18.8,-9.9,0.9,'#8fbf45'],[21.4,-9.9,1.0,'#4f8a52']];
 const SP_TREES=[[-1.4,-34,3.2],[31.1,-17.2,3.0],[37,-5.6,3.2]];
-const sitePlanGroup=new THREE.Group(); sitePlanGroup.name='sitePlan'; scene.add(sitePlanGroup);
+const sitePlanGroup=new THREE.Group(); sitePlanGroup.name='sitePlan'; houseRoot.add(sitePlanGroup);
 function spGrade(X,Y,fb){ const z=gradeAt(X,Y); return z===null?fb:z; }
 function spAvg(P){ let s2=0,n=0; const xs=P.map(p=>p[0]), ys=P.map(p=>p[1]); for(let x=Math.min(...xs);x<=Math.max(...xs);x+=1) for(let y=Math.min(...ys);y<=Math.max(...ys);y+=1) if(spInPoly(P,x,y)){ const z=gradeAt(x,y); if(z!==null){ s2+=z; n++; } } return n?s2/n:0; }
 function spElev(it){ // returns z(X,Y) for the item's top surface
@@ -2344,6 +2349,7 @@ function framingSection(){
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
     ${UI.row('Patio posts',o('o-tp',[['2','Corner + mid'],['1','Corner']],state.patioPosts))}
     ${UI.row('Dimensions',o('o-g',[['resolved','Resolved'],['drawn','As drawn']],state.geo))}
+    ${UI.row('Plan layout',o('o-mir',[['0','As drawn'],['1','Mirrored','Flip the house plan left↔right']],state.mirror?'1':'0'))}
     ${UI.row('Openings',o('o-s',[['1','Snap to studs','Within 4"'],['0','As drawn']],state.snap?'1':'0'))}
     ${UI.row('Cut list',o('o-c',[['1','Optimized'],['0','16\' nesting']],state.cutopt?'1':'0'))}`); }
 function renderLayers(){
@@ -2426,6 +2432,7 @@ $('#tab-layers').addEventListener('change',e=>{
   if(id==='o-bd'){ state.bedClear=+e.target.value; rebuild(); return; }
   if(id==='o-tp'){ state.patioPosts=+e.target.value; rebuild(); return; }
   if(id==='o-s'){ state.snap=e.target.value==='1'; rebuild(); return; }
+  if(id==='o-mir'){ state.mirror=e.target.value==='1'; try{ localStorage.setItem('bastine.mirror',state.mirror?'1':'0'); }catch(e){} applyMirror(); rebuild(); siteReadout(); if(state.view!=='3d') renderPlan(); return; }
   if(id==='o-c'){ state.cutopt=e.target.value==='1'; rebuild(); return; }
   const lay=e.target.closest('.layer'); if(!lay) return;
   if(e.target.dataset.act==='inc'){ state.layers[lay.dataset.id].inc=e.target.checked; refreshCosts(true); }
@@ -2502,7 +2509,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-rebuild(); renderPrices(); siteHeights(); siteContours(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} if(!rot15) setSiteRot(0); applySite(!rot15); if(!rot15) redrawSite(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
+applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} if(!rot15) setSiteRot(0); applySite(!rot15); if(!rot15) redrawSite(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 window.__app={buildUSDZ,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
