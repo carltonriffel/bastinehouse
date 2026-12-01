@@ -522,6 +522,7 @@ const LAYERS = [
   {id:'rsheath',name:'Roof Sheathing',color:'#8f8068',basis:'sheet',rate:14,vis:false},
   {id:'hardware',name:'Hardware & Fasteners',color:'#8b97a3',basis:'piece',rate:1.25,vis:true,novis:true},
   {id:'drywall',name:'Drywall · 1/2" walls & ceilings',color:'#e8e5de',basis:'sheet',vis:false,inc:false},
+  {id:'carport',name:'Carport · 12×20 gable',color:'#b99a6b',basis:'sq ft roof',vis:true,inc:false},
   {id:'furn',name:'Fixtures, Cabinets & Furnishings',color:'#8fb3c9',basis:'item',vis:true,inc:false,nocost:true},
 ];
 const LBYID = Object.fromEntries(LAYERS.map(l=>[l.id,l]));
@@ -534,6 +535,7 @@ const DEFAULT_WASTE = {L:7,E:3,P:8,H:5,N:0};
 const state = {
   site:(()=>{ const d={vis:true,x:null,y:0,z:0,rot:0,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev',front:'N',old:true,contrast:1,cont:true}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   wall:(()=>{ const d={vis:true,x:0,y:0,z:0,rot:0,fit:false,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.wall.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
+  sp:(()=>{ const d={vis:true,cz:null}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.sp')||'{}')}; }catch(e){ return d; } })(),
   extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true,
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
@@ -1062,6 +1064,24 @@ function genFurnish(){
   it(1,'Sofa 84"',13.0,20.0,8.6,11.6,0,1.4,FAB); it(1,'Sofa back',13.0,20.0,10.9,11.6,1.4,1.3,FAB,false); it(1,'Coffee table',14.8,18.2,5.2,7.2,0,1.4,WOOD);
   STATS.furnCount=F.length;
 }
+// ---- Carport (owner site sketch): 12' x 20' on the driveway beside the house, gable ends front/back, 4/12.
+// Members are modeled with the slab top at Z=0; the 'carport' group is lifted to the slab elevation picked on the site grade.
+const CARPORT=()=>({x0:-16.5,x1:-4.5,y0:BK-20,y1:BK,P:4/12,H:8});
+function genCarport(){ const layer='carport', lvl=0, C=CARPORT(), xc=(C.x0+C.x1)/2, hw=(C.x1-C.x0)/2, bd=9.25*IN, bt=C.H, bb=bt-bd, ov=1;
+  const posts=[]; for(const X of [C.x0+2.75*IN,C.x1-2.75*IN]) for(const Y of [C.y0+2.75*IN,(C.y0+C.y1)/2,C.y1-2.75*IN]) posts.push([X,Y]);
+  for(const [X,Y] of posts){ add({layer,lvl,cat:'Posts',sku:'PT-6x6',mode:'piece',len:bb,label:'Carport post 6x6 PT (6 posts, 10\' bays)',color:COL.post,g:{t:'box',c:[X,Y,bb/2],s:[5.5*IN,5.5*IN,bb]}});
+    add({layer,lvl,cat:'Hardware',sku:'ABU66',mode:'ea',qty:1,label:'Carport post base ABU66'}); }
+  for(const X of [C.x0+2.75*IN,C.x1-2.75*IN]) for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-2x10',mode:'piece',len:C.y1-C.y0,label:'Carport beam (2) 2x10 #2 SYP on posts',color:COL.header,g:{t:'box',c:[X+(i-0.5)*1.5*IN,(C.y0+C.y1)/2,(bt+bb)/2],s:[1.5*IN,C.y1-C.y0,bd]}});
+  const R6=plumb(5.5/12,C.P), rz=x=>bt+(hw-Math.abs(x-xc))*C.P;   // rafter top-of-bearing line over the beams
+  let n=0; for(let y=C.y0-ov; y<=C.y1+ov+0.01; y+=2){ const yy=Math.min(y,C.y1+ov); for(const sd of [-1,1]){ const a=[xc+sd*(hw+ov),yy,rz(xc+sd*(hw+ov))+R6/2], b=[xc+sd*0.06,yy,rz(xc)+R6/2];
+      add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:stickLen(a,b),label:'Carport rafter 2x6 @ 24" (4/12)',color:COL.rafter,g:{t:'stick',a,b,w:1.5*IN,d:5.5*IN}}); n++;
+      add({layer,lvl,cat:'Hardware',sku:'H25A',mode:'ea',qty:1,label:'Carport rafter tie H2.5A'}); } }
+  add({layer,lvl,cat:'Rafters',sku:'SYP-2x8',mode:'piece',len:C.y1-C.y0+2*ov,label:'Carport ridge board 2x8',color:COL.rafter,g:{t:'box',c:[xc,(C.y0+C.y1)/2,rz(xc)+R6-3.6*IN],s:[1.5*IN,C.y1-C.y0+2*ov,7.25*IN]}});
+  for(let y=C.y0+1; y<C.y1; y+=4) add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:C.x1-C.x0,label:'Carport rafter tie 2x6 @ 48" (resists thrust)',color:COL.joist,g:{t:'box',c:[xc,y+0.07,bt+2.75*IN],s:[C.x1-C.x0,1.5*IN,5.5*IN]}});
+  for(const sd of [-1,1]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:C.y1-C.y0+2*ov,label:'Carport sub-fascia',color:COL.rafter,g:{t:'box',c:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+0.15],s:[1.5*IN,C.y1-C.y0+2*ov,5.5*IN]}});
+  const sl=(hw+ov)*Math.hypot(1,C.P), L=C.y1-C.y0+2*ov; STATS.carportArea=2*sl*L; STATS.carportRafters=n;
+  for(const sd of [-1,1]) add({layer,lvl,cat:'Roof deck',sku:'RSH-716',mode:'area',area:sl*L,label:`Carport roof deck 7/16" (${num(sl*L)} sf)`,color:COL.roof,g:{t:'stick',a:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+R6+0.03],b:[xc,(C.y0+C.y1)/2,rz(xc)+R6+0.03],w:L,d:0.04,op:0.55}});
+}
 function genHardware(){
   const layer='hardware', H=(sku,qty,label)=>{ if(qty>0) add({layer,lvl:0,cat:'Hardware',sku,mode:'ea',qty:Math.ceil(qty),label}); };
   let ab=0, extLF=0, pins=0;
@@ -1094,7 +1114,7 @@ function buildModel(){
   for(const w of WALLS){ const L=genWall(w); lf[w.layer]=(lf[w.layer]||0)+L; }
   STATS.wallLF=lf;
   STATS.wallArea = M.filter(m=>m.layer==='wsheath').reduce((s,m)=>s+m.area,0);
-  genFloor(); genTrusses(); genShed(); genPorch(); genRoofSheath(); genDrywall(); genFurnish(); genHardware();
+  genFloor(); genTrusses(); genShed(); genPorch(); genRoofSheath(); genDrywall(); genFurnish(); genCarport(); genHardware();
 }
 
 /* ---- rooms: bounds reference walls, so sizes follow the model ---- */
@@ -1202,6 +1222,7 @@ function layerMeasure(id, lines){
     case 'shed': return STATS.shedArea;
     case 'porch': return STATS.porchArea;
     case 'furn': return STATS.furnCount||0;
+    case 'carport': return STATS.carportArea||0;
     case 'wsheath': case 'rsheath': case 'drywall': return lines.reduce((s,l)=>s+(l.unit==='sheets'?l.qty:0),0);
     case 'hardware': return lines.reduce((s,l)=>s+(l.unit==='ea'?l.qty:0),0);
   } return 0;
@@ -1730,6 +1751,13 @@ function renderPlan(opts={}){
       lab(S.X0+S.W/2,S.YT-1.4,'DN',0.55,C.txt,{prio:1,bold:true});
       lab(S.X0+S.W/2,S.Y0+1.0,'LANDING BELOW',0.26,C.mut,{prio:4,drop:true}); }
   }
+  if(lvl===1 && !PRINT && state.sp.vis!==false && state.site.vis){ const poly=(P,fill,st)=>o.push(`<polygon points="${P.map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' ')}" fill="${fill}" ${st}/>`);
+    for(const it of SP_ITEMS()) poly(it.poly,it.color+'55',`stroke="${it.color}" stroke-width="0.05"`);
+    const C2=CARPORT(); rect(C2.x0,C2.y0,C2.x1,C2.y1,'none',`stroke="${C.txt}" stroke-width="0.06" stroke-dasharray="0.4 0.2"`); line([(C2.x0+C2.x1)/2,C2.y0-1],[(C2.x0+C2.x1)/2,C2.y1+1],C.mut,0.03);
+    for(const [x,y,r,c] of SP_PLANTS) o.push(`<circle cx="${x}" cy="${-y}" r="${r}" fill="${c}88" stroke="${c}" stroke-width="0.04"/>`);
+    for(const [x,y,r] of SP_TREES) o.push(`<circle cx="${x}" cy="${-y}" r="${r}" fill="#3e6e4366" stroke="#5f9a63" stroke-width="0.05"/>`);
+    lab(-10.75,-25,'DRIVEWAY',0.6,C.mut,{prio:3,drop:true}); lab((C2.x0+C2.x1)/2,(C2.y0+C2.y1)/2,`CARPORT ${ftin(C2.x1-C2.x0)} × ${ftin(C2.y1-C2.y0)}`,0.45,C.txt,{prio:3,drop:true});
+    lab(10,BK+4,'PATIO',0.5,C.txt,{prio:3,drop:true}); lab(4,-16,'WALK',0.4,C.mut,{prio:4,drop:true}); }
   if(lvl===1){ const vx=IX.I1+IH+0.3, vy=RF()-0.2, xo=VENT_X(), dv=`stroke-dasharray="0.22 0.12"`;
     line([vx,vy],[xo,vy],C.idim,0.035,dv); line([xo,vy],[xo,DP+0.35],C.idim,0.035,dv); rect(xo-0.3,DP+0.1,xo+0.3,DP+0.35,'none',`stroke="${C.idim}" stroke-width="0.03"`);
     lab(xo-0.2,DP+0.75,'DRYER VENT (IN CLG) → PATIO WALL',0.26,C.idim,{prio:3,drop:true,cands:[[0,0],[-1.2,0],[-2.4,0]]}); }
@@ -2033,6 +2061,7 @@ async function buildUSDZ(){
   for(const L of LAYERS){ const g=groups[L.id]; if(!g.visible) continue;
     g.traverseVisible(o=>{ if(!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return; const c=new THREE.Mesh(o.geometry,o.userData.mat||o.material); c.matrixAutoUpdate=false; c.matrix.copy(o.matrixWorld); root.add(c); }); }
   if(siteGroup.visible && wallGroup.visible){ const wf=wallGroup.userData.faces; wf.updateMatrixWorld(true); const c=new THREE.Mesh(wf.geometry,new THREE.MeshStandardMaterial({color:'#8d939a',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(wf.matrixWorld); root.add(c); }
+  if(sitePlanGroup.visible){ sitePlanGroup.updateMatrixWorld(true); sitePlanGroup.traverse(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,new THREE.MeshStandardMaterial({color:o.material.color,roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(o.matrixWorld); root.add(c); } }); }
   if(siteGroup.visible){ const sf=siteGroup.userData.surf, c=new THREE.Mesh(sf.geometry,new THREE.MeshStandardMaterial({color:'#5f7f4f',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(sf.matrixWorld); root.add(c); }
   root.updateMatrixWorld(true);
   const data=await new USDZExporter().parse(root,{quickLookCompatible:true});
@@ -2078,6 +2107,7 @@ function applySite(save=true){ const S=state.site, g=siteGroup;
   const on=S.vis && (S.tool==='translate'||S.tool==='rotate'); tcSite.visible=on; tcSite.enabled=on; siteColors(); dirtActive=S.vis&&S.tool==='dirt'; controls.enableRotate=!dirtActive; if(!dirtActive){ siteGroup.userData.ring.visible=false; siteGroup.userData.arrow.visible=false; }
   if(on){ tcSite.setMode(S.tool); tcSite.showX=S.tool==='translate'; tcSite.showZ=S.tool==='translate'; tcSite.showY=true; }
   if(save){ try{ const {tool,...keep}=S; localStorage.setItem('bastine.site.v2',JSON.stringify(keep)); }catch(e){} }
+  if(typeof buildSitePlan==='function' && STATS) buildSitePlan();
   siteReadout(); }
 function siteFromGroup(final){ const S=state.site, g=siteGroup; g.rotation.x=0; g.rotation.z=0;
   S.x=+(g.position.x+15).toFixed(2); S.y=+(14-g.position.z).toFixed(2); S.z=+g.position.y.toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; S.rot=+r.toFixed(1);
@@ -2119,7 +2149,7 @@ function padCompute(base,t){ // level pad under the house + porch at the target,
   for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; if(!m[k]) continue; const [X,Y]=siteToPlan(x0+i*cs,y0+j*cs), r=dist(X,Y)-2; if(r>40) continue;
     const cur=h0[k]+d[k], want=r<=0?t:t+Math.max(-r/3,Math.min(r/3,cur-t)); if(r<=0||Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
   return d; }
-function dirtRefresh(final){ siteHeights(); siteColors(); if(final){ siteContours(); dirtSave(); if(state.wall.fit) wallFitZ(); wallBuild(); wallReadout(); } siteReadout(); const ub=document.querySelector('[data-sact="undo"]'); if(ub) ub.disabled=!dirtUndo.length; }
+function dirtRefresh(final){ siteHeights(); siteColors(); if(final){ siteContours(); dirtSave(); if(state.wall.fit) wallFitZ(); wallBuild(); wallReadout(); buildSitePlan(); } siteReadout(); const ub=document.querySelector('[data-sact="undo"]'); if(ub) ub.disabled=!dirtUndo.length; }
 function footprintSamples(){ const poly=[[0,0],[WD,0],[WD,BK],[14.5,BK],[14.5,DP],[0,DP]], out=[];
   poly.forEach((p,i)=>{ const q=poly[(i+1)%poly.length], L=Math.hypot(q[0]-p[0],q[1]-p[1]), n=Math.max(1,Math.ceil(L)); for(let k=0;k<n;k++) out.push([p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]); });
   return {poly,out}; }
@@ -2161,6 +2191,88 @@ function wallReadout(){ const el=document.getElementById('wall-read'); if(!el) r
   if(!dz.length){ el.innerHTML='<p class="hint" style="color:var(--warn)">Wall is off the surveyed grade.</p>'; return; }
   const mean=dz.reduce((a,b)=>a+b,0)/dz.length, worst=dz.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0), rel=v=>`${v>=0?'+':'−'}${ftin(Math.abs(v))}`;
   el.innerHTML=`<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile" title="Average trace height vs. grade"><span>Trace vs grade</span><b>${rel(mean)}</b></div><div class="tile" title="Largest trace-to-grade difference"><span>Worst point</span><b>${rel(worst)}</b></div></div>`; }
+// ===================== SITE PLAN (owner sketch): driveway, carport slab, patio, walk, beds, plants =====================
+// Coordinates are house-plan feet (X right along the front wall, Y back from the front wall). Elevations come from the site grade.
+const spInPoly=(P,x,y)=>{ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [xi,yi]=P[i],[xj,yj]=P[j]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; };
+const spSegD=(px,py,[ax,ay],[bx,by])=>{ const vx=bx-ax, vy=by-ay, u=Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/(vx*vx+vy*vy))); return Math.hypot(px-ax-u*vx,py-ay-u*vy); };
+const spDist=(P,x,y)=>spInPoly(P,x,y)?0:Math.min(...P.map((q,i)=>spSegD(x,y,q,P[(i+1)%P.length])));
+function spline(pts,closed,seg=6){ const out=[], n=pts.length, g=i=>pts[closed?(i+n)%n:Math.max(0,Math.min(n-1,i))];
+  for(let i=0;i<(closed?n:n-1);i++){ const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2); for(let k=0;k<seg;k++){ const t=k/seg,t2=t*t,t3=t2*t;
+    out.push([0,1].map(d=>0.5*((2*p1[d])+(-p0[d]+p2[d])*t+(2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*t2+(-p0[d]+3*p1[d]-3*p2[d]+p3[d])*t3))); } }
+  if(!closed) out.push(pts[n-1]); return out; }
+function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5;
+  const patioCurve=spline([[20.3,BK],[20.8,40+dy],[19.7,42.8+dy],[17,44.7+dy],[12.6,45.4+dy],[9.1,44.9+dy],[4.7,43.1+dy],[2.1,39.5+dy],[0.5,37+dy]],false,5);
+  const walkOut=spline([[-4.5,-8.2],[-4.0,-11.8],[0.4,-15],[5.6,-17.6],[10,-17.4],[12.9,-15],[13.7,-9.4],[13.7,-8.05]],false,5);
+  const walkIn=spline([[8.7,-8.05],[8.7,-9.6],[8.3,-12.2],[5.6,-13.6],[1.2,-11.8],[-1.6,-8.2]],false,5);
+  return [
+    {id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33},
+    {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
+    {id:'patio',name:'Rear patio (pavers)',color:'#a35a4b',kind:'level',z:-4/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
+    {id:'land',name:'Walk landing',color:'#ad6152',kind:'drape',poly:[[-4.5,1.5],[1.9,1.5],[1.9,-8.2],[-4.5,-8.2]],thick:0.25},
+    {id:'walk',name:'Front walk',color:'#ad6152',kind:'drape',poly:[...walkOut,...walkIn],thick:0.25},
+    {id:'bedL',name:'Planting bed',color:'#5a3d2b',kind:'drape',poly:[[1.95,-8.05],[8.6,-8.05],[8.4,-11.3],[1.95,-11.0]],thick:0.1},
+    {id:'bedR',name:'Planting bed',color:'#5a3d2b',kind:'drape',poly:[[13.8,-8.05],[23.2,-8.05],[23.2,-11.0],[13.8,-11.3]],thick:0.1},
+    {id:'hvac',name:'HVAC pad',color:'#9aa0a6',kind:'pad',poly:[[-3.6,17.4],[-0.6,17.4],[-0.6,21.0],[-3.6,21.0]],thick:0.33},
+  ]; }
+const SP_PLANTS=[[2.3,-9.8,1.0,'#7fae3a'],[4.4,-9.9,0.9,'#8fbf45'],[6.7,-9.9,1.3,'#3f7a4a'],[15.5,-9.9,1.3,'#3f7a4a'],[18.8,-9.9,0.9,'#8fbf45'],[21.4,-9.9,1.0,'#4f8a52']];
+const SP_TREES=[[-1.4,-34,3.2],[31.1,-17.2,3.0],[37,-5.6,3.2]];
+const sitePlanGroup=new THREE.Group(); sitePlanGroup.name='sitePlan'; scene.add(sitePlanGroup);
+function spGrade(X,Y,fb){ const z=gradeAt(X,Y); return z===null?fb:z; }
+function spAvg(P){ let s2=0,n=0; const xs=P.map(p=>p[0]), ys=P.map(p=>p[1]); for(let x=Math.min(...xs);x<=Math.max(...xs);x+=1) for(let y=Math.min(...ys);y<=Math.max(...ys);y+=1) if(spInPoly(P,x,y)){ const z=gradeAt(x,y); if(z!==null){ s2+=z; n++; } } return n?s2/n:0; }
+function spElev(it){ // returns z(X,Y) for the item's top surface
+  if(it.kind==='level') return ()=>it.z;
+  if(it.kind==='carport'){ const z=state.sp.cz??(Math.max(...it.poly.map(([x,y])=>spGrade(x,y,-1)))+2/12); it.zl=z; return ()=>z; }
+  if(it.kind==='pad'){ const z=spAvg(it.poly)+0.25; it.zl=z; return ()=>z; }
+  const fb=spAvg(it.poly); return (X,Y)=>spGrade(X,Y,fb)+0.04; }
+function spMesh(it,zf){ const P=it.poly, tri=THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p[0],p[1])),[]), V=P.map(p=>[p[0],p[1]]), cache=new Map();
+  const mid=(a,b)=>{ const k=a<b?a+'_'+b:b+'_'+a; if(!cache.has(k)){ V.push([(V[a][0]+V[b][0])/2,(V[a][1]+V[b][1])/2]); cache.set(k,V.length-1); } return cache.get(k); };
+  let T=tri.map(t=>[...t]); for(let pass=0;pass<7;pass++){ const nt=[]; let split=false;
+    for(const [a,b,c] of T){ const L=(i,j)=>Math.hypot(V[i][0]-V[j][0],V[i][1]-V[j][1]); if(Math.max(L(a,b),L(b,c),L(c,a))>2 && it.kind==='drape'){ const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a); nt.push([a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]); split=true; } else nt.push([a,b,c]); }
+    T=nt; if(!split) break; }
+  const pos=[]; for(const [x,y] of V){ const v=toV([x,y,zf(x,y)]); pos.push(v.x,v.y,v.z); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(T.flatMap(([a,b,c])=>{ const A=V[a],B=V[b],Cc=V[c]; return ((B[0]-A[0])*(Cc[1]-A[1])-(B[1]-A[1])*(Cc[0]-A[0]))>0?[a,c,b]:[a,b,c]; })); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:it.color,roughness:0.95,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})); m.receiveShadow=true;
+  // edge skirt so pads read as slabs
+  const sk=[]; for(let i=0;i<P.length;i++){ const A=P[i],B=P[(i+1)%P.length], n2=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])));
+    for(let k=0;k<n2;k++){ const a=[A[0]+(B[0]-A[0])*k/n2,A[1]+(B[1]-A[1])*k/n2], b=[A[0]+(B[0]-A[0])*(k+1)/n2,A[1]+(B[1]-A[1])*(k+1)/n2], za=zf(...a), zb=zf(...b);
+      const q=[[a,za],[b,zb],[b,zb-it.thick],[a,za-it.thick]].map(([p,z])=>toV([p[0],p[1],z])); for(const ix of [0,1,2,0,2,3]) sk.push(q[ix].x,q[ix].y,q[ix].z); } }
+  const sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(sk,3)); sg.computeVertexNormals();
+  const skm=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:new THREE.Color(it.color).multiplyScalar(0.7),roughness:1,side:THREE.DoubleSide}));
+  return [m,skm]; }
+function buildSitePlan(){ const G=sitePlanGroup; for(const c of [...G.children]){ G.remove(c); c.traverse?.(o=>{ o.geometry?.dispose(); }); }
+  G.visible=state.sp.vis!==false && state.site.vis; const rows=[];
+  for(const it of SP_ITEMS()){ const zf=spElev(it); const [m,sk]=spMesh(it,zf); G.add(m); G.add(sk);
+    const zs=[]; const xs=it.poly.map(p=>p[0]), ys=it.poly.map(p=>p[1]); for(let x=Math.min(...xs);x<=Math.max(...xs);x+=1) for(let y=Math.min(...ys);y<=Math.max(...ys);y+=1) if(spInPoly(it.poly,x,y)) zs.push(zf(x,y));
+    if(!zs.length) zs.push(zf(it.poly[0][0],it.poly[0][1]));
+    rows.push({it,lo:Math.min(...zs),hi:Math.max(...zs)}); }
+  const shrubG=new THREE.SphereGeometry(1,12,9);
+  for(const [x,y,r,c] of SP_PLANTS){ const z=spGrade(x,y,0)+0.1; const m=new THREE.Mesh(shrubG,new THREE.MeshStandardMaterial({color:c,roughness:1})); m.scale.set(r,r*0.8,r); m.position.copy(toV([x,y,z+r*0.6])); m.castShadow=true; G.add(m); }
+  for(const [x,y,r] of SP_TREES){ const z=spGrade(x,y,0); const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.35,6,8),new THREE.MeshStandardMaterial({color:'#6b4d34'})); tr.position.copy(toV([x,y,z+3])); G.add(tr);
+    const cn=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),new THREE.MeshStandardMaterial({color:'#3e6e43',roughness:1,flatShading:true})); cn.position.copy(toV([x,y,z+6+r*0.7])); cn.castShadow=true; G.add(cn); }
+  { const it=SP_ITEMS().find(i=>i.id==='hvac'), z=it.zl??0; const u=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,2.4),new THREE.MeshStandardMaterial({color:'#c9ccd0',roughness:0.6})); u.position.copy(toV([-2.1,19.2,z+1.3])); G.add(u); }
+  // carport framing rides on its slab elevation
+  const cs=rows.find(r=>r.it.id==='cslab'); groups.carport.position.y=cs?cs.hi:0; STATS.spRows=rows;
+  spReadout(); }
+function spReadout(){ const el=document.getElementById('sp-read'); if(!el) return; const rows=STATS.spRows||[], f=v=>`${v>=0?'+':'−'}${ftin(Math.abs(v))}`;
+  const dr=rows.find(r=>r.it.id==='drive'), d=dr?.it, top=d?spGrade(-10.75,d.poly[2][1]-1,0):0, bot=d?spGrade(-10.75,-45,0):0, slope=d?Math.abs(top-bot)/(d.poly[2][1]+45)*100:0;
+  el.innerHTML=`<div class="tw"><table><thead><tr><th>Item</th><th class="n">Low</th><th class="n">High</th></tr></thead><tbody>${rows.filter(r=>!/bed/.test(r.it.id)).map(r=>`<tr><td>${r.it.name}</td><td class="n">${f(r.lo)}</td><td class="n">${f(r.hi)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="hint">Elevations vs. house slab top. Driveway average slope ${num(slope,1)}%${slope>15?' (steep: over 15%)':''}.</p>`; }
+function fitHardscape(){ // cut/fill the grade under the driveway (flattened across its width), carport slab and patio, 3:1 back to grade
+  const items=SP_ITEMS(), drv=items.find(i=>i.id==='drive'), cps=items.find(i=>i.id==='cslab'), pat=items.find(i=>i.id==='patio');
+  state.sp.cz=state.sp.cz??(Math.max(...cps.poly.map(([x,y])=>spGrade(x,y,-1)))+2/12);
+  const prof=new Map(); for(let y=-46;y<=drv.poly[2][1];y+=1){ let s2=0,n=0; for(let x=-16.5;x<=-5;x+=1){ const z=gradeAt(x,y); if(z!==null){ s2+=z; n++; } } if(n) prof.set(y,s2/n); }
+  const profAt=y=>{ const a=Math.floor(y), b=a+1, za=prof.get(a)??prof.get(b), zb=prof.get(b)??za; return za===undefined?null:za+(zb-za)*(y-a); };
+  const tgt=[[drv,(x,y)=>{ const z=profAt(Math.max(-46,Math.min(drv.poly[2][1],y))); return z===null?null:z-0.04; }],[cps,()=>state.sp.cz-cps.thick],[pat,()=>pat.z-pat.thick]];
+  const {x0,y0,cs,nx,ny,h0,m}=GRID, S=state.site; dirtSnap();
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; if(!m[k]) continue; const [X,Y]=siteToPlan(x0+i*cs,y0+j*cs);
+    let best=null; for(const [it,fn] of tgt){ const r=spDist(it.poly,X,Y); if(r<8&&(!best||r<best.r)) best={r,fn,it}; } if(!best) continue;
+    const near=best.r>0?best.it.poly.reduce((a,p,ii)=>{ const q=best.it.poly[(ii+1)%best.it.poly.length]; return a; },null):null;
+    let t=best.fn(X,Y); if(best.r>0){ // edge target = target at the nearest point of the polygon
+      let bx=X,by=Y,bd=1e9; const P=best.it.poly; for(let ii=0;ii<P.length;ii++){ const [ax,ay]=P[ii],[cx,cy]=P[(ii+1)%P.length], vx=cx-ax, vy=cy-ay, u=Math.max(0,Math.min(1,((X-ax)*vx+(Y-ay)*vy)/(vx*vx+vy*vy))), px=ax+u*vx, py=ay+u*vy, dd=Math.hypot(X-px,Y-py); if(dd<bd){ bd=dd; bx=px; by=py; } }
+      t=best.fn(bx,by); }
+    if(t===null) continue; const tl=t-S.z, cur=h0[k]+GRID.d[k], want=best.r<=0?tl:tl+Math.max(-best.r/3,Math.min(best.r/3,cur-tl)); GRID.d[k]=want-h0[k]; }
+  spSave(); dirtRefresh(true); buildSitePlan(); }
+function spSave(){ try{ localStorage.setItem('bastine.sp',JSON.stringify(state.sp)); }catch(e){} }
 // Place the new house on the old house's footprint: main 30'x26' body centred on the old main body, walls parallel, front toward `dir` (survey N/E/S/W)
 const OLD_MAIN=[[-28.19,-10.68],[-28.62,-36.49],[10.93,-34.52],[9.2,-8.02]];
 function alignOld(dir){ const S=state.site, c=OLD_MAIN.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]);
@@ -2173,7 +2285,7 @@ function alignOld(dir){ const S=state.site, c=OLD_MAIN.reduce((a,p)=>[a[0]+p[0]/
 function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', ft=v=>`${v}`;
   const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth']];
   const body=`
-    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Retaining wall','#ff9a3c')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}</div>
+    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Retaining wall','#ff9a3c')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
     ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
     <div class="sub">House on site</div>
     ${UI.row('Front faces',UI.seg('data-sact',['N','E','S','W'].map(d=>['align-'+d,d,'Center on the old house, front facing '+d]),'align-'+S.front),'Centers the new house on the old footprint')}
@@ -2193,6 +2305,10 @@ function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', f
     <div class="acts"><button class="btn" data-sact="pad" title="Level house + porch + 2' apron to the pad grade, 3:1 back to grade">Pad house</button><button class="btn" data-sact="balance" title="Move the house up/down until the pad's cut = fill">Balance pad</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
     <p class="hint">Drag on the grade · Alt/Option-drag to orbit · right-drag to pan</p>`:''}
     <div id="site-read"></div>
+    <details class="minidet" ${state.open.has('sp')?'open':''} data-det="sp"><summary>Site plan elevations</summary><div>
+      <div id="sp-read"></div>
+      ${UI.row('Carport slab',`<div style="display:grid;grid-template-columns:1fr auto;gap:6px">${UI.stp('sp-cz',+(state.sp.cz??(STATS.spRows?.find(r=>r.it.id==='cslab')?.hi??0)).toFixed(2),0.05,'ft',state.sp.cz===null)}${UI.seg('data-sact',[['cz-auto','Auto','2" above the high corner'],['cz-set','Set']],state.sp.cz===null?'cz-auto':'cz-set')}</div>`)}
+      <div class="acts"><button class="btn" data-sact="fitsp" title="Cut/fill the grade under the driveway (flattened across its width), carport slab and patio, sloping 3:1 back to grade">Grade to fit hardscape</button></div></div></details>
     <details class="minidet" ${state.open.has('wall')?'open':''} data-det="wall"><summary>Retaining wall placement</summary><div>
       ${UI.row('3D tool',UI.seg('data-wact',[['none','Off'],['translate','Move'],['rotate','Spin']],W.tool,'tool'))}
       ${UI.row('Offset X',UI.stp('wall-x',W.x,0.25,'ft'))}${UI.row('Offset Y',UI.stp('wall-y',W.y,0.25,'ft'))}${UI.row('Rotation',UI.stp('wall-rot',W.rot,0.5,'°'))}
@@ -2254,10 +2370,11 @@ function renderLayers(){
 }
 function setProp(id,v){ // shared setter for site-/wall- inputs, steppers and sliders
   if(id.startsWith('wall-')){ const k=id.slice(5), W=state.wall; W[k]=v; if(W.fit&&k!=='z') wallFitZ(); applyWall(true); const z=document.getElementById('wall-z'); if(z&&document.activeElement!==z) z.value=W.z; return; }
+  if(id==='sp-cz'){ state.sp.cz=v; spSave(); buildSitePlan(); return; }
   const S=state.site, k=id.slice(5); if(k==='targetin'){ S.target=v/12; applySite(true); return; }
   S[k]=v; applySite(true); wallBuild(); wallReadout();
   const o=document.querySelector(`output[for="${id}"]`); if(o) o.textContent = k==='op'?Math.round(v*100)+'%':(+v).toFixed(1)+'×'; }
-$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!(id.startsWith('site-')||id.startsWith('wall-'))) return; const v=parseFloat(e.target.value); if(Number.isFinite(v)) setProp(id,v); });
+$('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!(id.startsWith('site-')||id.startsWith('wall-')||id==='sp-cz')) return; const v=parseFloat(e.target.value); if(Number.isFinite(v)) setProp(id,v); });
 $('#tab-layers').addEventListener('toggle',e=>{ const d=e.target; if(d.dataset?.sec){ const k=d.dataset.sec; if(d.open){ state.open.add('sec:'+k); state.open.delete('secx:'+k); } else { state.open.delete('sec:'+k); state.open.add('secx:'+k); } } else if(d.dataset?.det){ d.open?state.open.add(d.dataset.det):state.open.delete(d.dataset.det); } },true);
 $('#tab-layers').addEventListener('click',e=>{
   const st=e.target.closest('button[data-stp]'); if(st){ const inp=document.getElementById(st.dataset.stp); if(!inp||inp.disabled) return; const v=+((parseFloat(inp.value)||0)+parseFloat(st.dataset.d)).toFixed(3); inp.value=v; setProp(inp.id,v); return; }
@@ -2277,13 +2394,17 @@ $('#tab-layers').addEventListener('click',e=>{
   else if(a.startsWith('align-')) alignOld(a.slice(6));
   else if(a==='oldhouse') S.old=!(S.old!==false);
   else if(a==='cont') S.cont=!(S.cont!==false);
+  else if(a==='sp'){ state.sp.vis=!(state.sp.vis!==false); spSave(); }
+  else if(a==='cz-auto'){ state.sp.cz=null; spSave(); }
+  else if(a==='cz-set'){ const r=STATS.spRows?.find(r=>r.it.id==='cslab'); state.sp.cz=+((r?.hi)??0).toFixed(2); spSave(); }
+  else if(a==='fitsp') fitHardscape();
   else if(a==='pad') dirtPad();
   else if(a==='balance'){ if(!dirtBalance()) alertNote('Could not balance the pad within ±25 ft.'); }
   else if(a==='undo'){ const u=dirtUndo.pop(); if(u){ GRID.d.set(u); dirtRefresh(true); } }
   else if(a==='cleardirt'){ dirtSnap(); GRID.d.fill(0); dirtRefresh(true); }
   else if(a==='seat'){ if(!seatHouse()) alertNote('Move the grade under the house first.'); }
   applySite(true); wallBuild(); redrawSite(); });
-function redrawSite(){ const c=document.getElementById('site-card'); if(c){ c.outerHTML=siteCard(); siteReadout(); wallReadout(); } }
+function redrawSite(){ const c=document.getElementById('site-card'); if(c){ c.outerHTML=siteCard(); siteReadout(); wallReadout(); spReadout(); } }
 function alertNote(t){ const el=document.getElementById('site-read'); if(el) el.insertAdjacentHTML('afterbegin',`<p class="hint" style="color:var(--warn)">${esc(t)}</p>`); }
 $('#tab-layers').addEventListener('change',e=>{
   const id=e.target.id;
@@ -2362,7 +2483,7 @@ function refreshCosts(){ recalc(); updateKPIs(); renderLayers(); renderTakeoff()
 function scenario(over){ const bak={geo:state.geo,snap:state.snap,cutopt:state.cutopt}; Object.assign(state,over); buildModel(); const c=recalc(); Object.assign(state,bak); return {mat:c.mat,pcs:c.pcs,bf:c.bf}; }
 function rebuild(){
   SCEN={ base:scenario({geo:'drawn',snap:false,cutopt:false}), noOpt:scenario({cutopt:false}), drawn:scenario({geo:'drawn'}), noSnap:scenario({snap:false}) };
-  buildModel(); buildScene(); recalc(); buildDims(); updateKPIs(); renderLayers(); renderTakeoff(); renderChecks(); renderPlan(); }
+  buildModel(); buildScene(); if(GRID&&state.site) try{ buildSitePlan(); }catch(e){} recalc(); buildDims(); updateKPIs(); renderLayers(); renderTakeoff(); renderChecks(); renderPlan(); }
 
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{ document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t?'true':'false'));
   for(const id of ['layers','takeoff','prices','checks']) document.getElementById('tab-'+id).hidden = id!==t.dataset.tab; }));
@@ -2372,7 +2493,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-rebuild(); renderPrices(); siteHeights(); siteContours(); if(state.site.x===null) alignOld(state.site.front||'N'); applySite(false); if(state.wall.fit) wallFitZ(); applyWall(false); requestAnimationFrame(loop);
+rebuild(); renderPrices(); siteHeights(); siteContours(); if(state.site.x===null) alignOld(state.site.front||'N'); applySite(false); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 window.__app={buildUSDZ,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
