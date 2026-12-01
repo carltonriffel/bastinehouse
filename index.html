@@ -1482,7 +1482,8 @@ function siteContours(){ const {nx,ny,x0,y0,cs,h0,d,m}=GRID, s1=[], s5=[], H=k=>
   c1.geometry=new THREE.BufferGeometry(); c1.geometry.setAttribute('position',new THREE.Float32BufferAttribute(s1,3));
   c5.geometry=new THREE.BufferGeometry(); c5.geometry.setAttribute('position',new THREE.Float32BufferAttribute(s5,3)); }
 const tcSite=new TransformControls(persp,renderer.domElement); tcSite.attach(siteGroup); tcSite.setSize(0.9); scene.add(tcSite);
-tcSite.addEventListener('dragging-changed',e=>{ controls.enabled=!e.value; if(!e.value) siteFromGroup(true); });
+tcSite.setRotationSnap(15*Math.PI/180); let sitePiv=null;
+tcSite.addEventListener('dragging-changed',e=>{ controls.enabled=!e.value; if(e.value){ sitePiv=state.site.tool==='rotate'?toLocal(SITE_PIV[0],SITE_PIV[1]):null; } else { siteFromGroup(true); sitePiv=null; } });
 tcSite.addEventListener('objectChange',()=>siteFromGroup(false));
 // ===================== RETAINING WALL (Moasure trace) =====================
 // Moasure_Export.csv, layer "Retaining wall": one walked loop around the wall (21 points, own origin). Lives in the grade's survey frame.
@@ -2111,8 +2112,13 @@ function applySite(save=true){ const S=state.site, g=siteGroup;
   siteReadout(); }
 function siteFromGroup(final){ const S=state.site, g=siteGroup; g.rotation.x=0; g.rotation.z=0;
   S.x=+(g.position.x+15).toFixed(2); S.y=+(14-g.position.z).toFixed(2); S.z=+g.position.y.toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; S.rot=+r.toFixed(1);
+  if(sitePiv){ pivotTo(S.rot,sitePiv); S.front=null; g.position.set(S.x-15,S.z,14-S.y); }
   for(const k of ['x','y','z','rot']){ const el=document.getElementById('site-'+k); if(el && document.activeElement!==el) el.value=S[k]; }
   if(final) applySite(true); else siteReadout(); }
+const SITE_PIV=[15,13];   // grade spins about the house center so the house stays put on the ground
+const snap15=r=>{ r=Math.round(r/15)*15; return ((r%360)+540)%360-180; };
+function pivotTo(rot,L){ const S=state.site, t=rot*D2R; S.rot=rot; S.x=+(SITE_PIV[0]-(L[0]*Math.cos(t)-L[1]*Math.sin(t))).toFixed(2); S.y=+(SITE_PIV[1]-(L[0]*Math.sin(t)+L[1]*Math.cos(t))).toFixed(2); }
+function setSiteRot(rot){ pivotTo(snap15(rot),toLocal(SITE_PIV[0],SITE_PIV[1])); state.site.front=null; }
 const toLocal=(X,Y)=>{ const S=state.site, t=S.rot*D2R, dx=X-S.x, dy=Y-S.y; return [dx*Math.cos(t)+dy*Math.sin(t), -dx*Math.sin(t)+dy*Math.cos(t)]; };
 const siteToPlan=(x,y)=>{ const S=state.site, t=S.rot*D2R; return [S.x+x*Math.cos(t)-y*Math.sin(t), S.y+x*Math.sin(t)+y*Math.cos(t)]; };
 function gridZ(x,y){ const {x0,y0,cs,nx,ny,h0,d,m}=GRID, fi=(x-x0)/cs, fj=(y-y0)/cs, i=Math.floor(fi), j=Math.floor(fj); if(i<0||j<0||i>=nx-1||j>=ny-1) return null;
@@ -2283,16 +2289,17 @@ function alignOld(dir){ const S=state.site, c=OLD_MAIN.reduce((a,p)=>[a[0]+p[0]/
   S.rot=+(((t/D2R)%360+540)%360-180).toFixed(1); S.x=+(15-rc[0]).toFixed(2); S.y=+(13-rc[1]).toFixed(2); S.front=dir;
   applySite(false); seatHouse(); }
 function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', ft=v=>`${v}`;
-  const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth']];
+  const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade (15° snaps)'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth']];
   const body=`
     <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Retaining wall','#ff9a3c')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
     ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
     <div class="sub">House on site</div>
     ${UI.row('Front faces',UI.seg('data-sact',['N','E','S','W'].map(d=>['align-'+d,d,'Center on the old house, front facing '+d]),'align-'+S.front),'Centers the new house on the old footprint')}
     ${UI.row('Slab height',`<div class="acts"><button class="btn" data-sact="seat" title="Raise or lower the house so the highest grade under it is 8&quot; below the slab">8" above high grade</button></div>`)}
-    <details class="minidet" ${state.open.has('pos')?'open':''} data-det="pos"><summary>Fine-tune grade position</summary><div>
+${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch">${UI.stp('site-rot',S.rot,15,'°')}<button class="btn" data-sact="rot0" title="Reset the grade rotation to 0°, keeping the house where it sits on the ground">Reset</button></div>`,'Spins about the house in 15° steps')}
+        <details class="minidet" ${state.open.has('pos')?'open':''} data-det="pos"><summary>Fine-tune grade position</summary><div>
       ${UI.row('Offset X',UI.stp('site-x',S.x,0.25,'ft'))}${UI.row('Offset Y',UI.stp('site-y',S.y,0.25,'ft'))}
-      ${UI.row('Rotation',UI.stp('site-rot',S.rot,0.5,'°'))}${UI.row('Elevation',UI.stp('site-z',S.z,0.05,'ft'),'Grade height vs. the slab')}</div></details>
+      ${UI.row('Elevation',UI.stp('site-z',S.z,0.05,'ft'),'Grade height vs. the slab')}</div></details>
     <div class="sub">Display</div>
     ${UI.row('Color',UI.seg('data-sact',[['view-elev','Elevation'],['view-cutfill','Cut / fill']],'view-'+S.view))}
     ${UI.row('Contrast',UI.sld('site-contrast',S.contrast||1,1,8,0.5,v=>(+v).toFixed(1)+'×'),'Stretch the colors so small grade changes stand out')}
@@ -2372,6 +2379,7 @@ function setProp(id,v){ // shared setter for site-/wall- inputs, steppers and sl
   if(id.startsWith('wall-')){ const k=id.slice(5), W=state.wall; W[k]=v; if(W.fit&&k!=='z') wallFitZ(); applyWall(true); const z=document.getElementById('wall-z'); if(z&&document.activeElement!==z) z.value=W.z; return; }
   if(id==='sp-cz'){ state.sp.cz=v; spSave(); buildSitePlan(); return; }
   const S=state.site, k=id.slice(5); if(k==='targetin'){ S.target=v/12; applySite(true); return; }
+  if(k==='rot'){ setSiteRot(v); applySite(true); siteFromGroup(false); wallBuild(); wallReadout(); return; }
   S[k]=v; applySite(true); wallBuild(); wallReadout();
   const o=document.querySelector(`output[for="${id}"]`); if(o) o.textContent = k==='op'?Math.round(v*100)+'%':(+v).toFixed(1)+'×'; }
 $('#tab-layers').addEventListener('input',e=>{ const id=e.target.id; if(!id||!(id.startsWith('site-')||id.startsWith('wall-')||id==='sp-cz')) return; const v=parseFloat(e.target.value); if(Number.isFinite(v)) setProp(id,v); });
@@ -2402,6 +2410,7 @@ $('#tab-layers').addEventListener('click',e=>{
   else if(a==='balance'){ if(!dirtBalance()) alertNote('Could not balance the pad within ±25 ft.'); }
   else if(a==='undo'){ const u=dirtUndo.pop(); if(u){ GRID.d.set(u); dirtRefresh(true); } }
   else if(a==='cleardirt'){ dirtSnap(); GRID.d.fill(0); dirtRefresh(true); }
+  else if(a==='rot0'){ setSiteRot(0); }
   else if(a==='seat'){ if(!seatHouse()) alertNote('Move the grade under the house first.'); }
   applySite(true); wallBuild(); redrawSite(); });
 function redrawSite(){ const c=document.getElementById('site-card'); if(c){ c.outerHTML=siteCard(); siteReadout(); wallReadout(); spReadout(); } }
@@ -2493,7 +2502,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-rebuild(); renderPrices(); siteHeights(); siteContours(); if(state.site.x===null) alignOld(state.site.front||'N'); applySite(false); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
+rebuild(); renderPrices(); siteHeights(); siteContours(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} if(!rot15) setSiteRot(0); applySite(!rot15); if(!rot15) redrawSite(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 window.__app={buildUSDZ,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
