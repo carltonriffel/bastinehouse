@@ -300,6 +300,7 @@ tfoot td{font-weight:600;border-bottom:0}
               </div>
             </div>
             <button class="vb" id="b-fit" title="Fit the model">Fit</button>
+            <button class="vb" id="b-finish" aria-pressed="false" title="Finished exterior preview: white board &amp; batten, silver metal roof">Finished</button>
             <button class="vb" id="b-meas" aria-pressed="false" title="Tape measure (M): tap two points; Shift locks to an axis"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="5" width="13" height="6" rx="1"/><path d="M4.5 5v2.5M7.5 5v3.5M10.5 5v2.5"/></svg><span class="dk-lbl">Measure</span></button>
           </div>
           <div class="dk-grp" id="row-3b">
@@ -698,7 +699,7 @@ function genSheath(w){
   const holes=[];
   for(const op of (w.openings||[])){ const a=op.c-op.w/2, b=op.c+op.w/2; if(a<sh.from||b>sh.to) continue; const lo = op.sill ?? sh.z0+0.04; holes.push([[a,lo],[b,lo],[b,op.head],[a,op.head]]); area -= op.w*(op.head-lo); }
   add({layer:'wsheath',lvl:w.lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area,label:`7/16" OSB · ${w.name} (${num(area)} sf net)`,color:COL.osb,
-    g:{t:'shape',axis:w.axis,outer:sh.outer+sh.side*0.035,pts,holes}});
+    g:{t:'shape',axis:w.axis,outer:sh.outer+sh.side*0.035,side:sh.side,pts,holes}});
 }
 
 function genFloor(){
@@ -1571,10 +1572,70 @@ function buildScene(){
     mesh.userData={mi:i,baseY:mesh.position.y,lvl:m.lvl||0,mat:mesh.material};
     groups[m.layer].add(mesh); meshes.push(mesh);
   });
-  applyVisibility(); applyExplode();
+  buildFinish(); applyVisibility(); applyExplode();
 }
-function applyVisibility(){ for(const L of LAYERS) groups[L.id].visible=state.layers[L.id].vis; }
+function applyVisibility(){ for(const L of LAYERS) groups[L.id].visible=state.layers[L.id].vis; if(typeof applyFinish==='function') applyFinish(); }
 function applyExplode(){ const e=state.explode*6; for(const m of meshes) m.position.y=m.userData.baseY+e*m.userData.lvl; dimsDirty=true; }
+
+/* ---------- finished exterior preview: white board & batten, silver standing-seam roof, white trim, glass ---------- */
+state.finish=(()=>{ try{ return localStorage.getItem('bastine.finish')==='1'; }catch(e){ return false; } })();
+const finGroup=new THREE.Group(); finGroup.name='finish'; houseRoot.add(finGroup);
+const FM={
+  siding:new THREE.MeshStandardMaterial({color:'#f3f2ee',roughness:0.62,metalness:0}),
+  batten:new THREE.MeshStandardMaterial({color:'#f7f6f2',roughness:0.55,metalness:0}),
+  trim:new THREE.MeshStandardMaterial({color:'#ffffff',roughness:0.45,metalness:0}),
+  metal:new THREE.MeshStandardMaterial({color:'#b8bec4',roughness:0.3,metalness:0.85,side:THREE.DoubleSide}),
+  seam:new THREE.MeshStandardMaterial({color:'#cdd2d6',roughness:0.25,metalness:0.9}),
+  glass:new THREE.MeshStandardMaterial({color:'#1b2732',roughness:0.04,metalness:0.9,transparent:true,opacity:0.88}),
+  door:new THREE.MeshStandardMaterial({color:'#262d33',roughness:0.4,metalness:0.1}),
+  sash:new THREE.MeshStandardMaterial({color:'#20262b',roughness:0.5,metalness:0.2}),
+  stain:new THREE.MeshStandardMaterial({color:'#7a5a3c',roughness:0.72,metalness:0}),
+};
+let finEnvReady=false;
+async function finEnv(){ if(finEnvReady) return; finEnvReady=true; try{ const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const pm=new THREE.PMREMGenerator(renderer), env=pm.fromScene(new RoomEnvironment(),0.04).texture; for(const k of ['metal','seam','glass','door','sash']){ FM[k].envMap=env; FM[k].envMapIntensity=k==='glass'?1.2:1.0; FM[k].needsUpdate=true; }
+  for(const k of ['siding','batten','trim']){ FM[k].envMap=env; FM[k].envMapIntensity=0.35; FM[k].needsUpdate=true; } }catch(e){ console.warn('env map',e); } }
+function finBox(par,mat,sx,sy,sz,x,y,z){ const m=new THREE.Mesh(boxGeo,mat); m.scale.set(sx,sy,sz); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; par.add(m); return m; }
+function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(c); c.traverse(o=>{ if(o.geometry&&o.geometry!==boxGeo) o.geometry.dispose(); }); }
+  for(const c of [...groups.carport.children]) if(c.userData.fin) groups.carport.remove(c);
+  finGroup.visible=!!state.finish; if(!state.finish) return;
+  const OC=16/12, BW=2.5/12, BT=0.07, TW=3.5/12, CB=5.5/12;
+  for(const m of M){ const g=m.g; if(!g) continue;
+    // ---- walls: siding plane + battens @16" + corner boards + window/door trim and fills
+    if(m.layer==='wsheath'&&g.t==='shape'){ const side=g.side??((g.axis==='x'?g.outer<BK/2:g.outer<15)?-1:1), zs=g.axis==='x'?-side:side, W=new THREE.Group();
+      if(g.axis==='x'){ W.position.set(-15,0,14-g.outer); } else { W.rotation.y=Math.PI/2; W.position.set(g.outer-15,0,14); } finGroup.add(W);
+      const sh=new THREE.Shape(g.pts.map(([u,v])=>new THREE.Vector2(u,v))); for(const h of g.holes) sh.holes.push(new THREE.Path(h.map(([u,v])=>new THREE.Vector2(u,v))));
+      const sm=new THREE.Mesh(new THREE.ShapeGeometry(sh),FM.siding); sm.position.z=zs*0.06; sm.material.side=THREE.DoubleSide; sm.receiveShadow=true; sm.castShadow=true; W.add(sm);
+      const us=g.pts.map(p=>p[0]), u0=Math.min(...us), u1=Math.max(...us), z0=Math.min(...g.pts.map(p=>p[1]));
+      const span=u=>{ let lo=Infinity, hi=-Infinity; for(let i=0;i<g.pts.length;i++){ const [a1,b1]=g.pts[i],[a2,b2]=g.pts[(i+1)%g.pts.length]; if((a1-u)*(a2-u)<=0&&a1!==a2){ const v=b1+(b2-b1)*(u-a1)/(a2-a1); lo=Math.min(lo,v); hi=Math.max(hi,v); } } return [lo,hi]; };
+      const holesAt=u=>g.holes.filter(h=>{ const hu=h.map(p=>p[0]); return u>Math.min(...hu)-BW/2-TW&&u<Math.max(...hu)+BW/2+TW; }).map(h=>{ const hv=h.map(p=>p[1]); return [Math.min(...hv)-TW,Math.max(...hv)+TW]; }).sort((a,b)=>a[0]-b[0]);
+      const strip=(u,wid,mat,dep)=>{ let [lo,hi]=span(u); if(!(hi>lo)) return; const segs=[]; let cur=lo; for(const [a,b] of holesAt(u)){ if(a>cur) segs.push([cur,Math.min(a,hi)]); cur=Math.max(cur,b); } if(cur<hi) segs.push([cur,hi]);
+        for(const [a,b] of segs) if(b-a>0.15) finBox(W,mat,wid,b-a,dep,u,(a+b)/2,zs*(0.06+dep/2)); };
+      for(let u=Math.ceil((u0+CB)/OC)*OC; u<u1-CB; u+=OC) strip(u,BW,FM.batten,BT);
+      strip(u0+CB/2,CB,FM.trim,BT+0.02); strip(u1-CB/2,CB,FM.trim,BT+0.02);                         // corner boards
+      for(const h of g.holes){ const hu=h.map(p=>p[0]), hv=h.map(p=>p[1]), a=Math.min(...hu), b=Math.max(...hu), lo=Math.min(...hv), hi=Math.max(...hv), w=b-a, ht=hi-lo, cx=(a+b)/2, door=lo<=z0+0.15;
+        const d=zs*(0.06+0.05); finBox(W,FM.trim,w+2*TW,TW*1.15,0.1,cx,hi+TW*0.57,d); finBox(W,FM.trim,TW,ht+(door?0:TW),0.1,a-TW/2,lo+ht/2-(door?0:TW/2),d); finBox(W,FM.trim,TW,ht+(door?0:TW),0.1,b+TW/2,lo+ht/2-(door?0:TW/2),d);
+        if(!door) finBox(W,FM.trim,w+2*TW+0.15,0.12,0.22,cx,lo-0.06,zs*(0.06+0.11));                                   // sill
+        const back=zs*-0.12;
+        if(door&&w<5){ finBox(W,FM.door,w,ht,0.15,cx,lo+ht/2,back); finBox(W,FM.glass,w*0.55,ht*0.45,0.02,cx,lo+ht*0.68,back+zs*0.09); }
+        else { const n=door?2:(w>3.5?2:1); finBox(W,FM.glass,w,ht,0.03,cx,lo+ht/2,back); finBox(W,FM.sash,w,0.12,0.12,cx,lo+0.06,back); finBox(W,FM.sash,w,0.12,0.12,cx,hi-0.06,back);
+          for(let i=0;i<=n;i++) finBox(W,FM.sash,0.12,ht,0.12,a+w*i/n,lo+ht/2,back); if(!door) finBox(W,FM.sash,w,0.09,0.1,cx,lo+ht*0.5,back); } } }
+    // ---- roof decks: silver standing-seam panels, seams @16", white fascia + rake trim
+    else if((m.layer==='rsheath'||m.cat==='Roof deck')&&g.t==='stick'){ const a=toV(g.a), b=toV(g.b), len=a.distanceTo(b), R=new THREE.Group(); R.position.copy(a).add(b).multiplyScalar(0.5); R.lookAt(b); if(m.layer==='carport'){ R.userData.fin=true; R.userData.mi=-1; groups.carport.add(R); } else finGroup.add(R);
+      const w=g.w+0.08, L=len+0.12; finBox(R,FM.metal,w,0.035,L,0,0.06,0);
+      for(let x=-w/2+OC/2; x<w/2-0.05; x+=OC) finBox(R,FM.seam,0.05,0.1,L,x,0.11,0);
+      const lowEnd=a.y<b.y?-1:1; finBox(R,FM.trim,w+0.1,0.6,0.1,0,-0.2,lowEnd*(L/2+0.02));            // fascia at the eave
+      for(const sx of [-1,1]) finBox(R,FM.trim,0.1,0.45,L,sx*(w/2+0.03),-0.12,0); }                   // rake trim
+    else if(m.layer==='rsheath'&&g.t==='tri'){ const P=g.pts.map(p=>toV(p)), n=new THREE.Vector3().subVectors(P[1],P[0]).cross(new THREE.Vector3().subVectors(P[2],P[0])).normalize(); if(n.y<0) n.negate();
+      const geo=new THREE.BufferGeometry().setFromPoints(P.map(p=>p.clone().addScaledVector(n,0.08))); geo.computeVertexNormals(); const tm=new THREE.Mesh(geo,FM.metal); tm.castShadow=true; finGroup.add(tm); } }
+  // ridge cap over the main roof (where the two main decks meet)
+  const mains=M.filter(m=>m.layer==='rsheath'&&m.g?.t==='stick'&&/main (rear|front) slope/.test(m.label)); if(mains.length===2){ const r=toV(mains[0].g.b), cap=new THREE.Mesh(boxGeo,FM.seam); cap.scale.set(mains[0].g.w+0.1,0.14,1.0); cap.position.set(r.x,r.y+0.16,r.z); cap.castShadow=true; finGroup.add(cap); }
+}
+function applyFinish(){ const on=!!state.finish; if(on) finEnv();
+  for(const ms of meshes){ const m=M[ms.userData.mi]; if(!m||!['porch','shed','carport','trusses','l1ext'].includes(m.layer)) continue; if(ms.material===selMat) continue;
+    const fm=!on?null:/Fascia|fascia|rake board|Rake board/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
+  for(const c of groups.carport.children) if(c.userData.fin) c.visible=on; for(const id of ['wsheath','rsheath','hardware']) groups[id].visible=on?false:state.layers[id].vis; finGroup.visible=on; const b=document.getElementById('b-finish'); if(b) b.setAttribute('aria-pressed',on); }
+function setFinish(on){ state.finish=on; try{ localStorage.setItem('bastine.finish',on?'1':'0'); }catch(e){} buildFinish(); applyFinish(); }
 
 /* ---------- dimensions overlay ---------- */
 const dimsGroup=new THREE.Group(); houseRoot.add(dimsGroup);
@@ -2097,6 +2158,7 @@ async function buildUSDZ(){
     g.traverseVisible(o=>{ if(!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return; const c=new THREE.Mesh(o.geometry,o.userData.mat||o.material); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); }); }
   if(siteGroup.visible && wallGroup.visible){ const wf=wallGroup.userData.faces; wf.updateMatrixWorld(true); const c=new THREE.Mesh(wf.geometry,new THREE.MeshStandardMaterial({color:'#8d939a',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(wf.matrixWorld); root.add(c); }
   if(sitePlanGroup.visible){ sitePlanGroup.updateMatrixWorld(true); sitePlanGroup.traverse(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,new THREE.MeshStandardMaterial({color:o.material.color,roughness:1})); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); } }); }
+  if(finGroup.visible){ finGroup.updateMatrixWorld(true); finGroup.traverseVisible(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,o.material); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); } }); }
   if(siteGroup.visible&&dwGroup.visible){ dwGroup.updateMatrixWorld(true); dwGroup.traverseVisible(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,new THREE.MeshStandardMaterial({color:o.material.color,roughness:0.8})); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); } }); }
   if(siteGroup.visible){ const sf=siteGroup.userData.surf, c=new THREE.Mesh(sf.geometry,new THREE.MeshStandardMaterial({color:'#5f7f4f',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(sf.matrixWorld); root.add(c); }
   root.updateMatrixWorld(true);
@@ -2750,6 +2812,7 @@ document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{ do
   for(const id of ['layers','takeoff','prices','checks']) document.getElementById('tab-'+id).hidden = id!==t.dataset.tab; }));
 document.querySelectorAll('.vb[data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
 $('#b-ortho').addEventListener('click',()=>setOrtho(!state.ortho));
+$('#b-finish').addEventListener('click',()=>setFinish(!state.finish));
 $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarget.setAttribute('aria-pressed',state.dims); dimsGroup.visible=state.dims; labelsEl.hidden=!state.dims; });
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
