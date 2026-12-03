@@ -2162,6 +2162,15 @@ async function buildUSDZ(){
   if(finGroup.visible){ finGroup.updateMatrixWorld(true); finGroup.traverseVisible(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,o.material); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); } }); }
   if(siteGroup.visible&&dwGroup.visible){ dwGroup.updateMatrixWorld(true); dwGroup.traverseVisible(o=>{ if(o.isMesh&&o.material?.isMeshStandardMaterial){ const c=new THREE.Mesh(o.geometry,new THREE.MeshStandardMaterial({color:o.material.color,roughness:0.8})); c.matrixAutoUpdate=false; root.add(bakeM(c,o)); } }); }
   if(siteGroup.visible){ const sf=siteGroup.userData.surf, c=new THREE.Mesh(sf.geometry,new THREE.MeshStandardMaterial({color:'#5f7f4f',roughness:1})); c.matrixAutoUpdate=false; c.matrix.copy(sf.matrixWorld); root.add(c); }
+  // keep the ground to ~45' around the house and set the model's lowest point on the floor (AR Quick Look sits the model on its bounding box)
+  { const ctr=toV([15,BK/2,0]).applyMatrix4(houseRoot.matrixWorld), R=45, v=new THREE.Vector3(); let minY=Infinity;
+    for(const c of [...root.children]){ const pa=c.geometry?.attributes?.position; if(!pa) continue; let far=false;
+      for(let i=0;i<pa.count;i++){ v.fromBufferAttribute(pa,i).applyMatrix4(c.matrix); if(Math.hypot(v.x-ctr.x,v.z-ctr.z)>R){ far=true; break; } }
+      if(far){ const g=(c.geometry.index?c.geometry.toNonIndexed():c.geometry.clone()).applyMatrix4(c.matrix), P=g.attributes.position, keep=[];
+        for(let t=0;t+2<P.count;t+=3){ let ok=true; for(let q=0;q<3;q++){ v.fromBufferAttribute(P,t+q); if(Math.hypot(v.x-ctr.x,v.z-ctr.z)>R){ ok=false; break; } } if(ok) for(let q=0;q<3;q++) keep.push(P.getX(t+q),P.getY(t+q),P.getZ(t+q)); }
+        if(!keep.length){ root.remove(c); continue; } const ng=new THREE.BufferGeometry(); ng.setAttribute('position',new THREE.Float32BufferAttribute(keep,3)); ng.computeVertexNormals(); c.geometry=ng; c.matrix.identity(); }
+      const pb=c.geometry.attributes.position; for(let i=0;i<pb.count;i++){ v.fromBufferAttribute(pb,i).applyMatrix4(c.matrix); if(v.y<minY) minY=v.y; } }
+    if(Number.isFinite(minY)) root.position.set(-ctr.x*0.3048,-minY*0.3048,-ctr.z*0.3048); }
   root.updateMatrixWorld(true);
   const data=await new USDZExporter().parse(root,{quickLookCompatible:true});
   return new Blob([data],{type:'model/vnd.usdz+zip'});
