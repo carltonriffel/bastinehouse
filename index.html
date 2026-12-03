@@ -1069,8 +1069,10 @@ function genFurnish(){
 // ---- Carport (owner site sketch): 12' x 20' on the driveway beside the house, gable ends front/back, 4/12.
 // Members are modeled with the slab top at Z=0; the 'carport' group is lifted to the slab elevation picked on the site grade.
 // carport: 12×20, always beside the house (4'-6" off the wall, room for the HVAC pad); the drive ends at its open gable end
-const CP_SLOTS={L:{name:'Left (south)',cx:-17,cy:()=>34},R:{name:'Right (north)',cx:40.5,cy:()=>27.5}};   // L sits 11' off the wall to clear utility U5 beside the house
-const CARPORT_RECT=()=>{ const sl=CP_SLOTS[state.dw?.slot]||CP_SLOTS.L, cx=sl.cx, cy=sl.cy(); return {x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false}; };
+// slots are fixed on the SITE (south / north / in the 2nd drive), so a mirrored house plan doesn't swap them; x is the unmirrored plan x
+const CP_SLOTS={S:{name:'South side',cx:-21,cy:()=>14},N:{name:'North side',cx:40.5,cy:()=>27.5},D:{name:'In 2nd drive',cx:60,cy:()=>10}};
+const cpSlot=()=>CP_SLOTS[state.dw?.slot]||CP_SLOTS[{L:'S',R:'N',LF:'S'}[state.dw?.slot]]||CP_SLOTS.S;
+const CARPORT_RECT=()=>{ const sl=cpSlot(), cx=state.mirror?30-sl.cx:sl.cx, cy=sl.cy(); return {x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false}; };
 const CARPORT=()=>{ const C=CARPORT_RECT(); let zp=null; if(typeof dwDesign==='function'&&state.dw&&state.dw.turn!=='loop'){ const D=dwDesign(); if(D) zp=+(D.zp+state.site.z).toFixed(2); } return {...C,zp}; };   // carport sits at the end of the drive (12×20, ridge along the drive)
 function genCarport(){ const C0=CARPORT(), n0=M.length; genCarport0(C0.rot?{...C0,x0:C0.cx-6,x1:C0.cx+6,y0:C0.cy-10,y1:C0.cy+10}:C0);
   if(C0.rot){ const rp=p=>[C0.cx+(p[1]-C0.cy), C0.cy-(p[0]-C0.cx), p[2]]; for(const m of M.slice(n0)){ const g=m.g; if(!g) continue; if(g.t==='box'){ g.c=rp(g.c); g.s=[g.s[1],g.s[0],g.s[2]]; } else if(g.t==='stick'){ g.a=rp(g.a); g.b=rp(g.b); } } } }
@@ -1854,7 +1856,7 @@ function renderPlan(opts={}){
     if(!dwHas()) lab(-10.75,-25,'DRIVEWAY',0.6,C.mut,{prio:3,drop:true}); lab((C2.x0+C2.x1)/2,(C2.y0+C2.y1)/2,`CARPORT ${ftin(C2.x1-C2.x0)} × ${ftin(C2.y1-C2.y0)}`,0.45,C.txt,{prio:3,drop:true});
     { const D=dwDesign(); if(D&&state.dw.vis){ const hw=state.dw.w/2, L=D.C.map(c=>siteToPlan(c.x-c.ty*hw,c.y+c.tx*hw)), Rr=D.C.map(c=>siteToPlan(c.x+c.ty*hw,c.y-c.tx*hw)).reverse(); poly([...L,...Rr],'#bdb8ad55',`stroke="#e8e2d0" stroke-width="0.06"`);
       for(const P of D.pads) poly(P.map(p=>siteToPlan(p[0],p[1])),'#bdb8ad55',`stroke="#e8e2d0" stroke-width="0.06"`);
-      { const st=dwSteps(); if(st&&st.dir==='right'){ for(let i=0;i<st.n;i++){ const x=st.xs+i*st.T; line([x,st.y0],[x,st.y1],C.txt,0.04); } for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab(st.xe+1,st.y0-0.8,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } else if(st){ for(let i=0;i<st.n;i++){ const y=-8-i*st.T; line([st.x0,y],[st.x1,y],C.txt,0.04); } line([st.x0,-8],[st.x0,st.ybot],C.txt,0.04); line([st.x1,-8],[st.x1,st.ybot],C.txt,0.04); for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab((st.x0+st.x1)/2,st.ybot-0.8,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } }
+      { const st=dwSteps(); if(st&&st.dir==='north'){ for(const t of st.treads) rect(...t.r,'none',`stroke="${C.txt}" stroke-width="0.04"`); for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab(st.lx,-8.6,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } else if(st){ for(let i=0;i<st.n;i++){ const y=-8-i*st.T; line([st.x0,y],[st.x1,y],C.txt,0.04); } line([st.x0,-8],[st.x0,st.ybot],C.txt,0.04); line([st.x1,-8],[st.x1,st.ybot],C.txt,0.04); for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab((st.x0+st.x1)/2,st.ybot-0.8,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } }
       if(D.loop){ const g=dwLoopPlan(), ring=(dA)=>dwEll(g,dA,dA,96).map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' L'); o.push(`<path d="M${ring(g.hw)} Z M${ring(-g.hw)} Z" fill="#bdb8ad55" fill-rule="evenodd" stroke="#e8e2d0" stroke-width="0.06"/>`); lab(g.cx,g.cy+g.B*0.35,'LOOP ISLAND',0.5,C.mut,{prio:4,drop:true}); } const m=D.C[Math.floor(D.C.length/2)], [mx,my]=siteToPlan(m.x,m.y); lab(mx,my,`NEW DRIVE ${ftin(D.L)}`,0.55,C.txt,{prio:3,drop:true}); } }
     lab(10,BK+4,'PATIO',0.5,C.txt,{prio:3,drop:true}); if(!dwLoopOn()) lab(4,-16,'WALK',0.4,C.mut,{prio:4,drop:true}); }
   if(lvl===1){ const vx=IX.I1+IH+0.3, vy=RF()-0.2, xo=VENT_X(), dv=`stroke-dasharray="0.22 0.12"`;
@@ -2326,6 +2328,7 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='func
     lsItems.push({id:'ls_walk',name:'Front walk (pavers)',color:'#ad6152',kind:'drape',poly:[[DOOR_X-2.5,-8],[DOOR_X+2.5,-8],[DOOR_X+2.5,Y1+0.3],[DOOR_X-2.5,Y1+0.3]],thick:0.25});
     if(LAND){ lsItems.push({id:'ls_island',name:'Loop island planting',color:'#5a3d2b',kind:'drape',poly:dwEll(g,-g.hw-1.5,-g.hw-1.5,48),thick:0.1});
       if(Y1<-11) for(const [a,b] of [[1.2,DOOR_X-3.5],[DOOR_X+3.5,28.8]]) if(b-a>2) lsItems.push({id:'ls_bed',name:'Front bed',color:'#5a3d2b',kind:'drape',poly:[[a,-8.4],[b,-8.4],[b,Y1+2],[a,Y1+2]],thick:0.1}); } }
+  { const st=typeof dwSteps==='function'&&dwHas()?dwSteps():null; if(st&&st.drape) for(const [a,b,c,d] of st.drape) lsItems.push({id:'st_walk',name:'Walk to the carport',color:'#ad6152',kind:'drape',poly:[[a,b],[c,b],[c,d],[a,d]],thick:0.25}); }
   return [...lsItems.filter(Boolean),
     ...(typeof dwHas==='function'&&dwHas()?[]:[{id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33}]),
     {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
@@ -2344,7 +2347,8 @@ function spPlants(){ if(!(typeof dwLoopOn==='function'&&dwLoopOn())) return SP_P
   const ia=g.A-g.hw-4, ib=g.B-g.hw-4; if(ia>2&&ib>2){ const n=Math.round(Math.PI*(ia+ib)/4); for(let i=0;i<n;i++){ const t=i/n*Math.PI*2; out.push([g.cx+ia*Math.cos(t),g.cy+ib*Math.sin(t),i%3?0.9:1.3,cols[i%4]]); } }
   return out; }
 function spTreesClear(T){ const D=typeof dwDesign==='function'?dwDesign():null, C=CARPORT(); if(!D) return T.filter(([x,y])=>!(x>C.x0-3&&x<C.x1+3&&y>C.y0-3&&y<C.y1+3)); const hw=state.dw.w/2+3;
-  return T.filter(([X,Y])=>{ if(X>C.x0-3&&X<C.x1+3&&Y>C.y0-3&&Y<C.y1+3) return false; const [x,y]=toLocal(X,Y); for(let i=0;i<D.C.length;i+=2) if(Math.hypot(D.C[i].x-x,D.C[i].y-y)<hw) return false; for(const P of D.pads) if(dwPolyD(P,x,y)<3) return false; return true; }); }
+  const ST=dwSteps(), SR=ST&&ST.treads?ST.treads.map(t=>t.r).concat(ST.walks||[]):[];
+  return T.filter(([X,Y])=>{ if(X>C.x0-3&&X<C.x1+3&&Y>C.y0-3&&Y<C.y1+3) return false; if(SR.some(([a,b,c,d])=>X>a-4&&X<c+4&&Y>b-4&&Y<d+4)) return false; const [x,y]=toLocal(X,Y); for(let i=0;i<D.C.length;i+=2) if(Math.hypot(D.C[i].x-x,D.C[i].y-y)<hw) return false; for(const P of D.pads) if(dwPolyD(P,x,y)<3) return false; return true; }); }
 function spTrees(){ if(!(typeof dwLoopOn==='function'&&dwLoopOn())) return spTreesClear(SP_TREES); const g=dwLoopPlan(), inLoop=([x,y])=>((x-g.cx)/(g.A+g.hw+4))**2+((y-g.cy)/(g.B+g.hw+4))**2<1;
   const t=SP_TREES.filter(p=>!inLoop(p)&&!(p[1]<-8&&p[1]>g.cy+g.B&&p[0]>0&&p[0]<30)); if(state.sp.land!==false) t.push([g.cx,g.cy,3.6]); return spTreesClear(t); }
 const sitePlanGroup=new THREE.Group(); sitePlanGroup.name='sitePlan'; houseRoot.add(sitePlanGroup);
@@ -2381,7 +2385,7 @@ function buildSitePlan(){ const G=sitePlanGroup; for(const c of [...G.children])
   for(const [x,y,r] of spTrees()){ const z=spGrade(x,y,0); const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.35,6,8),new THREE.MeshStandardMaterial({color:'#6b4d34'})); tr.position.copy(toV([x,y,z+3])); G.add(tr);
     const cn=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),new THREE.MeshStandardMaterial({color:'#3e6e43',roughness:1,flatShading:true})); cn.position.copy(toV([x,y,z+6+r*0.7])); cn.castShadow=true; G.add(cn); }
   { const it=SP_ITEMS().find(i=>i.id==='hvac'), z=it.zl??0; const u=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,2.4),new THREE.MeshStandardMaterial({color:'#c9ccd0',roughness:0.6})); u.position.copy(toV([-2.1,19.2,z+1.3])); G.add(u); }
-  { const st=typeof dwSteps==='function'?dwSteps():null; if(st){ const sm=new THREE.MeshStandardMaterial({color:'#bdb9b0',roughness:0.85}); for(let i=1;i<st.n;i++){ const top=-0.02-i*st.r, b=st.zp-0.3, m=new THREE.Mesh(boxGeo,sm); if(st.dir==='right'){ const a=st.xs+(i-1)*st.T, c=st.xs+i*st.T; m.scale.set(c-a,top-b,st.y1-st.y0); m.position.copy(toV([(a+c)/2,(st.y0+st.y1)/2,(top+b)/2])); } else { const y0=-8-i*st.T, y1=-8-(i-1)*st.T; m.scale.set(st.x1-st.x0,top-b,y1-y0); m.position.copy(toV([(st.x0+st.x1)/2,(y0+y1)/2,(top+b)/2])); } m.castShadow=true; m.receiveShadow=true; G.add(m); }
+  { const st=typeof dwSteps==='function'?dwSteps():null; if(st){ const sm=new THREE.MeshStandardMaterial({color:'#bdb9b0',roughness:0.85}); for(let i=1;i<=(st.dir==='north'?st.treads.length:st.n-1);i++){ const top=st.dir==='north'?st.treads[i-1].top:-0.02-i*st.r, b=st.dir==='north'?st.treads[i-1].bot:st.zp-0.3, m=new THREE.Mesh(boxGeo,sm); if(st.dir==='north'){ const [a,yy0,c,yy1]=st.treads[i-1].r; m.scale.set(c-a,top-b,yy1-yy0); m.position.copy(toV([(a+c)/2,(yy0+yy1)/2,(top+b)/2])); } else { const y0=-8-i*st.T, y1=-8-(i-1)*st.T; m.scale.set(st.x1-st.x0,top-b,y1-y0); m.position.copy(toV([(st.x0+st.x1)/2,(y0+y1)/2,(top+b)/2])); } m.castShadow=true; m.receiveShadow=true; G.add(m); }
       const wm=new THREE.MeshStandardMaterial({color:'#ad6152',roughness:0.9}); for(const [a,b,c,d] of st.walks){ if(c-a<0.2||d-b<0.2) continue; const m=new THREE.Mesh(boxGeo,wm); m.scale.set(c-a,0.25,d-b); m.position.copy(toV([(a+c)/2,(b+d)/2,st.zp-0.1])); m.receiveShadow=true; G.add(m); } } }
   // carport framing rides on its slab elevation
   const cs=rows.find(r=>r.it.id==='cslab'); groups.carport.position.y=cs?cs.hi:0; STATS.spRows=rows;
@@ -2497,12 +2501,12 @@ function dwScrape(D,zf){ const K=DW_CAR, s0=K.wb/2+K.ro, s1=D.L+D.ext-(K.wb/2+K.
   return worst; }
 function dwCompute(base){ const D=dwDesign(); if(!D) return base.slice(); const {x0,y0,cs,nx,ny,h0,m}=GRID, d=base.slice(), hw=state.dw.w/2+1, SIDE=3, idx=[];
   for(let i=0;i<D.C.length;i+=3) idx.push(i); if(idx[idx.length-1]!==D.C.length-1) idx.push(D.C.length-1);
-  const CPP=dwCpPoly(); const LN=[{P:D.C,z:D.z,ix:idx}]; if(D.loop){ const li=[]; for(let i=0;i<D.loop.N;i+=3) li.push(i); li.push(0); LN.push({P:D.loop.P,z:D.loop.z,ix:li}); }
-  const allP=D.C.map(c=>[c.x,c.y]).concat(D.loop?D.loop.P.map(p=>[p.x,p.y]):[]).concat(...D.pads).concat(CPP||[]), bx0=Math.min(...allP.map(p=>p[0]))-40, bx1=Math.max(...allP.map(p=>p[0]))+40, by0=Math.min(...allP.map(p=>p[1]))-40, by1=Math.max(...allP.map(p=>p[1]))+40;
+  const CPP=dwCpPoly(), WPS=[]; const LN=[{P:D.C,z:D.z,ix:idx}]; if(D.loop){ const li=[]; for(let i=0;i<D.loop.N;i+=3) li.push(i); li.push(0); LN.push({P:D.loop.P,z:D.loop.z,ix:li}); }
+  const allP=D.C.map(c=>[c.x,c.y]).concat(D.loop?D.loop.P.map(p=>[p.x,p.y]):[]).concat(...D.pads).concat(CPP||[]).concat(...WPS), bx0=Math.min(...allP.map(p=>p[0]))-40, bx1=Math.max(...allP.map(p=>p[0]))+40, by0=Math.min(...allP.map(p=>p[1]))-40, by1=Math.max(...allP.map(p=>p[1]))+40;
   const i0=Math.max(0,Math.floor((bx0-x0)/cs)), i1=Math.min(nx-1,Math.ceil((bx1-x0)/cs)), j0=Math.max(0,Math.floor((by0-y0)/cs)), j1=Math.min(ny-1,Math.ceil((by1-y0)/cs));
   for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const k=j*nx+i; if(!m[k]) continue; const X=x0+i*cs, Y=y0+j*cs; let rb=1e9, zt=0;
     for(const ln of LN){ const ix=ln.ix; for(let q=0;q<ix.length-1;q++){ const A=ln.P[ix[q]], B=ln.P[ix[q+1]], vx=B.x-A.x, vy=B.y-A.y, u=Math.max(0,Math.min(1,((X-A.x)*vx+(Y-A.y)*vy)/((vx*vx+vy*vy)||1e-9))), dd=Math.hypot(X-A.x-u*vx,Y-A.y-u*vy); if(dd<rb){ rb=dd; zt=ln.z[ix[q]]+(ln.z[ix[q+1]]-ln.z[ix[q]])*u; } } }
-    let r=rb-hw; for(const P of D.pads){ const rp=dwPolyD(P,X,Y)-1; if(rp<r){ r=rp; zt=D.zp; } } if(CPP){ const rp=dwPolyD(CPP,X,Y)-1; if(rp<r){ r=rp; zt=D.zp-0.33; } }
+    let r=rb-hw; for(const P of D.pads){ const rp=dwPolyD(P,X,Y)-1; if(rp<r){ r=rp; zt=D.zp; } } if(CPP){ const rp=dwPolyD(CPP,X,Y)-1; if(rp<r){ r=rp; zt=D.zp-0.33; } } for(const WP of WPS){ const rp=dwPolyD(WP,X,Y)-0.5; if(rp<r){ r=rp; zt=D.zp-0.25; } }
     if(r>40) continue; const cur=h0[k]+d[k], want=r<=0?zt:zt+Math.max(-r/SIDE,Math.min(r/SIDE,cur-zt)); if(Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
   return d; }
 // slope the grade away from the house: pad grade under the house + porch, 6" fall in the first 10' (IRC R401.3), cut back up 3:1 where the ground is higher
@@ -2593,8 +2597,8 @@ function dwReadout(){ const el=document.getElementById('dw-read'); if(!el) retur
     ${sc?`<p class="hint" style="color:var(--warn)">The car's ${sc.front?'front bumper':sc.rear?'rear bumper':'belly'} hits ${num(sc.h*12,0)}" at ${ftin(sc.s)} along the drive: the grade break there is too sharp. Lower the max slope or smooth the path.</p>`:''}
     ${state.dw.layout!=='custom'?`<p class="hint"><b>${DW_LAYOUTS[state.dw.layout].name}.</b> ${DW_LAYOUTS[state.dw.layout].note}${state.dw.moved?' The house was put back on the old footprint facing east.':''}</p>`:''}
     <div class="tw"><table><tbody>
-      ${(()=>{ const st=dwSteps(); return st?`<tr><td>Porch steps</td><td class="n">${st.n} risers @ ${num(st.r*12,2)}" · ${ftin(st.n>1?(st.n-1)*st.T:0)} run</td></tr>`:''; })()}
-      ${(()=>{ const C=CARPORT(); if(C.zp==null) return ''; const FP=footprintSamples().poly, hit=[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1],[C.cx,C.cy]].some(([x,y])=>spInPoly(FP,x,y)); const D2=dwDesign(), ut=dwUtil().filter(u=>u.cp); return `<tr><td>Carport (${(CP_SLOTS[state.dw.slot]||CP_SLOTS.L).name.toLowerCase()})</td><td class="n ${hit||D2?.cpLow?'warn':''}">${hit?'overlaps the house':(C.zp>=0?'+':'−')+ftin(Math.abs(C.zp))}${D2?.cpLow?` · ${ftin(Math.abs(D2.cpLow))} ${D2.cpLow>0?'below':'above'} house grade (drive can't reach)`:''}</td></tr>${ut.map(u=>`<tr><td>Utility U${u.i+1}</td><td class="n warn">under the carport</td></tr>`).join('')}`; })()}
+      ${(()=>{ const st=dwSteps(); return !st?'':st.dir==='north'?`<tr><td>Stepped walk to the carport</td><td class="n">${st.n} risers @ 7" over ${ftin(st.len)}</td></tr>`:`<tr><td>Porch steps</td><td class="n">${st.n} risers @ ${num(st.r*12,2)}" · ${ftin(st.n>1?(st.n-1)*st.T:0)} run</td></tr>`; })()}
+      ${(()=>{ const C=CARPORT(); if(C.zp==null) return ''; const FP=footprintSamples().poly, hit=[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1],[C.cx,C.cy]].some(([x,y])=>spInPoly(FP,x,y)); const D2=dwDesign(), ut=dwUtil().filter(u=>u.cp); return `<tr><td>Carport (${cpSlot().name.toLowerCase()})</td><td class="n ${hit||D2?.cpLow?'warn':''}">${hit?'overlaps the house':(C.zp>=0?'+':'−')+ftin(Math.abs(C.zp))}${D2?.cpLow?` · ${ftin(Math.abs(D2.cpLow))} ${D2.cpLow>0?'below':'above'} house grade (drive can't reach)`:''}</td></tr>${ut.map(u=>`<tr><td>Utility U${u.i+1}</td><td class="n warn">under the carport</td></tr>`).join('')}`; })()}
       ${lw?`<tr><td>Front walk ${ftin(lw.len)}</td><td class="n ${lw.rise<0?'warn':''}">${lw.rise>=0?'rises ':'falls '}${ftin(Math.abs(lw.rise))}${lw.steps?` · ${lw.steps} step${lw.steps>1?'s':''}`:''}</td></tr>`:''}
       <tr><td>Start (tie-in)</td><td class="n">${rel(D.z0)}</td></tr><tr><td>${dw.turn==='none'?'Parking end':dw.turn==='loop'?'Loop at the junction':'Turnaround / parking'}</td><td class="n">${rel(D.zp)}${state.dw.pz===null&&D.nearHouse?' (8" below slab)':''}</td></tr>
       ${ut.map(u=>`<tr><td>${u.pole?'Utility pole':'Utility'} U${u.i+1}</td><td class="n ${u.clr<(u.pole?3:1)?'warn':''}">${u.clr<0?'inside drive':ftin(u.clr)+' clear'}</td></tr>`).join('')}
@@ -2620,12 +2624,12 @@ let dwCpKey=null;
 // ---- driveway layouts (laid out on the survey for the standard house placement: centred on the old house, porch facing the side drive) ----
 const DW_STD={x:23.91,y:35.06,rot:0};
 const DW_LAYOUTS={
-  p1:{name:'Main drive · left (south) side, low',slot:'L',pts:[[20.56,54.39],[26.3,38.64],[27.14,20.66],[26.97,2.63],[24.53,-9.49]],turn:'none',steps:false,
-      note:'Straight up the main drive, then curving off to the right and down, staying on the low left (south) side between the poles and the house into the carport.'},
-  p2:{name:'Across the front to the right (north), higher',slot:'R',pts:[[22.56,54.48],[21.31,38.41],[9.78,27.86],[-8.01,23.03],[-25.72,16.2],[-35.06,1.75]],turn:'none',steps:false,
-      note:'Off the main drive, across the front of the house and around to the carport on the right (north) side, built up to stay high instead of dropping toward the second drive.'},
-  p3:{name:'Second drive (north) · lower, steps up',slot:'R',pz:-2.5,pts:[[-59.17,-39.41],[-53.34,-57.16],[-43.98,-64.73]],turn:'none',steps:'right',
-      note:'Off the second drive on the north side into the carport at the lower grade beside the right wall, with a walk and steps up to the porch.'},
+  p1:{name:'Main drive · across the front to the north, low',slot:'N',pts:[[20.56,54.39],[25.3,38.59],[12.34,15.97],[-3.44,10.73],[-19.42,9.99],[-31.15,3.94]],turn:'none',steps:false,
+      note:'Straight up the main drive, curving off to the right and down, crossing the front of the house with the drive edge about 5-1/2\' off the porch, to the carport on the low north side.'},
+  p2:{name:'Main drive · short curve up to the south carport',slot:'S',pts:[[21.75,50.44],[25.58,32.6],[25.32,16.57]],turn:'none',steps:false,
+      note:'A short curve off the main drive and straight up to the carport on the south side, cut into the high ground beside the house.'},
+  p3:{name:'Second drive (north) · carport down in the drive, steps up',slot:'D',pts:[[-66.41,30.33],[-60.77,16.58]],turn:'none',steps:'north',
+      note:'The carport sits down in the existing second drive on the north side at its own low grade, with a walk and steps up to the north end of the porch.'},
 };
 function dwApplyLayout(id){ const dw=state.dw, S=state.site;
   if(dw.layout==='custom'&&id!=='custom') dw.custom={pts:dw.pts,turn:dw.turn,court:dw.court,pz:dw.pz,steps:dw.steps,cp:dw.cp};
@@ -2636,7 +2640,7 @@ function dwApplyLayout(id){ const dw=state.dw, S=state.site;
   { const b=[S.x,S.y,S.rot]; alignOld('N'); dw.moved=Math.abs(S.x-b[0])>0.5||Math.abs(S.y-b[1])>0.5||Math.abs(S.rot-b[2])>0.5; }
   Object.assign(dw,{pts:L.pts.map(p=>p.slice()),turn:L.turn,court:L.court||{L:32,W:30},steps:L.steps,pz:L.pz??null,maxS:12,slot:L.slot||'L'});
   dw.cp=null; seatHouse();
-  if(!CP_SLOTS[dw.slot]) dw.slot='L';
+  if(id==='p3'){ const C=CARPORT_RECT(), [x,y]=toLocal(C.cx,C.cy), z=h0Z(x,y); if(z!==null) dw.pz=Math.round((z+S.z)*4)/4; }
   dwMemo=null; let D=dwDesign();
   state.sp.cz=null; spSave();
   dwSave(); rebuild(); autoGrade({fresh:true,house:true,drive:true}); fitHardscape(); GRID.d.set(foundationPass(GRID.d)); dirtRefresh(true); dwBuild(); }
@@ -2645,9 +2649,14 @@ function dwSteps(){ const D=dwDesign(); if(!state.dw.steps||!D) return null; con
   const n=Math.ceil(rise/(7.75/12)), r=rise/n, T=11/12;; const yb=-8-(n-1)*T;   // IRC R311.7.5: 7-3/4" max riser, 10" min tread (11" used)
   const pp=D.pads.flat().map(q=>siteToPlan(q[0],q[1])); let bx=null; if(pp.length) bx={x0:Math.min(...pp.map(q=>q[0])),x1:Math.max(...pp.map(q=>q[0])),y0:Math.min(...pp.map(q=>q[1])),y1:Math.max(...pp.map(q=>q[1]))};
   if(!bx){ const C=CARPORT_RECT(); bx={x0:C.x0,x1:C.x1,y0:C.y0,y1:C.y1}; }
-  if(state.dw.steps==='right'){ const xs=WD-(1+11/12), xe=xs+(n-1)*T, wy0=-6.5, wy1=-1.5, ws=[]; const tx=Math.max(bx.x0,Math.min(bx.x1,xe+2.5)), ty=Math.max(bx.y0,Math.min(bx.y1,-4));
-    if(tx>xe) ws.push([xe,wy0,tx+2.5,wy1]); if(ty>wy1) ws.push([tx-2.5,wy1-0.5,tx+2.5,ty]); else if(ty<wy0) ws.push([tx-2.5,ty,tx+2.5,wy0+0.5]);
-    return {n,r,T,rise,zp,dir:'right',xs,xe,y0:wy0,y1:wy1,walks:ws}; }
+  if(state.dw.steps==='north'||state.dw.steps==='right'){ const M=x=>state.mirror?30-x:x, Mr=([a,b,c,d])=>state.mirror?[30-c,b,30-a,d]:[a,b,c,d], G=(x)=>{ const z=gradeAt(M(x),-4); return z===null?zp:z; };
+    // stepped walk off the north end of the porch down to the carport: it follows the graded ground and drops a 7" riser wherever the ground falls away (treads >= 11")
+    const C=cpSlot(), cb={x0:C.cx-6,x1:C.cx+6,y0:C.cy()-10,y1:C.cy()+10}, xs=WD-(1+11/12), y0=-6.5, y1=-1.5, RR=7/12, segs=[]; let w=-0.02, x0s=xs, last=-9, risers=0;
+    for(let x=xs; x<=cb.x0; x+=0.25){ const g=G(x); if(w-g>RR&&x-last>=T&&w-RR>=zp-0.01){ segs.push([x0s,x,w]); w-=RR; risers++; last=x; x0s=x; } }
+    let x=cb.x0; while(w-zp>0.05){ const rr=Math.min(RR,w-zp); segs.push([x0s,x,w]); w-=rr; risers++; x0s=x; x+=T; } segs.push([x0s,Math.max(x,x0s+0.5),w]);
+    const treads=segs.filter(([a,b])=>b-a>0.05).map(([a,b,top])=>({r:Mr([a,y0,b,y1]),top,bot:Math.min(G(a),G(b),top)-0.25})), flat=[];
+    if(cb.y0>y1) flat.push(Mr([cb.x0,y1-0.5,cb.x0+5,cb.y0]));
+    return {n:risers,r:RR,T,rise:-0.02-zp,zp,dir:'north',treads,walks:flat,drape:[],len:x-xs,lx:M((xs+cb.x0)/2)}; }
   const x0=DOOR_X-3, x1=DOOR_X+3, walks=[];   // walk from the bottom step to the parking court (straight down, then across if the court is off to the side)
   if(bx){ if(bx.x1>x0&&bx.x0<x1){ if(bx.y1<yb) walks.push([x0+0.5,bx.y1,x1-0.5,yb]); }
     else { const wy=Math.min(yb-2.5,Math.max(bx.y0+2.5,Math.min(bx.y1-2.5,yb-2.5))); walks.push([x0+0.5,wy-2.5,x1-0.5,yb]); if(bx.x1<=x0) walks.push([bx.x1,wy-2.5,x0+0.5,wy+2.5]); else walks.push([x1-0.5,wy-2.5,bx.x0,wy+2.5]); } }
@@ -2684,8 +2693,8 @@ ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch"
     <div class="acts"><button class="btn" data-dwact="auto" title="Start from the surveyed ground: slope away from the house, then grade the driveway">Auto grade site</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
     <div id="site-read"></div>
     <div class="sub">Driveway</div>
-    ${UI.row('Layout',UI.seg('data-dwlay',[['custom','Mine','Your own drawn path'],['p1','1 South',DW_LAYOUTS.p1.note],['p2','2 Front→N',DW_LAYOUTS.p2.note],['p3','3 North',DW_LAYOUTS.p3.note]],state.dw.layout||'custom'),'Each layout sets the path, turnaround and carport, then grades the site to fit')}
-    ${UI.row('Carport',UI.seg('data-dwset',Object.entries(CP_SLOTS).map(([k,v])=>['slot:'+k,v.name]),'slot:'+(state.dw.slot||'L')),'Always beside the house; the drive runs to its open end')}
+    ${UI.row('Layout',UI.seg('data-dwlay',[['custom','Mine','Your own drawn path'],['p1','1 Front→N',DW_LAYOUTS.p1.note],['p2','2 South',DW_LAYOUTS.p2.note],['p3','3 2nd drive',DW_LAYOUTS.p3.note]],state.dw.layout||'custom'),'Each layout sets the path, turnaround and carport, then grades the site to fit')}
+    ${UI.row('Carport',UI.seg('data-dwset',Object.entries(CP_SLOTS).map(([k,v])=>['slot:'+k,v.name]),'slot:'+(CP_SLOTS[state.dw.slot]?state.dw.slot:'S')),'Carport spot on the site; the drive runs to its open end')}
     ${UI.row('Path',`<div class="acts"><button class="btn" data-sact="${S.tool==='drive'?'none':'drive'}" aria-pressed="${S.tool==='drive'}">${S.tool==='drive'?'Done':'Draw'}</button><button class="btn" data-dwact="undo"${state.dw.pts.length?'':' disabled'}>Undo point</button><button class="btn" data-dwact="clear"${state.dw.pts.length?'':' disabled'}>Clear</button></div>`,'Click on the grade from the street end to the parking end')}
     ${S.tool==='drive'?'<p class="hint">Click on the grade to add points (street end first) · drag to orbit · Esc when done</p>':''}
     ${UI.row('Width',UI.seg('data-dwset',[10,12,14,16].map(v=>['w:'+v,v+"'"]),'w:'+state.dw.w))}
@@ -2910,7 +2919,8 @@ $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; apply
 
 applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildScanExtras(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} applySite(!rot15); if(!rot15) redrawSite();
 { let sc=null; try{ sc=localStorage.getItem('bastine.scan2'); localStorage.setItem('bastine.scan2','1'); }catch(e){} if(!sc){ state.sp.cz=null; spSave(); seatHouse(); applySite(true); redrawSite(); } }
-{ let e1=null; try{ e1=localStorage.getItem('bastine.east1'); localStorage.setItem('bastine.east1','1'); }catch(e){} if(!e1){ state.site.front='N'; alignOld('N'); seatHouse(); if(!CP_SLOTS[state.dw.slot]) state.dw.slot='L'; if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; dwApplyLayout(l); } else { dwMemo=null; dwSave(); } redrawSite(); } }
+{ let l4=null; try{ l4=localStorage.getItem('bastine.lay4'); localStorage.setItem('bastine.lay4','1'); }catch(e){} if(!l4){ if(!CP_SLOTS[state.dw.slot]) state.dw.slot={L:'S',R:'N',LF:'S'}[state.dw.slot]||'S'; if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; setTimeout(()=>{ dwApplyLayout(l); dwBuild(); buildSitePlan(); redrawSite(); },0); } dwSave(); } }
+{ let e1=null; try{ e1=localStorage.getItem('bastine.east1'); localStorage.setItem('bastine.east1','1'); }catch(e){} if(!e1){ state.site.front='N'; alignOld('N'); seatHouse();  if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; dwApplyLayout(l); } else { dwMemo=null; dwSave(); } redrawSite(); } }
 { let w2=null; try{ w2=localStorage.getItem('bastine.wallgone'); localStorage.setItem('bastine.wallgone','1'); }catch(e){} if(!w2){ state.wall.vis=false; state.wall.tool='none'; applyWall(true); } }
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 window.__app={buildUSDZ,dwDesign,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
