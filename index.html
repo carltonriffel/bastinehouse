@@ -1068,8 +1068,11 @@ function genFurnish(){
 }
 // ---- Carport (owner site sketch): 12' x 20' on the driveway beside the house, gable ends front/back, 4/12.
 // Members are modeled with the slab top at Z=0; the 'carport' group is lifted to the slab elevation picked on the site grade.
-const CARPORT=()=>{ const cp=state.dw?.cp; return cp?{x0:cp.x,x1:cp.x+12,y0:cp.y,y1:cp.y+20,P:4/12,H:8}:{x0:-16.5,x1:-4.5,y0:BK-20,y1:BK,P:4/12,H:8}; };
-function genCarport(){ const layer='carport', lvl=0, C=CARPORT(), xc=(C.x0+C.x1)/2, hw=(C.x1-C.x0)/2, bd=9.25*IN, bt=C.H, bb=bt-bd, ov=1;
+const CARPORT=()=>{ const box=(cx,cy,rot,zp)=>rot?{x0:cx-10,x1:cx+10,y0:cy-6,y1:cy+6,P:4/12,H:8,cx,cy,rot:true,zp}:{x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false,zp};
+  const a=typeof dwCarportAt==='function'?dwCarportAt():null; if(a) return box(a.cx,a.cy,a.rot,a.zp); return box(-10.5,BK-10,false,null); };   // carport sits at the end of the drive (12×20, ridge along the drive)
+function genCarport(){ const C0=CARPORT(), n0=M.length; genCarport0(C0.rot?{...C0,x0:C0.cx-6,x1:C0.cx+6,y0:C0.cy-10,y1:C0.cy+10}:C0);
+  if(C0.rot){ const rp=p=>[C0.cx+(p[1]-C0.cy), C0.cy-(p[0]-C0.cx), p[2]]; for(const m of M.slice(n0)){ const g=m.g; if(!g) continue; if(g.t==='box'){ g.c=rp(g.c); g.s=[g.s[1],g.s[0],g.s[2]]; } else if(g.t==='stick'){ g.a=rp(g.a); g.b=rp(g.b); } } } }
+function genCarport0(C){ const layer='carport', lvl=0, xc=(C.x0+C.x1)/2, hw=(C.x1-C.x0)/2, bd=9.25*IN, bt=C.H, bb=bt-bd, ov=1;
   const posts=[]; for(const X of [C.x0+2.75*IN,C.x1-2.75*IN]) for(const Y of [C.y0+2.75*IN,(C.y0+C.y1)/2,C.y1-2.75*IN]) posts.push([X,Y]);
   for(const [X,Y] of posts){ add({layer,lvl,cat:'Posts',sku:'PT-6x6',mode:'piece',len:bb,label:'Carport post 6x6 PT (6 posts, 10\' bays)',color:COL.post,g:{t:'box',c:[X,Y,bb/2],s:[5.5*IN,5.5*IN,bb]}});
     add({layer,lvl,cat:'Hardware',sku:'ABU66',mode:'ea',qty:1,label:'Carport post base ABU66'}); }
@@ -1843,7 +1846,7 @@ function renderPlan(opts={}){
   }
   if(lvl===1 && !PRINT && state.sp.vis!==false && state.site.vis){ const poly=(P,fill,st)=>o.push(`<polygon points="${P.map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' ')}" fill="${fill}" ${st}/>`);
     for(const it of SP_ITEMS()) poly(it.poly,it.color+'55',`stroke="${it.color}" stroke-width="0.05"`);
-    const C2=CARPORT(); rect(C2.x0,C2.y0,C2.x1,C2.y1,'none',`stroke="${C.txt}" stroke-width="0.06" stroke-dasharray="0.4 0.2"`); line([(C2.x0+C2.x1)/2,C2.y0-1],[(C2.x0+C2.x1)/2,C2.y1+1],C.mut,0.03);
+    const C2=CARPORT(); rect(C2.x0,C2.y0,C2.x1,C2.y1,'none',`stroke="${C.txt}" stroke-width="0.06" stroke-dasharray="0.4 0.2"`); if(C2.rot) line([C2.x0-1,C2.cy],[C2.x1+1,C2.cy],C.mut,0.03); else line([C2.cx,C2.y0-1],[C2.cx,C2.y1+1],C.mut,0.03);
     for(const [x,y,r,c] of spPlants()) o.push(`<circle cx="${x}" cy="${-y}" r="${r}" fill="${c}88" stroke="${c}" stroke-width="0.04"/>`);
     for(const [x,y,r] of spTrees()) o.push(`<circle cx="${x}" cy="${-y}" r="${r}" fill="#3e6e4366" stroke="#5f9a63" stroke-width="0.05"/>`);
     if(!dwHas()) lab(-10.75,-25,'DRIVEWAY',0.6,C.mut,{prio:3,drop:true}); lab((C2.x0+C2.x1)/2,(C2.y0+C2.y1)/2,`CARPORT ${ftin(C2.x1-C2.x0)} × ${ftin(C2.y1-C2.y0)}`,0.45,C.txt,{prio:3,drop:true});
@@ -2267,8 +2270,8 @@ function footprintSamples(){ const poly=[[0,0],[WD,0],[WD,BK],[14.5,BK],[14.5,DP
   poly.forEach((p,i)=>{ const q=poly[(i+1)%poly.length], L=Math.hypot(q[0]-p[0],q[1]-p[1]), n=Math.max(1,Math.ceil(L)); for(let k=0;k<n;k++) out.push([p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]); });
   return {poly,out}; }
 const CLEAR=8/12;                            // R317.1.2: wood framing/sheathing 8" above exposed earth (slab top = 0)
-function seatHouse(){ const {out}=footprintSamples(), g=out.map(([x,y])=>gradeAt(x,y)).filter(v=>v!==null); if(!g.length) return false;
-  state.site.z=+(state.site.z+(-CLEAR-Math.max(...g))).toFixed(2); applySite(true); siteFromGroup(false); return true; }
+function oldGrade(){ const z=OLDHOUSE.map(p=>p[2]).sort((a,b)=>a-b); return z[Math.floor(z.length/2)]; }   // median scanned grade along the old house walls
+function seatHouse(){ state.site.z=+(-(oldGrade()+CLEAR)).toFixed(2); applySite(true); siteFromGroup(false); return true; }   // slab 8" above the old house grade
 function siteReadout(){ const el=document.getElementById('site-read'); if(!el) return; const S=state.site;
   if(!S.vis){ el.innerHTML=''; return; }
   const {out}=footprintSamples(), ok=out.map(([x,y])=>gradeAt(x,y)).filter(v=>v!==null);
@@ -2347,7 +2350,7 @@ function spGrade(X,Y,fb){ const z=gradeAt(X,Y); return z===null?fb:z; }
 function spAvg(P){ let s2=0,n=0; const xs=P.map(p=>p[0]), ys=P.map(p=>p[1]); for(let x=Math.min(...xs);x<=Math.max(...xs);x+=1) for(let y=Math.min(...ys);y<=Math.max(...ys);y+=1) if(spInPoly(P,x,y)){ const z=gradeAt(x,y); if(z!==null){ s2+=z; n++; } } return n?s2/n:0; }
 function spElev(it){ // returns z(X,Y) for the item's top surface
   if(it.kind==='level') return ()=>it.z;
-  if(it.kind==='carport'){ const z=state.sp.cz??(Math.max(...it.poly.map(([x,y])=>spGrade(x,y,-1)))+2/12); it.zl=z; return ()=>z; }
+  if(it.kind==='carport'){ const cpz=CARPORT().zp; const z=cpz!=null?cpz:state.sp.cz??(Math.max(...it.poly.map(([x,y])=>spGrade(x,y,-1)))+2/12); it.zl=z; return ()=>z; }
   if(it.kind==='pad'){ const z=spAvg(it.poly)+0.25; it.zl=z; return ()=>z; }
   const fb=spAvg(it.poly); return (X,Y)=>spGrade(X,Y,fb)+0.04; }
 function spMesh(it,zf){ const P=it.poly, tri=THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p[0],p[1])),[]), V=P.map(p=>[p[0],p[1]]), cache=new Map();
@@ -2488,19 +2491,19 @@ function dwScrape(D,zf){ const K=DW_CAR, s0=K.wb/2+K.ro, s1=D.L+D.ext-(K.wb/2+K.
   return worst; }
 function dwCompute(base){ const D=dwDesign(); if(!D) return base.slice(); const {x0,y0,cs,nx,ny,h0,m}=GRID, d=base.slice(), hw=state.dw.w/2+1, SIDE=3, idx=[];
   for(let i=0;i<D.C.length;i+=3) idx.push(i); if(idx[idx.length-1]!==D.C.length-1) idx.push(D.C.length-1);
-  const LN=[{P:D.C,z:D.z,ix:idx}]; if(D.loop){ const li=[]; for(let i=0;i<D.loop.N;i+=3) li.push(i); li.push(0); LN.push({P:D.loop.P,z:D.loop.z,ix:li}); }
-  const allP=D.C.map(c=>[c.x,c.y]).concat(D.loop?D.loop.P.map(p=>[p.x,p.y]):[]).concat(...D.pads), bx0=Math.min(...allP.map(p=>p[0]))-40, bx1=Math.max(...allP.map(p=>p[0]))+40, by0=Math.min(...allP.map(p=>p[1]))-40, by1=Math.max(...allP.map(p=>p[1]))+40;
+  const CPP=dwCpPoly(); const LN=[{P:D.C,z:D.z,ix:idx}]; if(D.loop){ const li=[]; for(let i=0;i<D.loop.N;i+=3) li.push(i); li.push(0); LN.push({P:D.loop.P,z:D.loop.z,ix:li}); }
+  const allP=D.C.map(c=>[c.x,c.y]).concat(D.loop?D.loop.P.map(p=>[p.x,p.y]):[]).concat(...D.pads).concat(CPP||[]), bx0=Math.min(...allP.map(p=>p[0]))-40, bx1=Math.max(...allP.map(p=>p[0]))+40, by0=Math.min(...allP.map(p=>p[1]))-40, by1=Math.max(...allP.map(p=>p[1]))+40;
   const i0=Math.max(0,Math.floor((bx0-x0)/cs)), i1=Math.min(nx-1,Math.ceil((bx1-x0)/cs)), j0=Math.max(0,Math.floor((by0-y0)/cs)), j1=Math.min(ny-1,Math.ceil((by1-y0)/cs));
   for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const k=j*nx+i; if(!m[k]) continue; const X=x0+i*cs, Y=y0+j*cs; let rb=1e9, zt=0;
     for(const ln of LN){ const ix=ln.ix; for(let q=0;q<ix.length-1;q++){ const A=ln.P[ix[q]], B=ln.P[ix[q+1]], vx=B.x-A.x, vy=B.y-A.y, u=Math.max(0,Math.min(1,((X-A.x)*vx+(Y-A.y)*vy)/((vx*vx+vy*vy)||1e-9))), dd=Math.hypot(X-A.x-u*vx,Y-A.y-u*vy); if(dd<rb){ rb=dd; zt=ln.z[ix[q]]+(ln.z[ix[q+1]]-ln.z[ix[q]])*u; } } }
-    let r=rb-hw; for(const P of D.pads){ const rp=dwPolyD(P,X,Y)-1; if(rp<r){ r=rp; zt=D.zp; } }
+    let r=rb-hw; for(const P of D.pads){ const rp=dwPolyD(P,X,Y)-1; if(rp<r){ r=rp; zt=D.zp; } } if(CPP){ const rp=dwPolyD(CPP,X,Y)-1; if(rp<r){ r=rp; zt=D.zp-0.33; } }
     if(r>40) continue; const cur=h0[k]+d[k], want=r<=0?zt:zt+Math.max(-r/SIDE,Math.min(r/SIDE,cur-zt)); if(Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
   return d; }
 // slope the grade away from the house: pad grade under the house + porch, 6" fall in the first 10' (IRC R401.3), cut back up 3:1 where the ground is higher
 function slopeAwayCompute(base){ const S=state.site, t=S.target-S.z, polys=[footprintSamples().poly,[[1+11/12,-8],[WD-(1+11/12),-8],[WD-(1+11/12),0],[1+11/12,0]]];
   const {x0,y0,cs,nx,ny,h0,m}=GRID, d=base.slice();
   for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; if(!m[k]) continue; const [X,Y]=siteToPlan(x0+i*cs,y0+j*cs), r=Math.min(...polys.map(P=>dwPolyD(P,X,Y))); if(r>45) continue;
-    const cur=h0[k]+d[k], want=r<=0?t:r<=10?Math.min(cur,t-0.05*r):Math.min(cur,t-0.5+(r-10)/3); if(Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
+    const cur=h0[k]+d[k], want=r<=0?t:r<=10?t-0.05*r:(t-0.5)+Math.max(-(r-10)/3,Math.min((r-10)/3,cur-(t-0.5))); if(Math.abs(want-cur)>1e-4) d[k]=want-h0[k]; }
   return d; }
 function autoGrade(opt){ const S=state.site, run=Z=>{ const z0=S.z; S.z=Z; dwMemo=null; let d=opt.fresh?new Float32Array(GRID.N):GRID.d.slice(); if(opt.house) d=slopeAwayCompute(d); if(opt.drive&&dwHas()) d=dwCompute(d); S.z=z0; dwMemo=null; return d; };
   let Z=S.z; if(opt.balance){ const net=z=>{ const d=run(z); let v=0; for(let k=0;k<GRID.N;k++) if(GRID.m[k]) v+=d[k]; return v; }; let lo=S.z-15, hi=S.z+15; if(net(lo)<0||net(hi)>0) return false; for(let it=0;it<24;it++){ const mid=(lo+hi)/2; if(net(mid)>0) lo=mid; else hi=mid; } Z=+((lo+hi)/2).toFixed(2); }
@@ -2521,7 +2524,8 @@ function dwCarUpdate(){ const D=dwDesign(); dwCarObj.visible=!!D&&state.dw.vis; 
   const fwd=new THREE.Vector3(F.x-R.x,zf-zr,-(F.y-R.y)).normalize(), right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).normalize(), up=new THREE.Vector3().crossVectors(right,fwd), zax=new THREE.Vector3().crossVectors(fwd,up);
   dwCarObj.position.set((F.x+R.x)/2,(zf+zr)/2,-(F.y+R.y)/2); dwCarObj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fwd,up,zax));
   const el=document.getElementById('dw-carst'); if(el){ const w=dwScrape({...D,L:D.L,ext:D.ext},x=>{ if(Math.abs(x-s)>K.L) return null; return dwGroundAt(D,x); }); el.innerHTML=w?`<b class="warn">Scrapes ${num(w.h*12,0)}"${w.front?' (front bumper)':w.rear?' (rear bumper)':' (belly)'}</b>`:'<b class="ok">Clear</b>'; } }
-function dwBuild(){ for(const c of [...dwDyn.children]){ dwDyn.remove(c); c.geometry?.dispose(); } dwGroup.visible=state.site.vis; const D=dwDesign(), dw=state.dw;
+function dwBuild(){ { const ck=JSON.stringify(CARPORT()); if(dwCpKey!==null&&ck!==dwCpKey){ dwCpKey=ck; rebuild(); } dwCpKey=ck; }
+  for(const c of [...dwDyn.children]){ dwDyn.remove(c); c.geometry?.dispose(); } dwGroup.visible=state.site.vis; const D=dwDesign(), dw=state.dw;
   const pm=new THREE.MeshStandardMaterial({color:'#ffd27a',emissive:'#5a3c00'}); for(const p of dw.pts){ const z=gridZ(p[0],p[1])??0; const s=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,8),pm); s.position.set(p[0],z+0.5,-p[1]); s.visible=dwDrawing||!D; dwDyn.add(s); }
   if(dw.pts.length>=2&&!D){ dwDyn.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(dw.pts.map(p=>new THREE.Vector3(p[0],(gridZ(p[0],p[1])??0)+0.5,-p[1]))),new THREE.LineBasicMaterial({color:'#ffd27a'}))); }
   if(D&&dw.vis){ const hw=dw.w/2, pos=[], idx=[], n=D.C.length;
@@ -2562,7 +2566,8 @@ function dwReadout(){ const el=document.getElementById('dw-read'); if(!el) retur
     ${sc?`<p class="hint" style="color:var(--warn)">The car's ${sc.front?'front bumper':sc.rear?'rear bumper':'belly'} hits ${num(sc.h*12,0)}" at ${ftin(sc.s)} along the drive: the grade break there is too sharp. Lower the max slope or smooth the path.</p>`:''}
     ${state.dw.layout!=='custom'?`<p class="hint"><b>${DW_LAYOUTS[state.dw.layout].name}.</b> ${DW_LAYOUTS[state.dw.layout].note}${state.dw.moved?' The house was moved back to the standard placement these layouts are drawn for.':''}</p>`:''}
     <div class="tw"><table><tbody>
-      ${(()=>{ const st=dwSteps(); return st?`<tr><td>Porch steps</td><td class="n">${st.n} risers @ ${num(st.r*12,2)}" · ${ftin(st.n>1?(st.n-1)*st.T:0)} run</td></tr><tr><td>Carport slab</td><td class="n">${(state.sp.cz>=0?'+':'−')+ftin(Math.abs(state.sp.cz??0))}</td></tr>`:`<tr><td>Carport slab</td><td class="n">${state.sp.cz==null?'auto':(state.sp.cz>=0?'+':'−')+ftin(Math.abs(state.sp.cz))}</td></tr>`; })()}
+      ${(()=>{ const st=dwSteps(); return st?`<tr><td>Porch steps</td><td class="n">${st.n} risers @ ${num(st.r*12,2)}" · ${ftin(st.n>1?(st.n-1)*st.T:0)} run</td></tr>`:''; })()}
+      ${(()=>{ const C=CARPORT(); if(C.zp==null) return ''; const FP=footprintSamples().poly, hit=[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1],[C.cx,C.cy]].some(([x,y])=>spInPoly(FP,x,y)); return `<tr><td>Carport at drive end</td><td class="n ${hit?'warn':''}">${hit?'overlaps the house':(C.zp>=0?'+':'−')+ftin(Math.abs(C.zp))}</td></tr>`; })()}
       ${lw?`<tr><td>Front walk ${ftin(lw.len)}</td><td class="n ${lw.rise<0?'warn':''}">${lw.rise>=0?'rises ':'falls '}${ftin(Math.abs(lw.rise))}${lw.steps?` · ${lw.steps} step${lw.steps>1?'s':''}`:''}</td></tr>`:''}
       <tr><td>Start (tie-in)</td><td class="n">${rel(D.z0)}</td></tr><tr><td>${dw.turn==='none'?'Parking end':dw.turn==='loop'?'Loop at the junction':'Turnaround / parking'}</td><td class="n">${rel(D.zp)}${state.dw.pz===null&&D.nearHouse?' (8" below slab)':''}</td></tr>
       ${ut.map(u=>`<tr><td>${u.pole?'Utility pole':'Utility'} U${u.i+1}</td><td class="n ${u.clr<(u.pole?3:1)?'warn':''}">${u.clr<0?'inside drive':ftin(u.clr)+' clear'}</td></tr>`).join('')}
@@ -2579,14 +2584,20 @@ function dwFitLoop(){ const L=state.dw.loop, keep={...L}; let best=null;
     const wk=dwWalk(D), poles=dwUtil().filter(u=>u.pole&&u.clr<3).length; let sc=v+D.loop.nulls*6+poles*500+Math.max(0,D.maxS-state.dw.maxS)*30+(wk.rise<0?-wk.rise*120:0)+wk.steps*4+gap*0.6+(D.feasible?0:Math.max(0,D.need-state.dw.maxS)*40);
     if(!best||sc<best.sc) best={sc,ox,gap,v}; }
   if(best){ L.ox=best.ox; L.gap=best.gap; } else Object.assign(L,keep); dwMemo=null; return best; }
+// carport at the end of the drive (past the court / hammerhead), long side along the drive, snapped to the house axes; slab = drive-end level
+function dwCarportAt(){ if(typeof dwDesign!=='function'||!state.dw||state.dw.turn==='loop') return null; const D=dwDesign(); if(!D) return null; const E=D.C[D.C.length-1], ext=D.ext||0;
+  const ex=E.x+E.tx*(ext+0.5), ey=E.y+E.ty*(ext+0.5), [X0,Y0]=siteToPlan(ex,ey), [X1,Y1]=siteToPlan(ex+E.tx,ey+E.ty), dx=X1-X0, dy=Y1-Y0, rot=Math.abs(dx)>Math.abs(dy);
+  return rot?{cx:X0+Math.sign(dx)*10,cy:Y0,rot,zp:+(D.zp+state.site.z).toFixed(2)}:{cx:X0,cy:Y0+Math.sign(dy)*10,rot,zp:+(D.zp+state.site.z).toFixed(2)}; }
+function dwCpPoly(){ const a=dwCarportAt(); if(!a) return null; const C=CARPORT(); return [[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]].map(([X,Y])=>toLocal(X,Y)); }
+let dwCpKey=null;
 // ---- driveway layouts (laid out on the survey for the standard house placement: centred on the old house, porch facing the side drive) ----
 const DW_STD={x:23.91,y:35.06,rot:0};
 const DW_LAYOUTS={
-  p1:{name:'Main drive · left side, low',pts:[[20,49],[26,40],[18,30],[-4,19],[-24,15],[-34.4,6]],turn:'none',cp:{sx:-40.4,sy:-17.6},steps:false,
+  p1:{name:'Main drive · left side, low',pts:[[20,49],[26,40],[18,30],[-4,19],[-24,15],[-34.4,6]],turn:'none',steps:false,
       note:'Up the main drive, curving off to the right and down behind the house to a carport on the low left side.'},
-  p2:{name:'Front & right side, higher',pz:-0.67,pts:[[34,36],[39,28],[29,17],[27,9],[26,-3],[27,-18],[27,-28],[18,-38],[15,-44],[15,-48]],turn:'hammer',cp:{sx:35,sy:-28},steps:false,
-      note:'Off the main drive above the poles, down the right side past a carport set higher on the slope, ending in a hammerhead drop-off across the front of the porch.'},
-  p3:{name:'Side drive · lower, steps up',pts:[[-60,-63.5],[-45,-62.5],[-30,-63],[-24,-63]],turn:'court',court:{L:26,W:16},cp:{sx:4,sy:-72},steps:true,
+  p2:{name:'Right side, higher',pz:2,pts:[[34,36],[39,28],[30,18],[28,8],[28,0]],turn:'court',court:{L:22,W:16},steps:false,
+      note:'Off the main drive above the poles and down the right side, staying high: a turnaround apron and the carport at the front-right corner of the house.'},
+  p3:{name:'Side drive · lower, steps up',pts:[[-60,-63.5],[-45,-62.5],[-30,-63],[-24,-63]],turn:'court',court:{L:26,W:16},steps:true,
       note:'Off the existing side drive on the lower grade: a parking court and carport in front of the house with steps up to the porch.'},
 };
 function dwApplyLayout(id){ const dw=state.dw, S=state.site;
@@ -2597,11 +2608,10 @@ function dwApplyLayout(id){ const dw=state.dw, S=state.site;
   // the layouts are drawn for the standard placement: put the house there if it has been moved
   if(Math.abs(S.x-DW_STD.x)>0.5||Math.abs(S.y-DW_STD.y)>0.5||Math.abs(S.rot-DW_STD.rot)>0.5){ Object.assign(S,DW_STD); applySite(true); siteFromGroup(false); dw.moved=true; } else dw.moved=false;
   Object.assign(dw,{pts:L.pts.map(p=>p.slice()),turn:L.turn,court:L.court||{L:32,W:30},steps:L.steps,pz:L.pz??null,maxS:12});
-  const [cx,cy]=siteToPlan(L.cp.sx,L.cp.sy); dw.cp={x:+cx.toFixed(2),y:+cy.toFixed(2)};
+  dw.cp=null; seatHouse();
   dwMemo=null; let D=dwDesign();
   if(id==='p3'&&D){ const P=D.pads[0], c=P.reduce((a,q)=>[a[0]+q[0]/4,a[1]+q[1]/4],[0,0]), z=h0Z(c[0],c[1]); if(z!==null){ dw.pz=Math.round((z+S.z)*4)/4; dwMemo=null; D=dwDesign(); } }
-  // carport slab at the drive surface next to it
-  if(D){ const C=CARPORT(), [ux,uy]=toLocal((C.x0+C.x1)/2,(C.y0+C.y1)/2); let bz=D.zp, bd=1e9; D.C.forEach((c,i)=>{ const d=Math.hypot(c.x-ux,c.y-uy); if(d<bd){ bd=d; bz=D.z[i]; } }); for(const Pd of D.pads){ const d=dwPolyD(Pd,ux,uy); if(d<bd){ bd=d; bz=D.zp; } } state.sp.cz=+(bz+S.z).toFixed(2); spSave(); }
+  state.sp.cz=null; spSave();
   dwSave(); rebuild(); autoGrade({fresh:true,house:true,drive:true}); fitHardscape(); dwBuild(); }
 // steps from the porch down to the parking level (layout 3)
 function dwSteps(){ const D=dwDesign(); if(!state.dw.steps||!D) return null; const zp=D.zp+state.site.z, rise=-0.02-zp; if(rise<0.3) return null;
@@ -2619,7 +2629,7 @@ function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', f
     ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
     <div class="sub">House on site</div>
     ${UI.row('Front faces',UI.seg('data-sact',['N','E','S','W'].map(d=>['align-'+d,d,'Center on the old house, front facing '+d]),'align-'+S.front),'Centers the new house on the old footprint')}
-    ${UI.row('Slab height',`<div class="acts"><button class="btn" data-sact="seat" title="Raise or lower the house so the highest grade under it is 8&quot; below the slab">8" above high grade</button></div>`)}
+    ${UI.row('Slab height',`<div class="acts"><button class="btn" data-sact="seat" title="Set the slab 8&quot; above the grade along the old house walls; Slope away from house then fills/cuts around it">8" above old house grade</button></div>`)}
 ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch">${UI.stp('site-rot',S.rot,15,'°')}<button class="btn" data-sact="rot0" title="Reset the grade rotation to 0°, keeping the house where it sits on the ground">Reset</button></div>`,'Spins about the house in 15° steps')}
         <details class="minidet" ${state.open.has('pos')?'open':''} data-det="pos"><summary>Fine-tune grade position</summary><div>
       ${UI.row('Offset X',UI.stp('site-x',S.x,0.25,'ft'))}${UI.row('Offset Y',UI.stp('site-y',S.y,0.25,'ft'))}
@@ -2636,8 +2646,8 @@ ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch"
     <div class="acts"><button class="btn" data-sact="pad" title="Level house + porch + 2' apron to the pad grade, 3:1 back to grade">Pad house</button><button class="btn" data-sact="balance" title="Move the house up/down until the pad's cut = fill">Balance pad</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
     <p class="hint">Drag on the grade · Alt/Option-drag to orbit · right-drag to pan</p>`:''}
     <div class="sub">Auto grade</div>
-    <div class="acts"><button class="btn" data-dwact="slope" title="Pad grade under the house and porch, 6&quot; fall in the first 10' (IRC R401.3), cut back up 3:1 on the high side">Slope away from house</button><button class="btn" data-dwact="gdrive"${dwHas()?'':' disabled'} title="Cut/fill the grade to the driveway profile and turnaround, 3:1 side slopes">Grade driveway</button></div>
-    <div class="acts"><button class="btn" data-dwact="auto" title="Start from the surveyed ground: slope away from the house, then grade the driveway">Auto grade site</button><button class="btn" data-dwact="autobal" title="Auto grade, then raise/lower the house until cut = fill">Auto + balance</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
+    <div class="acts"><button class="btn" data-dwact="slope" title="Pad grade under the house and porch, 6&quot; fall in the first 10' (IRC R401.3), then 3:1 fill or cut back to the existing grade">Slope away from house</button><button class="btn" data-dwact="gdrive"${dwHas()?'':' disabled'} title="Cut/fill the grade to the driveway profile and turnaround, 3:1 side slopes">Grade driveway</button></div>
+    <div class="acts"><button class="btn" data-dwact="auto" title="Start from the surveyed ground: slope away from the house, then grade the driveway">Auto grade site</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
     <div id="site-read"></div>
     <div class="sub">Driveway</div>
     ${UI.row('Layout',UI.seg('data-dwlay',[['custom','Mine','Your own drawn path'],['p1','1 Left',DW_LAYOUTS.p1.note],['p2','2 Right',DW_LAYOUTS.p2.note],['p3','3 Steps',DW_LAYOUTS.p3.note]],state.dw.layout||'custom'),'Each layout sets the path, turnaround and carport, then grades the site to fit')}
@@ -2852,7 +2862,7 @@ function refreshCosts(){ recalc(); updateKPIs(); renderLayers(); renderTakeoff()
 function scenario(over){ const bak={geo:state.geo,snap:state.snap,cutopt:state.cutopt}; Object.assign(state,over); buildModel(); const c=recalc(); Object.assign(state,bak); return {mat:c.mat,pcs:c.pcs,bf:c.bf}; }
 function rebuild(){
   SCEN={ base:scenario({geo:'drawn',snap:false,cutopt:false}), noOpt:scenario({cutopt:false}), drawn:scenario({geo:'drawn'}), noSnap:scenario({snap:false}) };
-  buildModel(); buildScene(); if(GRID&&state.site) try{ buildSitePlan(); }catch(e){} recalc(); buildDims(); updateKPIs(); renderLayers(); renderTakeoff(); renderChecks(); renderPlan(); }
+  buildModel(); try{ dwCpKey=JSON.stringify(CARPORT()); }catch(e){} buildScene(); if(GRID&&state.site) try{ buildSitePlan(); }catch(e){} recalc(); buildDims(); updateKPIs(); renderLayers(); renderTakeoff(); renderChecks(); renderPlan(); }
 
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{ document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===t?'true':'false'));
   for(const id of ['layers','takeoff','prices','checks']) document.getElementById('tab-'+id).hidden = id!==t.dataset.tab; }));
@@ -2864,7 +2874,8 @@ $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
 applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildScanExtras(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} if(!rot15) setSiteRot(0); applySite(!rot15); if(!rot15) redrawSite();
-{ let sc=null; try{ sc=localStorage.getItem('bastine.scan2'); localStorage.setItem('bastine.scan2','1'); }catch(e){} if(!sc){ state.sp.cz=null; spSave(); seatHouse(); applySite(true); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
+{ let sc=null; try{ sc=localStorage.getItem('bastine.scan2'); localStorage.setItem('bastine.scan2','1'); }catch(e){} if(!sc){ state.sp.cz=null; spSave(); seatHouse(); applySite(true); redrawSite(); } }
+{ let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 window.__app={buildUSDZ,dwDesign,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
