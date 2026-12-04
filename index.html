@@ -2420,7 +2420,7 @@ function alignOld(dir){ const S=state.site, c=OLD_MAIN.reduce((a,p)=>[a[0]+p[0]/
   S.rot=+(((t/D2R)%360+540)%360-180).toFixed(1); S.x=+(15-rc[0]).toFixed(2); S.y=+(13-rc[1]).toFixed(2); S.front=dir;
   applySite(false); seatHouse(); }
 // ===================== DRIVEWAY DESIGNER (survey frame: rides with the grade) =====================
-const DW_CAR={L:15.5,W:6.1,wb:9.3,fo:3.3,ro:2.9,clr:0.5};          // midsize sedan, 6" ground clearance
+const DW_CAR={L:14.6,W:5.9,wb:8.6,fo:3.0,ro:3.0,clr:0.72};        // compact crossover hatchback (Crosstrek-size), 8.7" ground clearance
 state.dw=(()=>{ const d={pts:[],w:12,turn:'court',maxS:12,pz:null,car:0.5,vis:true,loop:{lw:56,ld:44,gap:10,ox:0},court:{L:32,W:30},steps:false,cp:null,slot:'L',layout:'custom',custom:null}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.drive.v1')||'{}')}; }catch(e){ return d; } })();
 function dwSave(){ try{ localStorage.setItem('bastine.drive.v1',JSON.stringify(state.dw)); }catch(e){} }
 const dwHas=()=>state.dw.pts.length>=2;
@@ -2538,12 +2538,31 @@ function autoGrade(opt){ const S=state.site, run=Z=>{ const z0=S.z; S.z=Z; dwMem
   let Z=S.z; if(opt.balance){ const net=z=>{ const d=run(z); let v=0; for(let k=0;k<GRID.N;k++) if(GRID.m[k]) v+=d[k]; return v; }; let lo=S.z-15, hi=S.z+15; if(net(lo)<0||net(hi)>0) return false; for(let it=0;it<24;it++){ const mid=(lo+hi)/2; if(net(mid)>0) lo=mid; else hi=mid; } Z=+((lo+hi)/2).toFixed(2); }
   const d=run(Z); dirtSnap(); S.z=Z; GRID.d.set(d); applySite(true); siteFromGroup(false); dirtRefresh(true); return true; }
 // ---- 3D ----
-function makeCar(){ const K=DW_CAR, g=new THREE.Group(), cx=(K.fo-K.ro)/2;
-  const paint=new THREE.MeshStandardMaterial({color:'#c9503c',roughness:0.45,metalness:0.2}), glass=new THREE.MeshStandardMaterial({color:'#26323c',roughness:0.25,metalness:0.4}), tire=new THREE.MeshStandardMaterial({color:'#18191b',roughness:0.9});
-  const body=new THREE.Mesh(new THREE.BoxGeometry(K.L,1.55,K.W),paint); body.position.set(cx,K.clr+0.78,0);
-  const cab=new THREE.Mesh(new THREE.BoxGeometry(7.6,1.35,K.W-0.5),glass); cab.position.set(cx-0.7,K.clr+1.55+0.67,0);
-  const roof=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.12,K.W-0.6),paint); roof.position.set(cx-0.9,K.clr+2.95,0);
-  g.add(body,cab,roof); for(const sx of [-1,1]) for(const sz of [-1,1]){ const w=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,0.7,16),tire); w.rotation.x=Math.PI/2; w.position.set(sx*K.wb/2,1.05,sz*(K.W/2-0.4)); g.add(w); }
+function makeCar(){ const K=DW_CAR, g=new THREE.Group(), hw=K.W/2, xr=-(K.wb/2+K.ro), xf=K.wb/2+K.fo;
+  // compact crossover hatchback: tall greenhouse, short raked hood, near-upright hatch, black wheel-arch cladding, roof rails
+  const paint=new THREE.MeshStandardMaterial({color:'#5f8396',roughness:0.32,metalness:0.4}), clad=new THREE.MeshStandardMaterial({color:'#1c1e20',roughness:0.85}),
+        glass=new THREE.MeshStandardMaterial({color:'#24323d',roughness:0.06,metalness:0.55}), tire=new THREE.MeshStandardMaterial({color:'#141516',roughness:0.95}),
+        rim=new THREE.MeshStandardMaterial({color:'#d0d5da',roughness:0.25,metalness:0.6}), lamp=new THREE.MeshStandardMaterial({color:'#e8eef2',emissive:'#5a636a',roughness:0.2}),
+        tail=new THREE.MeshStandardMaterial({color:'#b3191f',emissive:'#3a0505',roughness:0.3});
+  const ext=(pts,depth,mat)=>{ const sh=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x,y))), m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelThickness:0.06,bevelSize:0.06,bevelSegments:2,curveSegments:4}),mat); m.position.z=-depth/2; return m; };
+  const box=(mat,sx,sy,sz,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat); m.position.set(x,y,z); g.add(m); return m; };
+  // body side profile (x forward, y up), extruded across the width
+  g.add(ext([[xr+0.1,1.05],[xr,2.55],[xr+0.12,3.4],[xr+0.4,4.85],[xr+0.8,5.15],[1.1,5.15],[3.5,3.35],[xf-0.75,2.95],[xf-0.1,2.45],[xf,1.3],[xf-0.2,1.0]],K.W-0.36,paint));
+  g.add(ext([[xr+0.06,3.45],[xr+0.34,4.92],[xr+0.78,5.07],[1.18,5.07],[3.6,3.36],[3.1,3.32],[xr+0.4,3.32]],K.W-0.26,glass));
+  box(clad,0.28,1.62,K.W-0.06,-1.25,4.2,0); box(paint,0.45,1.62,K.W-0.06,-4.3,4.2,0);                  // black B pillar, body-color C pillar
+  box(paint,0.35,1.5,K.W-0.06,xr+0.55,4.15,0);                                                        // D pillar
+  // lower cladding: rockers, bumpers, arch flares
+  for(const sz of [-1,1]){ box(clad,K.wb-2.6,0.62,0.14,0,1.35,sz*(hw-0.1)); }
+  box(clad,0.35,0.75,K.W-0.3,xf-0.05,1.45,0); box(clad,0.35,0.85,K.W-0.3,xr+0.05,1.5,0);
+  for(const sx of [-1,1]) for(const sz of [-1,1]){ const a=new THREE.Mesh(new THREE.TorusGeometry(1.32,0.16,6,18,Math.PI),clad); a.position.set(sx*K.wb/2,1.05,sz*(hw-0.08)); a.scale.z=0.7; g.add(a); }
+  // roof rails, grille, lamps
+  for(const sz of [-1,1]){ box(clad,5.4,0.12,0.12,xr+3.6,5.33,sz*(hw-0.55)); for(const x of [xr+1.1,xr+6.2]) box(clad,0.2,0.2,0.12,x,5.25,sz*(hw-0.55)); }
+  box(clad,0.12,0.55,2.4,xf+0.02,2.05,0);
+  for(const sz of [-1,1]){ box(lamp,0.14,0.32,1.0,xf-0.12,2.55,sz*(hw-0.75)); box(tail,0.14,0.55,0.75,xr+0.08,3.15,sz*(hw-0.6)); }
+  box(paint,0.7,0.1,K.W-0.6,xr+0.45,5.2,0);                                                           // hatch spoiler
+  // wheels: tire + alloy face
+  for(const sx of [-1,1]) for(const sz of [-1,1]){ const w=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,0.72,20),tire); w.rotation.x=Math.PI/2; w.position.set(sx*K.wb/2,1.05,sz*(hw-0.42)); g.add(w);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,0.06,16),rim); r.rotation.x=Math.PI/2; r.position.set(sx*K.wb/2,1.05,sz*(hw-0.02)); g.add(r); for(let k=0;k<5;k++){ const sp=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.62,0.05),clad); sp.position.set(sx*K.wb/2,1.05,sz*(hw+0.02)); sp.rotation.z=k*Math.PI/5; g.add(sp); } }
   g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } }); g.name='car'; return g; }
 const dwCarObj=makeCar(); dwGroup.add(dwCarObj);
 function dwCarRange(D){ const K=DW_CAR; return [K.wb/2+K.ro, Math.max(K.wb/2+K.ro, D.L+D.ext-(K.wb/2+K.fo))]; }
@@ -2587,7 +2606,7 @@ function dwReadout(){ const el=document.getElementById('dw-read'); if(!el) retur
   el.innerHTML=`<div class="tiles">
       <div class="tile"><span>Length</span><b>${ftin(D.L)}</b></div>
       <div class="tile" title="Steepest 3' of the design profile (existing ground: ${num(D.exS,1)}%)"><span>Max slope</span><b class="${D.maxS>dw.maxS+0.5||!D.feasible?'warn':'ok'}">${num(D.maxS,1)}%</b></div>
-      <div class="tile" title="Sample car (6&quot; clearance) along the design profile"><span>Car check</span><b class="${sc?'warn':'ok'}">${sc?'Scrapes':'Clear'}</b></div>
+      <div class="tile" title="Sample crossover (8.7&quot; clearance) along the design profile"><span>Car check</span><b class="${sc?'warn':'ok'}">${sc?'Scrapes':'Clear'}</b></div>
       <div class="tile" title="To build this profile from the current grade"><span>Cut</span><b>${num(cut,1)} yd³</b></div>
       <div class="tile"><span>Fill</span><b>${num(fill,1)} yd³</b></div>
       ${(()=>{ const dc=drainCheck(); return `<div class="tile" title="Unpaved ground falls about 6&quot; over the first 10' out from the walls (checked 1' to 10' out)"><span>Drainage</span><b class="${dc.bad?'warn':'ok'}">${dc.bad?dc.bad+' spots':'Away'}</b></div>`; })()}
@@ -2923,7 +2942,7 @@ applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildSc
 { let e1=null; try{ e1=localStorage.getItem('bastine.east1'); localStorage.setItem('bastine.east1','1'); }catch(e){} if(!e1){ state.site.front='N'; alignOld('N'); seatHouse();  if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; dwApplyLayout(l); } else { dwMemo=null; dwSave(); } redrawSite(); } }
 { let w2=null; try{ w2=localStorage.getItem('bastine.wallgone'); localStorage.setItem('bastine.wallgone','1'); }catch(e){} if(!w2){ state.wall.vis=false; state.wall.tool='none'; applyWall(true); } }
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
-window.__app={buildUSDZ,dwDesign,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
+window.__app={buildUSDZ,dwDesign,car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
 </body>
