@@ -1452,6 +1452,14 @@ const GRID=(()=>{ const cs=1, xs=SURVEY.map(p=>p[0]), ys=SURVEY.map(p=>p[1]), x0
   const N=nx*ny, h0=new Float32Array(N), m=new Uint8Array(N);
   for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const z=tinZ(x0+i*cs,y0+j*cs), k=j*nx+i; if(z!==null){ h0[k]=z; m[k]=1; } }
   return {cs,x0,y0,nx,ny,N,h0,m,d:new Float32Array(N)}; })();
+// Second (side) drive: grade-scan shots that landed on the drive disagreed with the drive's own edge shots, so the drive surface is rebuilt from the
+// drive layer only (inverse-distance from its edge shots, then smoothed so it's flat across its width). Where the ground beside it is much higher it reads as a retaining wall.
+{ const P=SCAN_DRIVES[1].pts, {x0,y0,cs,nx,ny,h0,m}=GRID, inP=(x,y)=>{ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [xi,yi]=P[i],[xj,yj]=P[j]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; };
+  const ins=new Uint8Array(GRID.N), v=new Float32Array(GRID.N);
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const x=x0+i*cs, y=y0+j*cs; if(!inP(x,y)) continue; const k=j*nx+i; ins[k]=1; let sw=0, sz=0; for(const q of P){ const d2=(q[0]-x)**2+(q[1]-y)**2+1; if(d2>900) continue; const w=1/(d2*d2); sw+=w; sz+=w*q[2]; } v[k]=sw?sz/sw:(m[k]?h0[k]:P[0][2]); }
+  for(let pass=0;pass<3;pass++){ const nv=v.slice(); for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*nx+i; if(!ins[k]) continue; let a=0,n=0; for(let dj=-3;dj<=3;dj++) for(let di=-3;di<=3;di++){ const ii=i+di, jj=j+dj; if(ii<0||jj<0||ii>=nx||jj>=ny) continue; const q=jj*nx+ii; if(ins[q]){ a+=v[q]; n++; } } nv[k]=a/n; } v.set(nv); }
+  for(let k=0;k<GRID.N;k++) if(ins[k]){ h0[k]=v[k]; m[k]=1; }
+  GRID.sideIn=ins; }
 try{ const sv=JSON.parse(localStorage.getItem('bastine.dirt.v2')||'null'); if(sv&&sv.nx===GRID.nx&&sv.ny===GRID.ny) for(const [k,v] of sv.e) GRID.d[k]=v; }catch(e){}
 const siteGroup=new THREE.Group(); siteGroup.name='site'; scene.add(siteGroup);
 { const {nx,ny,x0,y0,cs,h0,m}=GRID, zs=SURVEY.map(p=>p[2]);
@@ -1494,6 +1502,12 @@ function buildScanExtras(){ const g=siteGroup.userData.extras||(()=>{ const x=ne
   const S=state.site, {x0,y0,cs,nx,ny}=GRID, H=(x,y)=>{ const z=gridZ(x,y); return z===null?null:z; };
   const inPoly=(x,y,P)=>{ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [xi,yi]=P[i],[xj,yj]=P[j]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; };
   const dg=new THREE.Group(); dg.name='drives'; dg.visible=S.drv!==false; g.add(dg);
+  { const P=SCAN_DRIVES[1].pts, n=P.length; let area=0; for(let i=0;i<n;i++){ const a=P[i], b=P[(i+1)%n]; area+=a[0]*b[1]-b[0]*a[1]; } const sg=area>0?1:-1, pos=[];
+    for(let i=0;i<n;i++){ const a=P[i], b=P[(i+1)%n], L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<0.3) continue; const ox=sg*(b[1]-a[1])/L, oy=-sg*(b[0]-a[0])/L;   // outward normal
+      for(let t=0;t<L;t+=1){ const u=Math.min(L,t+1), p0=[a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L], p1=[a[0]+(b[0]-a[0])*u/L,a[1]+(b[1]-a[1])*u/L];
+        const zi=H(p0[0]-ox*1.5,p0[1]-oy*1.5), zo=H(p0[0]+ox*2,p0[1]+oy*2); if(zi===null||zo===null||zo-zi<1.2) continue; const lo=zi-0.3, hi=zo+0.25;
+        pos.push(p0[0],lo,-p0[1], p1[0],lo,-p1[1], p1[0],hi,-p1[1], p0[0],lo,-p0[1], p1[0],hi,-p1[1], p0[0],hi,-p0[1]); } }
+    if(pos.length){ const wg=new THREE.BufferGeometry(); wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); wg.computeVertexNormals(); const wm=new THREE.Mesh(wg,new THREE.MeshStandardMaterial({color:'#8b8f93',roughness:0.95,side:THREE.DoubleSide})); wm.castShadow=true; wm.name='sideWall'; dg.add(wm); } }
   for(const dr of SCAN_DRIVES){ const P=dr.pts, pos=[]; let xa=Infinity,xb=-Infinity,ya=Infinity,yb=-Infinity; for(const p of P){ xa=Math.min(xa,p[0]); xb=Math.max(xb,p[0]); ya=Math.min(ya,p[1]); yb=Math.max(yb,p[1]); }
     for(let y=Math.floor(ya); y<yb; y+=cs) for(let x=Math.floor(xa); x<xb; x+=cs){ if(!inPoly(x+cs/2,y+cs/2,P)) continue; const a=H(x,y),b=H(x+cs,y),c=H(x,y+cs),e=H(x+cs,y+cs); if([a,b,c,e].includes(null)) continue;
       pos.push(x,a+0.07,-y, x+cs,b+0.07,-y, x,c+0.07,-(y+cs), x+cs,b+0.07,-y, x+cs,e+0.07,-(y+cs), x,c+0.07,-(y+cs)); }
