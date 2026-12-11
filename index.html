@@ -300,7 +300,7 @@ tfoot td{font-weight:600;border-bottom:0}
               </div>
             </div>
             <button class="vb" id="b-fit" title="Fit the model">Fit</button>
-            <button class="vb" id="b-finish" aria-pressed="false" title="Finished exterior preview: white board &amp; batten, silver metal roof">Finished</button>
+            <button class="vb" id="b-finish" aria-pressed="false" title="Finished exterior preview: white board &amp; batten, grey shingle roof, light metal porch roof, wood porch (roof style in the ⋯ menu)">Finished</button>
             <button class="vb" id="b-meas" aria-pressed="false" title="Tape measure (M): tap two points; Shift locks to an axis"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="5" width="13" height="6" rx="1"/><path d="M4.5 5v2.5M7.5 5v3.5M10.5 5v2.5"/></svg><span class="dk-lbl">Measure</span></button>
           </div>
           <div class="dk-grp" id="row-3b">
@@ -308,6 +308,7 @@ tfoot td{font-weight:600;border-bottom:0}
               <button class="vb ic" id="dk-more" aria-expanded="false" aria-haspopup="true" title="More display options"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg></button>
               <div class="pop pop-r" id="pop-more" hidden>
                 <button class="vb wide" id="b-dims" aria-pressed="true">Dimensions</button>
+                <button class="vb wide" id="b-finstyle" title="Finished preview roof style">Roof: Shingle</button>
                 <button class="vb wide" id="b-ortho" aria-pressed="false" title="Orthographic (elevation-style) projection">Orthographic</button>
                 <label class="rng" for="explode">Explode <input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
               </div>
@@ -1610,6 +1611,7 @@ function applyVisibility(){ for(const L of LAYERS) groups[L.id].visible=state.la
 function applyExplode(){ const e=state.explode*6; for(const m of meshes) m.position.y=m.userData.baseY+e*m.userData.lvl; dimsDirty=true; }
 
 /* ---------- finished exterior preview: white board & batten, silver standing-seam roof, white trim, glass ---------- */
+state.finStyle=(()=>{ try{ return localStorage.getItem('bastine.finstyle')||'shingle'; }catch(e){ return 'shingle'; } })();   // 'shingle': grey shingle roofs, light metal porch, wood porch deck; 'metal': all silver metal
 state.finish=(()=>{ try{ return localStorage.getItem('bastine.finish')==='1'; }catch(e){ return false; } })();
 const finGroup=new THREE.Group(); finGroup.name='finish'; houseRoot.add(finGroup);
 const FM={
@@ -1622,8 +1624,20 @@ const FM={
   door:new THREE.MeshStandardMaterial({color:'#262d33',roughness:0.4,metalness:0.1}),
   sash:new THREE.MeshStandardMaterial({color:'#20262b',roughness:0.5,metalness:0.2}),
   stain:new THREE.MeshStandardMaterial({color:'#7a5a3c',roughness:0.72,metalness:0}),
+  metalL:new THREE.MeshStandardMaterial({color:'#d9dde0',roughness:0.28,metalness:0.7,side:THREE.DoubleSide}),
+  seamL:new THREE.MeshStandardMaterial({color:'#e6e9eb',roughness:0.25,metalness:0.75}),
+  capS:new THREE.MeshStandardMaterial({color:'#45494d',roughness:0.95,metalness:0}),
+  deck:new THREE.MeshStandardMaterial({color:'#9c7149',roughness:0.78,metalness:0}),
+  deck2:new THREE.MeshStandardMaterial({color:'#8a6240',roughness:0.8,metalness:0}),
 };
-let finEnvReady=false;
+let finEnvReady=false, shingleTex=null;
+// architectural shingles: 5" courses, staggered tabs with tone variation (one tile = 4' × 4')
+function shingleMat(w,L){ if(!shingleTex){ const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d'), rnd=(()=>{ let s0=7; return ()=>((s0=(s0*16807)%2147483647)/2147483647); })();
+    x.fillStyle='#5a5e62'; x.fillRect(0,0,256,256); const ch=256/9.6;
+    for(let r=0;r<10;r++){ const y=r*ch, off=(r%2)*14; for(let tx=-off; tx<256; ){ const tw=18+rnd()*34, g=78+Math.floor(rnd()*34); x.fillStyle=`rgb(${g},${g+3},${g+7})`; x.fillRect(tx,y,tw-1.5,ch); x.fillStyle='rgba(0,0,0,0.25)'; x.fillRect(tx+tw-1.5,y,1.5,ch*0.7); tx+=tw; }
+      x.fillStyle='rgba(0,0,0,0.45)'; x.fillRect(0,y+ch-3,256,3); x.fillStyle='rgba(255,255,255,0.06)'; x.fillRect(0,y,256,2); }
+    shingleTex=new THREE.CanvasTexture(c); shingleTex.wrapS=shingleTex.wrapT=THREE.RepeatWrapping; shingleTex.colorSpace=THREE.SRGBColorSpace; shingleTex.anisotropy=8; }
+  const t=shingleTex.clone(); t.needsUpdate=true; t.repeat.set(w/4,L/4); return new THREE.MeshStandardMaterial({map:t,roughness:0.96,metalness:0,color:'#c9cdd1'}); }
 async function finEnv(){ if(finEnvReady) return; finEnvReady=true; try{ const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
   const pm=new THREE.PMREMGenerator(renderer), env=pm.fromScene(new RoomEnvironment(),0.04).texture; for(const k of ['metal','seam','glass','door','sash']){ FM[k].envMap=env; FM[k].envMapIntensity=k==='glass'?1.2:1.0; FM[k].needsUpdate=true; }
   for(const k of ['siding','batten','trim']){ FM[k].envMap=env; FM[k].envMapIntensity=0.35; FM[k].needsUpdate=true; } }catch(e){ console.warn('env map',e); } }
@@ -1654,14 +1668,18 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
           for(let i=0;i<=n;i++) finBox(W,FM.sash,0.12,ht,0.12,a+w*i/n,lo+ht/2,back); if(!door) finBox(W,FM.sash,w,0.09,0.1,cx,lo+ht*0.5,back); } } }
     // ---- roof decks: silver standing-seam panels, seams @16", white fascia + rake trim
     else if((m.layer==='rsheath'||m.cat==='Roof deck')&&g.t==='stick'){ const a=toV(g.a), b=toV(g.b), len=a.distanceTo(b), R=new THREE.Group(); R.position.copy(a).add(b).multiplyScalar(0.5); R.lookAt(b); if(m.layer==='carport'){ R.userData.fin=true; R.userData.mi=-1; groups.carport.add(R); } else finGroup.add(R);
-      const w=g.w+0.08, L=len+0.12; finBox(R,FM.metal,w,0.035,L,0,0.06,0);
-      for(let x=-w/2+OC/2; x<w/2-0.05; x+=OC) finBox(R,FM.seam,0.05,0.1,L,x,0.11,0);
+      const w=g.w+0.08, L=len+0.12, porchy=/porch|entry/i.test(m.label)||m.layer==='porch'||m.layer==='carport', shg=(state.finStyle||'shingle')==='shingle'&&!porchy;
+      if(shg){ const sm2=new THREE.Mesh(new THREE.BoxGeometry(w,0.08,L),shingleMat(w,L)); sm2.position.set(0,0.07,0); sm2.castShadow=sm2.receiveShadow=true; R.add(sm2); }
+      else { const lt=(state.finStyle||'shingle')==='shingle'; finBox(R,lt?FM.metalL:FM.metal,w,0.035,L,0,0.06,0); for(let x=-w/2+OC/2; x<w/2-0.05; x+=OC) finBox(R,lt?FM.seamL:FM.seam,0.05,0.1,L,x,0.11,0); }
       const lowEnd=a.y<b.y?-1:1; finBox(R,FM.trim,w+0.1,0.6,0.1,0,-0.2,lowEnd*(L/2+0.02));            // fascia at the eave
       for(const sx of [-1,1]) finBox(R,FM.trim,0.1,0.45,L,sx*(w/2+0.03),-0.12,0); }                   // rake trim
     else if(m.layer==='rsheath'&&g.t==='tri'){ const P=g.pts.map(p=>toV(p)), n=new THREE.Vector3().subVectors(P[1],P[0]).cross(new THREE.Vector3().subVectors(P[2],P[0])).normalize(); if(n.y<0) n.negate();
-      const geo=new THREE.BufferGeometry().setFromPoints(P.map(p=>p.clone().addScaledVector(n,0.08))); geo.computeVertexNormals(); const tm=new THREE.Mesh(geo,FM.metal); tm.castShadow=true; finGroup.add(tm); } }
+      const geo=new THREE.BufferGeometry().setFromPoints(P.map(p=>p.clone().addScaledVector(n,0.08))); geo.computeVertexNormals(); const tm=new THREE.Mesh(geo,(state.finStyle||'shingle')==='shingle'?FM.metalL:FM.metal); tm.castShadow=true; finGroup.add(tm); } }
+  if((state.finStyle||'shingle')==='shingle'){ const x0=1+11/12, x1=WD-(1+11/12), y0=-8, y1=-0.05, top=0.06, bw=5.5/12, gap=0.25/12;   // 5/4×6 porch boards run out from the house
+    for(let x=x0,i=0; x<x1-0.05; x+=bw+gap,i++){ const ww=Math.min(bw,x1-x); const b=new THREE.Mesh(boxGeo,i%3===1?FM.deck2:FM.deck); b.scale.set(ww,0.09,y1-y0+0.1); b.position.copy(toV([x+ww/2,(y0+y1)/2-0.05,top-0.045])); b.receiveShadow=b.castShadow=true; finGroup.add(b); }
+    for(const [cx,cy,sx,sy] of [[(x0+x1)/2,y0-0.06,x1-x0+0.2,0.12],[x0-0.06,(y0+y1)/2,0.12,y1-y0],[x1+0.06,(y0+y1)/2,0.12,y1-y0]]){ const sk=new THREE.Mesh(boxGeo,FM.trim); sk.scale.set(sx,0.75,sy); sk.position.copy(toV([cx,cy,top-0.38])); sk.castShadow=true; finGroup.add(sk); } }
   // ridge cap over the main roof (where the two main decks meet)
-  const mains=M.filter(m=>m.layer==='rsheath'&&m.g?.t==='stick'&&/main (rear|front) slope/.test(m.label)); if(mains.length===2){ const r=toV(mains[0].g.b), cap=new THREE.Mesh(boxGeo,FM.seam); cap.scale.set(mains[0].g.w+0.1,0.14,1.0); cap.position.set(r.x,r.y+0.16,r.z); cap.castShadow=true; finGroup.add(cap); }
+  const mains=M.filter(m=>m.layer==='rsheath'&&m.g?.t==='stick'&&/main (rear|front) slope/.test(m.label)); if(mains.length===2){ const r=toV(mains[0].g.b), cap=new THREE.Mesh(boxGeo,(state.finStyle||'shingle')==='shingle'?FM.capS:FM.seam); cap.scale.set(mains[0].g.w+0.1,0.14,1.0); cap.position.set(r.x,r.y+0.16,r.z); cap.castShadow=true; finGroup.add(cap); }
 }
 function applyFinish(){ const on=!!state.finish; if(on) finEnv();
   for(const ms of meshes){ const m=M[ms.userData.mi]; if(!m||!['porch','shed','carport','trusses','l1ext'].includes(m.layer)) continue; if(ms.material===selMat) continue;
@@ -3014,6 +3032,7 @@ document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{ do
 document.querySelectorAll('.vb[data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
 $('#b-ortho').addEventListener('click',()=>setOrtho(!state.ortho));
 $('#b-finish').addEventListener('click',()=>setFinish(!state.finish));
+{ const b=$('#b-finstyle'), lab=()=>{ b.textContent=state.finStyle==='metal'?'Roof: All metal':'Roof: Shingle'; }; lab(); b.addEventListener('click',()=>{ state.finStyle=state.finStyle==='metal'?'shingle':'metal'; try{ localStorage.setItem('bastine.finstyle',state.finStyle); }catch(e){} lab(); if(!state.finish) setFinish(true); else { buildFinish(); applyFinish(); } }); }
 $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarget.setAttribute('aria-pressed',state.dims); dimsGroup.visible=state.dims; labelsEl.hidden=!state.dims; });
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
