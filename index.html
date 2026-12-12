@@ -547,7 +547,7 @@ const state = {
   site:(()=>{ const d={vis:true,x:null,y:0,z:0,rot:177.3,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev',front:'N',old:true,contrast:1,cont:true}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   wall:(()=>{ const d={vis:false,x:0,y:0,z:0,rot:0,fit:false,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.wall.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   sp:(()=>{ const d={vis:true,cz:null}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.sp')||'{}')}; }catch(e){ return d; } })(),
-  extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ return +JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len||20; }catch(e){ return 20; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
+  extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
   layers:Object.fromEntries(LAYERS.map(l=>[l.id,{vis:l.vis,inc:l.inc!==false}])),
@@ -1083,7 +1083,7 @@ const CP_SLOTS={S:{name:'South side',cx:-21,cy:()=>14},N:{name:'North side',cx:4
 const cpSlot=()=>CP_SLOTS[state.dw?.slot]||CP_SLOTS[{L:'S',R:'N',LF:'S'}[state.dw?.slot]]||CP_SLOTS.S;
 const cpPos=()=>{ const c=state.dw?.cp; if(c&&Number.isFinite(c.x)&&Number.isFinite(c.y)) return {x:c.x,y:c.y,rot:c.rot?90:0}; const sl=cpSlot(); return {x:sl.cx,y:sl.cy(),rot:0}; };   // site position (unmirrored plan ft)
 const cpRectU=()=>{ const p=cpPos(); return p.rot?{x0:p.x-10,x1:p.x+10,y0:p.y-6,y1:p.y+6}:{x0:p.x-6,x1:p.x+6,y0:p.y-10,y1:p.y+10}; };
-const CARPORT_RECT=()=>{ if(state.wrap){ const L=Math.max(24,state.wrapLen||24), W=BK-DP, y1=BK, y0=BK-L; return {x0:-W,x1:0,y0,y1,P:3/12,H:8,cx:-W/2,cy:(y0+y1)/2,rot:false,wrap:true}; } const p=cpPos(), cx=state.mirror?30-p.x:p.x, cy=p.y, r=!!p.rot; return r?{x0:cx-10,x1:cx+10,y0:cy-6,y1:cy+6,P:4/12,H:8,cx,cy,rot:true}:{x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false}; };
+const CARPORT_RECT=()=>{ if(state.wrap){ const L=wrapLenNow(), W=BK-DP, y1=BK, y0=BK-L; return {x0:-W,x1:0,y0,y1,P:3/12,H:8,cx:-W/2,cy:(y0+y1)/2,rot:false,wrap:true}; } const p=cpPos(), cx=state.mirror?30-p.x:p.x, cy=p.y, r=!!p.rot; return r?{x0:cx-10,x1:cx+10,y0:cy-6,y1:cy+6,P:4/12,H:8,cx,cy,rot:true}:{x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false}; };
 const CARPORT=()=>{ const C=CARPORT_RECT(); return {...C,zp:typeof cpLevel==='function'?cpLevel():null}; };   // carport sits at the end of the drive (12×20, ridge along the drive)
 // ===== Option: wrap-around rear porch with a hip roof whose south leg is the carport =====
 // Rear leg 8' deep across the back (ties in under the rear shed eave), south leg 12' wide from the back corner to 20' past the bedroom wall line: that
@@ -1093,7 +1093,10 @@ const WRAP_OV=1;
 // (W = BK − DP) so the corner hip runs cleanly from the outside eave corner to the inside corner of the house. Same 3/12 pitch and
 // eave height as the patio. The back of the bay is the patio roof carried round the corner; the side slopes away from the house;
 // the front end is a straight rake (shed end) or hipped.
-function wrapGeom(){ const W=BK-DP, L=Math.max(24,state.wrapLen||24), Xw=-W, Yb=BK, Yf=BK-L, P=REAR_P, hip=state.wrapEnd==='hip', R6=plumb(5.5/12,P), zE=shedSeat(BK)+R6;
+// 'win': stop the carport (roof edge incl. overhang) just short of the last window on the patio-side wall
+function wrapLenNow(){ if(state.wrapLen!=='win') return Math.max(24,+state.wrapLen||24);
+  const w=(WALLS||[]).find(x=>x.id==='W2'); const e=w&&w.openings.length?Math.max(...w.openings.map(o=>o.c+o.w/2)):DP-6; return Math.round((BK-(e+0.5+WRAP_OV))*12)/12; }
+function wrapGeom(){ const W=BK-DP, L=wrapLenNow(), Xw=-W, Yb=BK, Yf=BK-L, P=REAR_P, hip=state.wrapEnd==='hip'&&L>=2*W-0.01, R6=plumb(5.5/12,P), zE=shedSeat(BK)+R6;
   const z=(X,Y)=>zE+P*Math.min(X-Xw, Yb-Y, hip?Y-Yf:1e9);                                   // top of rafters
   return {W,L,Xw,Yb,Yf,P,hip,z,R6}; }
 function genWrap(){ if(!state.wrap) return; const layer='wrap', lvl=1.1, G=wrapGeom(), {W,L,Xw,Yb,Yf,P,hip,R6}=G, ov=WRAP_OV, zr=G.z;
@@ -2939,7 +2942,7 @@ function framingSection(){
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
     ${UI.row('Rear porch',o('o-wrap',[['0','Standard'],['1','Carport off patio','Carport wrapping the corner off the covered patio: same pitch and height, clean hip at the corner']],state.wrap?'1':'0'))}
     ${state.wrap?UI.row('Carport end',o('o-wend',[['shed','Shed end'],['hip','Hip end']],state.wrapEnd==='hip'?'hip':'shed')):''}
-    ${state.wrap?UI.row('Carport length',o('o-wlen',[['24',"24'"],['28',"28'"],['32',"32'"]],String(Math.max(24,state.wrapLen||24)))):''}
+    ${state.wrap?UI.row('Carport length',o('o-wlen',[['win','To window'],['24',"24'"],['28',"28'"],['32',"32'"]],state.wrapLen==='win'?'win':String(Math.max(24,+state.wrapLen||24)))+(state.wrapLen==='win'?`<p class="hint">${ftin(wrapLenNow())}: the roof edge stops just short of the side-wall window.${state.wrapEnd==='hip'?' A hip end needs 24\' or more to hip cleanly, so this length uses the shed end.':''}</p>`:'')):''}
     ${UI.row('Patio posts',o('o-tp',[['2','Corner + mid'],['1','Corner']],state.patioPosts))}
     ${UI.row('Dimensions',o('o-g',[['resolved','Resolved'],['drawn','As drawn']],state.geo))}
     ${UI.row('Openings',o('o-s',[['1','Snap to studs','Within 4"'],['0','As drawn']],state.snap?'1':'0'))}
@@ -3047,7 +3050,7 @@ $('#tab-layers').addEventListener('change',e=>{
   if(id==='o-st'){ state.stair=e.target.value; rebuild(); return; }
   if(id==='o-bd'){ state.bedClear=+e.target.value; rebuild(); return; }
   if(id==='o-tp'){ state.patioPosts=+e.target.value; rebuild(); return; }
-  if(id==='o-wend'||id==='o-wlen'){ if(id==='o-wend') state.wrapEnd=e.target.value; else state.wrapLen=+e.target.value; try{ localStorage.setItem('bastine.wrapopt',JSON.stringify({end:state.wrapEnd,len:state.wrapLen})); }catch(e2){} if(typeof dwMemo!=='undefined') dwMemo=null; rebuild(); try{ dwBuild(); buildSitePlan(); redrawSite(); }catch(e2){} return; }
+  if(id==='o-wend'||id==='o-wlen'){ if(id==='o-wend') state.wrapEnd=e.target.value; else state.wrapLen=e.target.value==='win'?'win':+e.target.value; try{ localStorage.setItem('bastine.wrapopt',JSON.stringify({end:state.wrapEnd,len:state.wrapLen})); }catch(e2){} if(typeof dwMemo!=='undefined') dwMemo=null; rebuild(); try{ dwBuild(); buildSitePlan(); redrawSite(); }catch(e2){} return; }
   if(id==='o-wrap'){ state.wrap=e.target.value==='1'; try{ localStorage.setItem('bastine.wrap',state.wrap?'1':'0'); }catch(e2){} if(typeof dwMemo!=='undefined') dwMemo=null; rebuild(); try{ dwBuild(); buildSitePlan(); redrawSite(); }catch(e2){} return; }
   if(id==='o-s'){ state.snap=e.target.value==='1'; rebuild(); return; }
   if(id==='o-mir'){ setMirror(e.target.value==='1'); return; }
