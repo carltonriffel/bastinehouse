@@ -66,8 +66,8 @@ button,input,select{font:inherit;color:inherit}
 .mrow .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
 .mrow .n{color:var(--measure);font:600 12px var(--mono)}
 @media (max-width:560px){.mpanel{left:14px;right:auto;top:auto;bottom:200px;width:auto;max-width:calc(100% - 28px)}}
-.hint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px;pointer-events:none}
-.hint b{font:600 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--fg)}
+.vhint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.vhint b{font:600 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--fg)}
 .sel{position:absolute;left:14px;bottom:128px;max-width:300px;background:rgba(20,28,36,.95);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;font-size:12.5px}
 .sel h4{margin:0 0 4px;font:600 15px var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
 .sel dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0}
@@ -80,7 +80,7 @@ button,input,select{font:inherit;color:inherit}
 .plan svg.drag{cursor:grabbing}
 .plantag{position:absolute;left:14px;top:12px;max-width:min(560px,calc(100% - 28px));font-size:12px;color:var(--muted);pointer-events:none}
 .plantag b{display:block;font:600 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--fg)}
-.hint,.sel,.mpanel{z-index:2}
+.vhint,.sel,.mpanel{z-index:2}
 .dock{z-index:3;position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(20,28,36,.94);border:1px solid var(--line-2);border-radius:12px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:calc(100% - 24px);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .dk-main{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;min-width:0}
 #dock{width:max-content}
@@ -227,7 +227,12 @@ tfoot td{font-weight:600;border-bottom:0}
   .tabbody{overflow:visible}
 }
 @media (max-width:560px){
-  .kpi{min-width:0;flex:1}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .pdfbox{grid-column:1/-1;align-items:stretch}
+  .pdfbox>div:first-child>.btn{flex:1}
+  .kpi{min-width:0}
+  .kpi b{font-size:15px}
+  .brand h1{font-size:22px}
   .dk-lbl{display:none}
   .sel{bottom:auto;top:56px}
   .opt{grid-template-columns:1fr}
@@ -264,7 +269,7 @@ tfoot td{font-weight:600;border-bottom:0}
       <div id="mlabels"></div>
       <div class="mpanel" id="mpanel" hidden></div>
       <div class="plan" id="plan" hidden><svg id="plansvg" xmlns="http://www.w3.org/2000/svg" aria-label="Floor plan"></svg><div class="plantag" id="plantag"></div></div>
-      <div class="hint"><b>Framing model</b><span>Drag to orbit · right-drag to pan · scroll to zoom · click a member · M for tape measure</span></div>
+      <div class="vhint"><b>Framing model</b><span>Drag to orbit · right-drag to pan · scroll to zoom · click a member · M for tape measure</span></div>
       <div class="sel" id="sel" hidden></div>
       <div class="dock" id="dock" role="toolbar" aria-label="3D view controls" data-min="false">
         <button class="vb ic" id="dk-toggle" aria-expanded="true" title="Collapse toolbar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg><span class="dk-mlabel">3D</span></button>
@@ -478,6 +483,7 @@ const PB = {
   'PT-2x4':{name:'2x4 PT SYP (ground contact)',cat:'Pressure-Treated',unit:'LF',price:0.74,w:'L',bf:0.667},
   'PT-2x6':{name:'2x6 PT SYP (ground contact)',cat:'Pressure-Treated',unit:'LF',price:1.05,w:'L',bf:1.0},
   'PT-2x8':{name:'2x8 PT SYP ledger',cat:'Pressure-Treated',unit:'LF',price:1.38,w:'L',bf:1.333},
+  'PT-2x10':{name:'2x10 PT SYP ledger',cat:'Pressure-Treated',unit:'LF',price:1.79,w:'L',bf:1.667},
   'PT-6x6':{name:'6x6 PT post',cat:'Pressure-Treated',unit:'LF',price:4.60,w:'L',bf:3.0},
   'LVL-9.25':{name:'1-3/4 × 9-1/4 LVL',cat:'Engineered Lumber',unit:'LF',price:7.40,w:'E'},
   'LVL-11.875':{name:'1-3/4 × 11-7/8 LVL',cat:'Engineered Lumber',unit:'LF',price:9.10,w:'E'},
@@ -496,6 +502,7 @@ const PB = {
   'SEAL':{name:'5-1/2" sill sealer, 50\' roll',cat:'Hardware & Fasteners',unit:'roll',price:14.00,w:'N'},
   'H25A':{name:'H2.5A hurricane tie',cat:'Hardware & Fasteners',unit:'ea',price:1.15,w:'H'},
   'LUS26':{name:'LUS26 rafter hanger',cat:'Hardware & Fasteners',unit:'ea',price:1.55,w:'H'},
+  'LUS28':{name:'LUS28 rafter hanger',cat:'Hardware & Fasteners',unit:'ea',price:1.85,w:'H'},
   'HGR-J':{name:'Joist hanger to flush beam',cat:'Hardware & Fasteners',unit:'ea',price:2.60,w:'H'},
   'HGR-T':{name:'Top-flange floor-truss hanger to beam',cat:'Hardware & Fasteners',unit:'ea',price:6.40,w:'H'},
   'HGR-2':{name:'Double hanger, opening trimmer',cat:'Hardware & Fasteners',unit:'ea',price:9.50,w:'H'},
@@ -526,7 +533,7 @@ const LAYERS = [
   {id:'hardware',name:'Hardware & Fasteners',color:'#8b97a3',basis:'piece',rate:1.25,vis:true,novis:true},
   {id:'drywall',name:'Drywall · 1/2" walls & ceilings',color:'#e8e5de',basis:'sheet',vis:false,inc:false},
   {id:'carport',name:'Carport · 12×20 gable',color:'#b99a6b',basis:'sq ft roof',vis:true,inc:false},
-  {id:'wrap',name:'Wrap porch · hip roof + carport',color:'#cfa36a',basis:'sq ft roof',rate:3.75,vis:true,inc:true},
+  {id:'wrap',name:'Carport off patio · shed roof',color:'#cfa36a',basis:'sq ft roof',rate:3.75,vis:true,inc:true},
   {id:'furn',name:'Fixtures, Cabinets & Furnishings',color:'#8fb3c9',basis:'item',vis:true,inc:false,nocost:true},
 ];
 const LBYID = Object.fromEntries(LAYERS.map(l=>[l.id,l]));
@@ -1076,52 +1083,43 @@ const CP_SLOTS={S:{name:'South side',cx:-21,cy:()=>14},N:{name:'North side',cx:4
 const cpSlot=()=>CP_SLOTS[state.dw?.slot]||CP_SLOTS[{L:'S',R:'N',LF:'S'}[state.dw?.slot]]||CP_SLOTS.S;
 const cpPos=()=>{ const c=state.dw?.cp; if(c&&Number.isFinite(c.x)&&Number.isFinite(c.y)) return {x:c.x,y:c.y,rot:c.rot?90:0}; const sl=cpSlot(); return {x:sl.cx,y:sl.cy(),rot:0}; };   // site position (unmirrored plan ft)
 const cpRectU=()=>{ const p=cpPos(); return p.rot?{x0:p.x-10,x1:p.x+10,y0:p.y-6,y1:p.y+6}:{x0:p.x-6,x1:p.x+6,y0:p.y-10,y1:p.y+10}; };
-const CARPORT_RECT=()=>{ if(state.wrap){ const y1=BK, y0=BK-20; return {x0:-WRAP_W,x1:0,y0,y1,P:4/12,H:8,cx:-WRAP_W/2,cy:(y0+y1)/2,rot:false,wrap:true}; } const p=cpPos(), cx=state.mirror?30-p.x:p.x, cy=p.y, r=!!p.rot; return r?{x0:cx-10,x1:cx+10,y0:cy-6,y1:cy+6,P:4/12,H:8,cx,cy,rot:true}:{x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false}; };
+const CARPORT_RECT=()=>{ if(state.wrap){ const y1=BK, y0=BK-WRAP_L; return {x0:-WRAP_W,x1:0,y0,y1,P:2/12,H:8,cx:-WRAP_W/2,cy:(y0+y1)/2,rot:false,wrap:true}; } const p=cpPos(), cx=state.mirror?30-p.x:p.x, cy=p.y, r=!!p.rot; return r?{x0:cx-10,x1:cx+10,y0:cy-6,y1:cy+6,P:4/12,H:8,cx,cy,rot:true}:{x0:cx-6,x1:cx+6,y0:cy-10,y1:cy+10,P:4/12,H:8,cx,cy,rot:false}; };
 const CARPORT=()=>{ const C=CARPORT_RECT(); return {...C,zp:typeof cpLevel==='function'?cpLevel():null}; };   // carport sits at the end of the drive (12×20, ridge along the drive)
 // ===== Option: wrap-around rear porch with a hip roof whose south leg is the carport =====
 // Rear leg 8' deep across the back (ties in under the rear shed eave), south leg 12' wide from the back corner to 20' past the bedroom wall line: that
 // 12×20 bay is the carport. 2/12 hip roof (low slope: metal roofing), hips at the outside corners and both ends, eave at one height all around.
-const WRAP_P=2/12, WRAP_D=8, WRAP_W=12, WRAP_OV=1;
-function wrapGeom(){ const Ye=BK+WRAP_D, Xw=-WRAP_W, Yf=BK-20-WRAP_D+8, zL=shedSeat(BK), hE=zL-WRAP_D*WRAP_P;   // Yf: carport front end (12×20 bay ends at BK-20 … BK, leg runs to Ye)
-  const P=WRAP_P, z=(X,Y)=>Math.min(hE+P*(Ye-Y), hE+P*(X-Xw), hE+P*(WD-X), hE+P*(Y-Yf));   // roof plane heights (top of rafters) at the outer wall lines
-  return {Ye,Xw,Yf:BK-20,zL,hE,P,z}; }
-function genWrap(){ if(!state.wrap) return; const layer='wrap', lvl=1.1, G=wrapGeom(), {Ye,Xw,hE,P}=G, Yf=G.Yf, zr=(X,Y)=>Math.min(hE+P*(Ye-Y),hE+P*(X-Xw),hE+P*(WD-X),hE+P*(Y-Yf));
-  const R6=plumb(5.5/12,P), bd=9.25*IN, bt=hE, bb=bt-bd, post=5.5*IN, ov=WRAP_OV;
-  // posts on the outer line: rear leg (X −12 → 30) and south leg (Y front → back), ≤ 10' apart
-  const pts=[], line=(a,b,fix,axis)=>{ const n=Math.ceil((b-a)/10); for(let i=0;i<=n;i++){ const v=a+(b-a)*i/n; pts.push(axis==='x'?[v,fix]:[fix,v]); } };
-  line(Xw+post/2,WD-post/2,Ye-post/2,'x'); line(Yf+post/2,Ye-post/2,Xw+post/2,'y');
-  const seen=new Set(); for(const [X,Y] of pts){ const k=X.toFixed(1)+','+Y.toFixed(1); if(seen.has(k)) continue; seen.add(k);
-    add({layer,lvl,cat:'Posts',sku:'PT-6x6',mode:'piece',len:bb,label:'Wrap porch / carport post 6x6 PT',color:COL.post,g:{t:'box',c:[X,Y,bb/2],s:[post,post,bb]}}); add({layer,lvl,cat:'Hardware',sku:'ABU66',mode:'ea',qty:1,label:'Post base ABU66'}); }
-  STATS.wrapPosts=seen.size;
-  // (2) 2x10 beams on the outer lines, plus the front beam of the carport bay
+const WRAP_P=2/12, WRAP_W=12, WRAP_L=20, WRAP_OV=1;
+// Carport off the covered patio: a 12' bay on the patio side of the house (plan X −12 … 0), its back in line with the
+// patio's back edge (BK) and running 20' toward the front. Shed roof: high edge against the house / patio corner, sloping
+// away from the house so it drains outward.
+function wrapGeom(){ const Xw=-WRAP_W, Yb=BK, Yf=BK-WRAP_L, zH=shedSeat(BK)-0.1, P=WRAP_P, hE=zH-WRAP_W*P;
+  return {Xw,Yb,Yf,zH,hE,P,z:X=>zH+P*X}; }
+function genWrap(){ if(!state.wrap) return; const layer='wrap', lvl=1.1, G=wrapGeom(), {Xw,Yb,Yf,zH,hE,P}=G, ov=WRAP_OV;
+  const R8=plumb(7.25/12,P), bd=9.25*IN, post=5.5*IN, zr=X=>zH+P*Math.min(0,X);   // top of rafters
   const wB=sizePorchBeam(10,(WRAP_W/2+ov)*(PORCH_DL+PORCH_LL),(WRAP_W/2+ov)*PORCH_LL,[2]);
-  const beam=(a,b,label)=>{ const L=Math.hypot(b[0]-a[0],b[1]-a[1]); for(let i=0;i<2;i++){ const off=(i-0.5)*1.5*IN, ax=a[0]===b[0]; add({layer,lvl,cat:'Beam',sku:'SYP-'+wB.size,mode:'piece',len:L,label:`Wrap porch beam (2) ${wB.size} #2 SYP`,color:COL.header,g:{t:'box',c:[(a[0]+b[0])/2+(ax?off:0),(a[1]+b[1])/2+(ax?0:off),bb+bd/2],s:[ax?1.5*IN:L,ax?L:1.5*IN,bd]}}); } };
-  beam([Xw,Ye-post/2],[WD,Ye-post/2]); beam([Xw+post/2,Yf],[Xw+post/2,Ye]); beam([Xw,Yf+post/2],[0,Yf+post/2]);
-  STATS.wrapBeam=wB;
-  // ledgers: rear wall (under the shed eave) and the south wall / patio line
-  add({layer,lvl,cat:'Ledger',sku:'PT-2x8',mode:'lf',len:WD,label:'Wrap porch ledger on the rear wall (under the shed eave)',color:COL.pt,g:{t:'box',c:[WD/2,BK+0.75*IN,G.zL-0.3],s:[WD,1.5*IN,7.25*IN]}});
-  const ySl=Ye-WRAP_W; add({layer,lvl,cat:'Ledger',sku:'PT-2x8',mode:'lf',len:ySl-Yf,label:'Carport ledger on the south wall / patio line',color:COL.pt,g:{t:'box',c:[-0.75*IN,(Yf+ySl)/2,hE+WRAP_W*P-0.3],s:[1.5*IN,ySl-Yf,7.25*IN]}});
-  // rafters @ 24": each runs from the high edge (ledger or hip) down past the beam line to a 1' overhang
-  const raf=(a,b,label)=>{ const A=[a[0],a[1],zr(a[0],a[1])-R6/2], B=[b[0],b[1],zr(Math.max(Xw,Math.min(WD,b[0])),Math.max(Yf,Math.min(Ye,b[1])))-R6/2-(Math.hypot(b[0]-Math.max(Xw,Math.min(WD,b[0])),b[1]-Math.max(Yf,Math.min(Ye,b[1]))))*P];
-    if(Math.hypot(A[0]-B[0],A[1]-B[1])<0.4) return; add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:stickLen(A,B),label,color:COL.rafter,g:{t:'stick',a:A,b:B,w:1.5*IN,d:5.5*IN}}); add({layer,lvl,cat:'Hardware',sku:'H25A',mode:'ea',qty:1,label:'Rafter tie H2.5A'}); };
-  let nR=0;
-  for(let X=Xw+1; X<WD; X+=2){ const y0=Math.max(X<0?-1e9:BK, Ye-(WD-X), Ye-(X-Xw)); if(y0<Ye-0.2){ raf([X,y0],[X,Ye+ov],X<0||X>WD-WRAP_D?'Wrap porch jack rafter 2x6 @ 24"':'Wrap porch rafter 2x6 @ 24" (2/12)'); nR++; } }
-  for(let Y=Yf+1; Y<Ye; Y+=2){ const x0=Math.min(0, Xw+(Ye-Y), Xw+(Y-Yf)); if(x0>Xw+0.2){ raf([x0,Y],[Xw-ov,Y],'Carport / wrap rafter 2x6 @ 24" (2/12)'); nR++; } }
-  for(let X=Xw+1; X<0; X+=2){ const y0=Yf+(X-Xw); if(y0>Yf+0.2){ raf([X,y0],[X,Yf-ov],'Carport front hip jack 2x6'); nR++; } }
-  for(let Y=BK+1; Y<Ye; Y+=2){ const x0=WD-(Ye-Y); if(x0<WD-0.2){ raf([x0,Y],[WD+ov,Y],'Rear hip-end jack 2x6'); nR++; } }
+  const beam=(x,y0,y1,top,label)=>{ const L=y1-y0; for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-'+wB.size,mode:'piece',len:L,label,color:COL.header,g:{t:'box',c:[x+(i-0.5)*1.5*IN,(y0+y1)/2,top-bd/2],s:[1.5*IN,L,bd]}}); };
+  const postAt=(X,Y,top,label)=>{ add({layer,lvl,cat:'Posts',sku:'PT-6x6',mode:'piece',len:top,label,color:COL.post,g:{t:'box',c:[X,Y,top/2],s:[post,post,top]}}); add({layer,lvl,cat:'Hardware',sku:'ABU66',mode:'ea',qty:1,label:'Post base ABU66'}); };
+  // low (outer) edge: (2) 2x10 on 3 posts
+  const xo=Xw+post/2, bLow=hE-R8+0.02; let nP=0;
+  for(const Y of [Yf+post/2,(Yf+Yb)/2,Yb-post/2]){ postAt(xo,Y,bLow-bd,'Carport outer post 6x6 PT'); nP++; }
+  beam(xo,Yf-ov,Yb+ov,bLow,`Carport outer beam (2) ${wB.size} #2 SYP`);
+  // high edge: ledger on the house side wall up to the patio corner, then a beam across the open patio side to the patio corner post
+  const yW=Math.min(DP,Yb), bHi=zH-R8+0.02;
+  if(yW>Yf) add({layer,lvl,cat:'Ledger',sku:'PT-2x10',mode:'lf',len:yW-Yf,label:'Carport ledger on the house side wall (lag to studs, flashed)',color:COL.pt,g:{t:'box',c:[-0.75*IN,(Yf+yW)/2,bHi-bd/2],s:[1.5*IN,yW-Yf,bd]}});
+  if(Yb>DP){ postAt(post/2-0.3,DP+post/2,bHi-bd,'Carport high-side post 6x6 PT (at the house corner)'); nP++; beam(-post/2+0.3-1.5*IN,DP,Yb,bHi,`Carport high beam (2) ${wB.size} #2 SYP along the patio (bears on the patio corner post)`); }
+  STATS.wrapPosts=nP; STATS.wrapBeam=wB;
+  // rafters 2x8 @ 24", high edge → 1' past the outer beam
+  let nR=0; for(let Y=Yf; Y<=Yb+0.01; Y+=2){ const yy=Math.min(Y,Yb), A=[0,yy,zr(0)-R8/2], B=[Xw-ov,yy,zr(Xw)-ov*P-R8/2];
+    add({layer,lvl,cat:'Rafters',sku:'SYP-2x8',mode:'piece',len:stickLen(A,B),label:'Carport shed rafter 2x8 @ 24" (2/12, slopes away from the house)',color:COL.rafter,g:{t:'stick',a:A,b:B,w:1.5*IN,d:7.25*IN}});
+    add({layer,lvl,cat:'Hardware',sku:'LUS28',mode:'ea',qty:1,label:'Rafter hanger LUS28 at the ledger / high beam'}); add({layer,lvl,cat:'Hardware',sku:'H25A',mode:'ea',qty:1,label:'Rafter tie H2.5A at the outer beam'}); nR++; }
   STATS.wrapRafters=nR;
-  // hips 2x8 at the three outside corners
-  const hip=(a,b,label)=>{ const A=[a[0],a[1],zr(a[0],a[1])-plumb(7.25/12,P*0.707)/2], B=[b[0]+(b[0]-a[0])/Math.hypot(b[0]-a[0],b[1]-a[1])*ov*1.41,b[1]+(b[1]-a[1])/Math.hypot(b[0]-a[0],b[1]-a[1])*ov*1.41,hE-ov*P-0.25];
-    add({layer,lvl,cat:'Rafters',sku:'SYP-2x8',mode:'piece',len:stickLen(A,B),label,color:COL.ridge||COL.rafter,g:{t:'stick',a:A,b:B,w:1.5*IN,d:7.25*IN}}); };
-  hip([0,Ye-WRAP_W],[Xw,Ye],'Hip 2x8 · back-south corner'); hip([0,Yf+WRAP_W],[Xw,Yf],'Hip 2x8 · carport front corner'); hip([WD-WRAP_D,BK],[WD,Ye],'Hip 2x8 · rear north end');
-  add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:(WD-Xw+2*ov)+(Ye-Yf+2*ov)+WRAP_W+ov+WRAP_D+ov,label:'Wrap porch sub-fascia',color:COL.rafter});
-  // roof deck: the four roof planes as exact polygons (hips at 45° from the eave corners), heights from the planes
-  const o=ov, pos=[], zz=(X,Y)=>Math.min(hE+P*(Ye-Y),hE+P*(X-Xw),hE+P*(WD-X),hE+P*(Y-Yf))+0.04; let area=0;
-  const polys=[[[Xw-o,Ye+o],[WD+o,Ye+o],[WD-WRAP_D,BK],[0,BK],[0,Ye-WRAP_W]], [[Xw-o,Ye+o],[0,Ye-WRAP_W],[0,Yf+WRAP_W],[Xw-o,Yf-o]], [[Xw-o,Yf-o],[0,Yf+WRAP_W],[0,Yf-o]], [[WD+o,Ye+o],[WD+o,BK],[WD-WRAP_D,BK]]];
-  for(const Pg of polys){ for(let k=1;k<Pg.length-1;k++){ const t=[Pg[0],Pg[k],Pg[k+1]]; for(const [x,y] of t) pos.push(x,y,zz(x,y)); area+=Math.abs((t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[2][0]-t[0][0])*(t[1][1]-t[0][1]))/2; } }
-  area*=Math.hypot(1,P); STATS.wrapArea=area;
-  add({layer,lvl,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`Wrap porch / carport roof deck 7/16" (${num(area)} sf, 2/12 hip)`,color:COL.roof,g:{t:'mesh',pos}});
-  STATS.wrap={hE,zL:G.zL,clear:bb};
+  add({layer,lvl,cat:'Fascia',sku:'SYP-2x8',mode:'lf',len:(Yb-Yf+2*ov)+2*(WRAP_W+ov),label:'Carport sub-fascia (eave + rakes)',color:COL.rafter});
+  // roof deck: one plane, 1' overhang at the low eave and both rakes
+  const x0=Xw-ov, x1=0, y0=Yf-ov, y1=Yb+ov, zz=X=>zr(X)+0.04, pos=[];
+  for(const t of [[[x0,y0],[x1,y0],[x1,y1]],[[x0,y0],[x1,y1],[x0,y1]]]) for(const [x,y] of t) pos.push(x,y,zz(x));
+  const area=(x1-x0)*(y1-y0)*Math.hypot(1,P); STATS.wrapArea=area;
+  add({layer,lvl,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`Carport roof deck 7/16" (${num(area)} sf, 2/12 shed)`,color:COL.roof,g:{t:'mesh',pos}});
+  STATS.wrap={hE,zH,clear:bLow-bd};
 }
 function genCarport(){ if(state.wrap) return; const C0=CARPORT(), n0=M.length; genCarport0(C0.rot?{...C0,x0:C0.cx-6,x1:C0.cx+6,y0:C0.cy-10,y1:C0.cy+10}:C0);
   if(C0.rot){ const rp=p=>[C0.cx+(p[1]-C0.cy), C0.cy-(p[0]-C0.cx), p[2]]; for(const m of M.slice(n0)){ const g=m.g; if(!g) continue; if(g.t==='box'){ g.c=rp(g.c); g.s=[g.s[1],g.s[0],g.s[2]]; } else if(g.t==='stick'){ g.a=rp(g.a); g.b=rp(g.b); } } } }
@@ -1632,7 +1630,7 @@ const selMat=new THREE.MeshStandardMaterial({color:'#ffd27a',emissive:'#7a4c00',
 const groups={}; for(const L of LAYERS){ const g=new THREE.Group(); g.name=L.id; groups[L.id]=g; houseRoot.add(g); }
 let meshes=[];
 function buildScene(){
-  for(const g of Object.values(groups)){ for(const c of [...g.children]){ if(c.geometry!==boxGeo) c.geometry.dispose(); g.remove(c); } }
+  for(const g of Object.values(groups)){ for(const c of [...g.children]){ c.traverse(o=>{ if(o.geometry&&o.geometry!==boxGeo) o.geometry.dispose(); }); g.remove(c); } }
   meshes=[]; selected=null; document.getElementById('sel').hidden=true;
   slab.scale.set(WD,0.5,BK); slab.position.copy(toV([15,BK/2,-0.25]));
   M.forEach((m,i)=>{ const g=m.g; if(!g) return; let mesh;
@@ -1660,7 +1658,7 @@ function applyExplode(){ const e=state.explode*6; for(const m of meshes) m.posit
 
 /* ---------- finished exterior preview: white board & batten, silver standing-seam roof, white trim, glass ---------- */
 state.finStyle=(()=>{ try{ return localStorage.getItem('bastine.finstyle')||'shingle'; }catch(e){ return 'shingle'; } })();   // 'shingle': grey shingle roofs, light metal porch, wood porch deck; 'metal': all silver metal
-state.finish=(()=>{ try{ return localStorage.getItem('bastine.finish')==='1'; }catch(e){ return false; } })();
+state.finish=true; // always open in the finished view
 const finGroup=new THREE.Group(); finGroup.name='finish'; houseRoot.add(finGroup);
 const FM={
   siding:new THREE.MeshStandardMaterial({color:'#f3f2ee',roughness:0.62,metalness:0}),
@@ -1897,7 +1895,7 @@ const PCP={stud:'#3d3d3d',dw:'#b9b9b9',sh:'#8a8a8a',dim:'#222222',idim:'#1f5f99'
 const PC={stud:'#e9e4d8',dw:'#7fb0d6',sh:'#b8925e',dim:'#e6b062',idim:'#73a9de',txt:'#e9e4d8',mut:'#8c99a5',warn:'#ff7d5c',furn:'#8fb3c9',open:'#cfd8e1',slab:'#3a4149'};
 function setMode(m){ state.view=m; { const ml=document.querySelector('#dk-toggle .dk-mlabel'); if(ml) ml.textContent={ '3d':'3D', p1:'1st floor', p2:'2nd floor' }[m]; } document.querySelectorAll('#row-mode .vb').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
   const plan=m!=='3d'; planEl.hidden=!plan; document.getElementById('row-plan').hidden=!plan; document.getElementById('row-3a').hidden=plan; document.getElementById('row-3b').hidden=plan;
-  document.querySelector('.vc').hidden=plan; document.querySelector('.hint').hidden=plan;
+  document.querySelector('.vc').hidden=plan; document.querySelector('.vhint').hidden=plan;
   if(plan){ if(measuring) setMeasuring(false); select(null); planVB=null; renderPlan(); } }
 function planFit(lvl){ if(lvl===1&&typeof dwLoopOn==='function'&&dwLoopOn()&&state.site.vis){ const g=dwLoopPlan(), x0=Math.min(-7.5,g.cx-g.A-g.hw-3), x1=Math.max(37.5,g.cx+g.A+g.hw+3), yb=g.cy-g.B-g.hw-3; return {x:x0,y:-(BK+9),w:x1-x0,h:BK+9-yb}; }
   return lvl===1 ? {x:-7.5,y:-(BK+9),w:45,h:BK+9+19} : {x:-7.5,y:-34,w:45,h:45}; }
@@ -1942,8 +1940,8 @@ function renderPlan(opts={}){
   }
   if(lvl===1 && !PRINT && state.sp.vis!==false && state.site.vis){ const poly=(P,fill,st)=>o.push(`<polygon points="${P.map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' ')}" fill="${fill}" ${st}/>`);
     for(const it of SP_ITEMS()) poly(it.poly,it.color+'55',`stroke="${it.color}" stroke-width="0.05"`);
-    if(state.wrap){ const G=wrapGeom(), o2=WRAP_OV; o.push(`<polyline points="${[[0,G.Yf-o2],[G.Xw-o2,G.Yf-o2],[G.Xw-o2,G.Ye+o2],[WD+o2,G.Ye+o2],[WD+o2,BK]].map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' ')}" fill="none" stroke="${C.mut}" stroke-width="0.05" stroke-dasharray="0.5 0.25"/>`);
-      for(const m of M) if(m.layer==='wrap'&&m.cat==='Posts'&&m.g) rect(m.g.c[0]-0.23,m.g.c[1]-0.23,m.g.c[0]+0.23,m.g.c[1]+0.23,C.txt); lab(WD/2,G.Ye-WRAP_D/2,`WRAP PORCH · 2/12 HIP`,0.45,C.mut,{prio:3,drop:true}); }
+    if(state.wrap){ const G=wrapGeom(), o2=WRAP_OV; o.push(`<polyline points="${[[0,G.Yf-o2],[G.Xw-o2,G.Yf-o2],[G.Xw-o2,G.Yb+o2],[0,G.Yb+o2]].map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' ')}" fill="none" stroke="${C.mut}" stroke-width="0.05" stroke-dasharray="0.5 0.25"/>`);
+      for(const m of M) if(m.layer==='wrap'&&m.cat==='Posts'&&m.g) rect(m.g.c[0]-0.23,m.g.c[1]-0.23,m.g.c[0]+0.23,m.g.c[1]+0.23,C.txt); lab(G.Xw/2,(G.Yf+G.Yb)/2,`CARPORT · 2/12 SHED`,0.45,C.mut,{prio:3,drop:true}); }
     const C2=CARPORT(); rect(C2.x0,C2.y0,C2.x1,C2.y1,'none',`stroke="${C.txt}" stroke-width="0.06" stroke-dasharray="0.4 0.2"`); if(C2.rot) line([C2.x0-1,C2.cy],[C2.x1+1,C2.cy],C.mut,0.03); else line([C2.cx,C2.y0-1],[C2.cx,C2.y1+1],C.mut,0.03);
     for(const [x,y,r,c] of spPlants()) o.push(`<circle cx="${x}" cy="${-y}" r="${r}" fill="${c}88" stroke="${c}" stroke-width="0.04"/>`);
     for(const [x,y,r] of spTrees()) o.push(`<circle cx="${x}" cy="${-y}" r="${r}" fill="#3e6e4366" stroke="#5f9a63" stroke-width="0.05"/>`);
@@ -2429,7 +2427,7 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='func
   return [...lsItems.filter(Boolean),
     ...(typeof dwHas==='function'&&dwHas()?[]:[{id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33}]),
     {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
-    {id:'patio',name:state.wrap?'Rear porch + patio slab':'Rear patio (pavers)',color:'#a35a4b',kind:'level',z:-4/12,poly:state.wrap?[[0.45,26.55],[14.45,26.55],[14.45,BK],[WD,BK],[WD,BK+WRAP_D],[0.3,BK+WRAP_D]]:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
+    {id:'patio',name:'Rear patio (pavers)',color:'#a35a4b',kind:'level',z:-4/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
     ...(LOOP||STEPS?[]:[{id:'land',name:'Walk landing',color:'#ad6152',kind:'drape',poly:[[-4.5,1.5],[1.9,1.5],[1.9,-8.2],[-4.5,-8.2]],thick:0.25},
     {id:'walk',name:'Front walk',color:'#ad6152',kind:'drape',poly:[...walkOut,...walkIn],thick:0.25},
     {id:'bedL',name:'Planting bed',color:'#5a3d2b',kind:'drape',poly:[[1.95,-8.05],[8.6,-8.05],[8.4,-11.3],[1.95,-11.0]],thick:0.1},
@@ -2901,7 +2899,7 @@ function framingSection(){
     ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
     ${UI.row('Bedroom',o('o-bd',[['11',"11'"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
-    ${UI.row('Rear porch',o('o-wrap',[['0','Standard'],['1','Wrap + carport','Wrap-around rear porch with a hip roof; the south leg is the carport']],state.wrap?'1':'0'))}
+    ${UI.row('Rear porch',o('o-wrap',[['0','Standard'],['1','Carport off patio','12\' carport bay off the end of the covered patio, shed roof sloping away from the house']],state.wrap?'1':'0'))}
     ${UI.row('Patio posts',o('o-tp',[['2','Corner + mid'],['1','Corner']],state.patioPosts))}
     ${UI.row('Dimensions',o('o-g',[['resolved','Resolved'],['drawn','As drawn']],state.geo))}
     ${UI.row('Openings',o('o-s',[['1','Snap to studs','Within 4"'],['0','As drawn']],state.snap?'1':'0'))}
@@ -3096,6 +3094,7 @@ applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildSc
 { let e1=null; try{ e1=localStorage.getItem('bastine.east1'); localStorage.setItem('bastine.east1','1'); }catch(e){} if(!e1){ state.site.front='N'; alignOld('N'); seatHouse();  if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; dwApplyLayout(l); } else { dwMemo=null; dwSave(); } redrawSite(); } }
 { let w2=null; try{ w2=localStorage.getItem('bastine.wallgone'); localStorage.setItem('bastine.wallgone','1'); }catch(e){} if(!w2){ state.wall.vis=false; state.wall.tool='none'; applyWall(true); } }
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
+{ const dw=state.dw; if(dw.layout!=='custom'&&dw.custom&&((dw.custom.pts||[]).length>1||(dw.custom.segs||[]).length)){ dwApplyLayout('custom'); dwBuild(); buildSitePlan(); redrawSite(); } }
 window.__app={buildUSDZ,dwDesign,car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
