@@ -409,7 +409,7 @@ let IH=0; const RF=()=>DP-T6-DW, VENT_X=()=>14.5-SHEATH_T-0.45;   // dryer vent 
 const IX={}, IY={};
 function layoutInterior(){ IH=T4/2+DW; const L0=T6+DW, R0=WD-T6-DW, i=1/12;
   IX.I4=R0-88*i-IH; IX.I2=IX.I4-2*IH-40*i; IX.I1=IX.I2-2*IH-40*i;      // bath 88", hall 40", W/D & pantry 40"; kitchen takes the rest
-  IX.I9=R0-60*i-IH; IX.I5=IX.I4+IH+54*i-IH;                       // 24" linen nook; 54" vanity spans closet + its side wall
+  IX.I9=R0-48*i-IH; IX.I5=IX.I4+IH+54*i-IH;                       // 48" shower (linen nook takes the rest); closet + its side wall span 54" (52" vanity + filler)
   IY.I3=RF()-62*i-IH; IY.I7=IY.I3-2*IH-60*i; IY.SH1=IY.I7+IH+30*i;       // W/D 62", pantry 60", shower 30"
   IY.I6=RF()-33*i+IH; IX.K=IX.I1-IH-L0; }
 let WALLS;
@@ -439,7 +439,7 @@ function makeWalls(){ layoutInterior(); return [
   //      (14'-1" + 4" + 3'-1" + 4" + 3'-3" + 4" + 7'-6" = 28'-11"); framed 2x4, so 4-1/2" finished with drywall
   // Interior layout per the owner's graph-paper sketch (10/26): clear finished dims K 166-1/2" (sketch 167") | W/D & pantry 40" | hall 40" | bath 88" (60" shower; the linen nook takes 23-1/2" because the shower wall finishes at 4-1/2").
   // Rear-to-front: W/D 62", pantry 60"; bedroom closet 33" from the rear wall face (bifold into the bedroom), toilet alcove 34" wide beside it, 54" vanity under the closet.
-  {id:'I1',name:'Kitchen / W-D & pantry wall',layer:'l1int',lvl:0,axis:'y',at:IX.I1,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[{...door(17.08,'2668',H1,'2668 pantry (swings out)'),swing:-1,hinge:'hi'}]},
+  {id:'I1',name:'Kitchen / W-D & pantry wall',layer:'l1int',lvl:0,axis:'y',at:IX.I1,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[{...door(17.08,'2668',H1,'2668 pantry (swings out)'),swing:-1,hinge:'lo'}]},
   {id:'I2',name:'W-D & pantry / hall wall',layer:'l1int',lvl:0,axis:'y',at:IX.I2,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[{...door(22.4,'3068',H1,'3068 W/D barn door opening (cased)'),fixed:true,barn:true,swing:1}]},
   {id:'I3',name:'W-D / pantry wall',layer:'l1int',lvl:0,axis:'x',at:IY.I3,from:IX.I1+T4/2,to:IX.I2-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[]},
   {id:'I4',name:'Hall / bath wall',layer:'l1int',lvl:0,axis:'y',at:IX.I4,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[door(19.3,'2668',H1,'2668 bath')]},
@@ -452,7 +452,8 @@ function makeWalls(){ layoutInterior(); return [
     const zAt=y=>S.HL+(y-S.YL)/S.tU*S.rh, deep=11.25*IN/Math.cos(Math.atan(S.rh/S.tU))-0.3, zs=Math.floor((zAt(IY.I7+T4/2)-deep)*12)/12;   // wall under the stair stops below the stringers (soffit over the shower front)
     return [{...base,id:'I12',name:'Bath front wall (shower & linen back)',from:IX.I4-T4/2,to:S.X0,top:PLATE1,ends:[1,0]},
             {...base,id:'I12b',name:'Bath front wall under stair (soffit)',from:S.X0,to:WD-T6,top:zs,ends:[0,1]}]; })(),
-  {id:'I10',name:'Dining rear wall (under beam)',layer:'l1int',lvl:0,axis:'x',at:12.208,from:T6,to:9.208-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(4.9,'3668',H1,'3668 cased')]},
+  ...(stairGeom().ext?[{id:'I13',name:'Stair-side wall (encloses column P2 under B1)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:12.0-5.25*IN/2-0.3,to:IY.I7-T4/2,size:'2x6',base:0,top:PLATE1,pt:true,bearing:'floor',ends:[1,0],openings:[]}]:[]),
+  {id:'I10',name:'Dining rear wall (under beam)',layer:'l1int',lvl:0,axis:'x',at:12.208,from:T6,to:9.208-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(9.208-T4/2-1.5-(38/12)/2,'3668',H1,'3668 cased (18" wall to the living-room corner)')]},
   {id:'I11',name:'Dining / living wall',layer:'l1int',lvl:0,axis:'y',at:9.208,from:T6,to:12.208+T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(6.0,'7868',H1,'7868 cased')]},
   // ---- 2nd floor ----
   {id:'U1',name:'Loft rear wall',layer:'l2walls',lvl:2,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:SUB2,top:PLATE2B,ext:true,bearing:'roof',ends:[1,1],
@@ -466,9 +467,9 @@ function makeWalls(){ layoutInterior(); return [
    openings:[{...win(YR,'3030',GABLE_HEAD,'3030FX gable'),fixed:true}], sheath:{outer:WD,side:1,from:0,to:DP,z0:SUB2,top:tc,breaks:[YR]}},
   {id:'U5',name:'Attic storage wall',layer:'l2walls',lvl:2,axis:'x',at:6.625,from:T6,to:9.208-T4/2,size:'2x4',base:SUB2,top:bc(6.625),bearing:'none',ends:[1,1],openings:[door(2.2,'2641',SUB2+51.5/12,'2641 attic')]},
   {id:'U6',name:'Storage / open-below wall',layer:'l2walls',lvl:2,axis:'y',at:9.208,from:T6,to:6.625+T4/2,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
-  // loft half bath at the rear-left corner (over the kitchen plumbing wall); mirror of the A-2 location
-  {id:'U7',name:'Loft bath front wall',layer:'l2walls',lvl:2,axis:'x',at:19.8,from:T6,to:3.55+T4/2,size:'2x4',base:SUB2,top:bc(19.8),bearing:'none',ends:[1,1],openings:[{...door((T6+3.55-T4/2)/2,'2468',SUB2+82.5/12,'2468 loft bath (swings out)'),shared:true,fixed:true,swing:-1}]},
-  {id:'U8',name:'Loft bath side wall',layer:'l2walls',lvl:2,axis:'y',at:3.55,from:19.8+T4/2,to:DP-T6,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
+  // loft half bath at the rear-right corner, facing the top of the stair (over the 1st-floor bath)
+  {id:'U7',name:'Loft bath front wall',layer:'l2walls',lvl:2,axis:'x',at:19.8,from:WD-3.55-T4/2,to:WD-T6,size:'2x4',base:SUB2,top:bc(19.8),bearing:'none',ends:[1,1],openings:[{...door((WD-T6+WD-3.55+T4/2)/2,'2468',SUB2+82.5/12,'2468 loft bath (swings out)'),shared:true,fixed:true,swing:-1}]},
+  {id:'U8',name:'Loft bath side wall',layer:'l2walls',lvl:2,axis:'y',at:WD-3.55,from:19.8+T4/2,to:DP-T6,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
 ]; }
 
 /* =====================================================================
@@ -746,9 +747,8 @@ function genFloor(){
   { const ye=HOLE?HY:BEAM_Y-BW/2; rim([WD-rimT/2,ye/2,zc],[rimT,ye,dz],ye,HOLE?'Right band at open-below + stair opening':'Right band at open-below'); }
   // flush beam B1
   const BL=HOLE?HX0-1.5*J.w*IN*0-0.0:WD; STATS.b1End=BL; STATS.stairHole=HOLE;
-  for(let i=0;i<3;i++) add({layer,lvl,cat:'Beam',sku:'LVL-11.875',mode:'lfx',len:BL,label:`Flush beam B1 · (3) 1-3/4×11-7/8 LVL, 2 spans${HOLE?' (stops at the stair)':''}`,color:COL.lvl,g:{t:'box',c:[BL/2,BEAM_Y-BW/2+(i+0.5)*1.75*IN,top-11.875*IN/2],s:[BL,1.75*IN,11.875*IN]}});
-  if(HOLE){ add({layer,lvl:0,cat:'Posts',sku:'PSL-5.25',mode:'lfx',len:top-11.875*IN,label:'Column P2 at the stair (B1 end + trimmer) · 5-1/4" PSL',color:COL.lvl,g:{t:'box',c:[BL-2.625*IN,BEAM_Y,(top-11.875*IN)/2],s:[5.25*IN,5.25*IN,top-11.875*IN]}}); }
-  add({layer,lvl:0,cat:'Posts',sku:'PSL-5.25',mode:'lfx',len:top-11.875*IN,label:'Column P1 under beam B1 · 5-1/4" PSL',color:COL.lvl,g:{t:'box',c:[14.67,BEAM_Y,(top-11.875*IN)/2],s:[5.25*IN,5.25*IN,top-11.875*IN]}});
+  for(let i=0;i<3;i++) add({layer,lvl,cat:'Beam',sku:'LVL-11.875',mode:'lfx',len:BL,label:`Flush beam B1 · (3) 1-3/4×11-7/8 LVL, one span from the dining wall${HOLE?' to column P2 at the stair':''} (no mid column)`,color:COL.lvl,g:{t:'box',c:[BL/2,BEAM_Y-BW/2+(i+0.5)*1.75*IN,top-11.875*IN/2],s:[BL,1.75*IN,11.875*IN]}});
+  if(HOLE){ add({layer,lvl:0,cat:'Posts',sku:'PSL-5.25',mode:'lfx',len:top-11.875*IN,label:'Column P2 at the stair (B1 end + trimmer) · 5-1/4" PSL, built into the stair-side wall',color:COL.lvl,g:{t:'box',c:[BL-2.625*IN,BEAM_Y,(top-11.875*IN)/2],s:[5.25*IN,5.25*IN,top-11.875*IN]}}); }
   // subfloor 4x8 tiles, long edge across joists, staggered
   const regions=HOLE?[[0,HX0,BEAM_Y,DP],[HX0,WD,HY,DP],[0,9.0,0,BEAM_Y]]:[[0,WD,BEAM_Y,DP],[0,9.0,0,BEAM_Y]];
   let area=0;
@@ -1049,12 +1049,12 @@ function genFurnish(){
   it(1,'Stacked W/D 24"',wdF,wdF+2.0,Rf-2.15,Rf,0,6.6,WH);
   const pBack=IX.I2-IH; for(const z of [1.5,3,4.5,6]) it(1,'Pantry shelf',pBack-1.33,pBack,IY.I7+IH,IY.I3-IH,z,0.06,WOOD,z===1.5);
   for(const z of [1.5,3,4.5,6]) it(1,'Linen shelf',IX.I4+IH+0.05,IX.I9-IH-0.05,IY.I7+IH+0.05,IY.SH1-0.05,z,0.06,WOOD,z===1.5);
-  // bath: 54" vanity against the closet front wall, toilet in the 34" alcove facing the room, 60"×30" shower
-  const tF=IY.I6-IH, vx0=IX.I4+IH, vx1=vx0+4.5;
-  it(1,'Vanity 54"',vx0,vx1,tF-1.75,tF,0,BR,CAB); it(1,'Vanity top',vx0,vx1,tF-1.85,tF,BR,CT,'#e9e6df',false);
+  // bath: 52" vanity against the closet front wall, toilet in the 34" alcove facing the room, 48"×30" shower
+  const tF=IY.I6-IH, vx0=IX.I4+IH, vx1=vx0+52/12;
+  it(1,'Vanity 52"',vx0,vx1,tF-1.75,tF,0,BR,CAB); it(1,'Vanity top',vx0,vx1,tF-1.85,tF,BR,CT,'#e9e6df',false);
   it(1,'Vanity sink',vx0+1.6,vx0+2.9,tF-1.5,tF-0.45,BR-0.3,0.42,DARK,false);
   const shX0=IX.I9+IH, shY0=IY.I7+IH, shY1=IY.SH1;
-  it(1,'Shower 60"×30"',shX0,WD-T6-DW,shY0,shY1+0.02,0,0.33,WH); it(1,'Shower glass',shX0,WD-T6-DW,shY1-0.03,shY1+0.01,0.33,6.2,GL,false,0.35);
+  it(1,'Shower 48"×30"',shX0,WD-T6-DW,shY0,shY1+0.02,0,0.33,WH); it(1,'Shower glass',shX0,WD-T6-DW,shY1-0.03,shY1+0.01,0.33,6.2,GL,false,0.35);
   { const xc=(IX.I5+IH+WD-T6-DW)/2; it(1,'Toilet',xc-0.8,xc+0.8,Rf-0.62,Rf,1.25,1.3,WH); it(1,'Toilet bowl',xc-0.62,xc+0.62,Rf-1.95,Rf-0.62,0,1.3,WH,false); }
   // dryer vent (owner: vent to the exterior patio wall): 4" rigid duct up the back of the stack, through the ceiling into the floor-truss bay, west past I1, out the rear wall above the covered patio
   { const vx=wdF+0.3, vy=Rf-0.2, zt=PLATE1+0.7, xo=VENT_X(), MT='#9aa3ab';
@@ -1065,8 +1065,8 @@ function genFurnish(){
   // bedroom closet: rod + shelf
   it(1,'Closet shelf & rod',IX.I4+IH,IX.I5-IH,Rf-1.0,Rf,5.6,0.06,WOOD,false);
   // loft half bath
-  { const xl=T6+DW; it(2,'Toilet (loft)',xl,xl+0.62,22.8,24.4,1.25,1.3,WH); it(2,'Toilet (loft) bowl',xl+0.62,xl+1.95,23.0,24.2,0,1.3,WH,false);
-    it(2,'Wall-hung sink (loft)',xl,xl+1.5,20.4,21.9,2.55,0.45,WH); }
+  { const xr=WD-T6-DW; it(2,'Toilet (loft)',xr-0.62,xr,22.8,24.4,1.25,1.3,WH); it(2,'Toilet (loft) bowl',xr-1.95,xr-0.62,23.0,24.2,0,1.3,WH,false);
+    it(2,'Wall-hung sink (loft)',xr-1.5,xr,20.4,21.9,2.55,0.45,WH); }
   // furnishings for scale
   { const xr=WD-T6-DW, yc=(DP+DW+BK-T6-DW)/2;               // queen bed, headboard on the bedroom's right wall
     it(1,'Queen bed',xr-6.67,xr,yc-2.5,yc+2.5,0,2.0,FAB); it(1,'Headboard',xr-0.25,xr,yc-2.5,yc+2.5,2.0,1.6,WOOD,false);
@@ -1170,7 +1170,7 @@ function genHardware(){
   H('HGR-2',STATS.trimmerHangers,'Double trimmer to beam');
   H('LLOK',STATS.ledgerLF/1.33*2,'Ledger screws, 2 rows @ 16" staggered');
   H('POCKET',WALLS.reduce((n,w)=>n+(w.openings||[]).filter(o=>o.pocket).length,0),'Pocket door frame kit (header track + split studs)');
-  H('ABU66',STATS.posts+(STATS.stairHole?2:1),STATS.stairHole?'Post bases (porch, patio, columns P1 + P2)':'Post bases (porch, patio, column P1)');
+  H('ABU66',STATS.posts+(STATS.stairHole?1:0),STATS.stairHole?'Post bases (porch, patio, column P2)':'Post bases (porch, patio)');
   H('CAP6',STATS.posts,'Post caps');
   H('STC',STATS.trussClips,'Partition-to-truss clips / nailer fasteners at loft walls');
   H('MSTA36',(2*WD+2*DP)/4,'Floor-to-floor straps @ 48" (load path)');
@@ -1226,7 +1226,7 @@ const ROOMS = [
   {lvl:2,name:'LOFT',label:"28'-11\" X 13'-9\"",x:['U3','U4'],y:[()=>12.0+5.25*IN/2,'U1']},
   {lvl:2,name:'ATTIC STORAGE',label:"8'-6\" X 5'-11\"",x:['U3','U6'],y:['U2','U5']},
   {lvl:2,name:'OPEN BELOW',label:"20'-1\" X 11'-3\"",open:true,x:['U6','U4'],y:['U2',BEAM_FACE]},
-  {lvl:2,name:'LOFT BATH',label:null,x:['U3','U8'],y:['U7','U1'],small:true},
+  {lvl:2,name:'LOFT BATH',label:null,x:['U8','U4'],y:['U7','U1'],small:true},
 ];
 const wallById = id => WALLS.find(w=>w.id===id);
 function faceAt(b, side, mode){
@@ -1367,7 +1367,7 @@ function buildChecks(){
         [S.tU*12>=10,`Treads ${num(S.tU*12,1)}" ≥ 10"${nos?' with a 3/4"–1-1/4" nosing (required under 11")':''} (R311.7.5.2)`],
         [S.W*12-1>=36,`Width ${num(S.W*12-1,1)}" clear between finished walls ≥ 36" (R311.7.1)`],
         [S.W>=3,`Corner landing ${ftin(S.W)} × ${ftin(S.W)}: at least the stair width and 36" in the direction of travel (R311.7.6)`],
-        [K.head>=6+8/12,`Headroom ≥ ${ftin(K.head)} along the whole flight (6'-8" min, R311.7.2). B1 stops at column P2 so nothing crosses over the stair`],
+        [K.head>=6+8/12,`Headroom ≥ ${ftin(K.head)} along the whole flight (6'-8" min, R311.7.2). B1 stops at column P2 (in the stair-side wall) so nothing crosses over the stair`],
         [true,`Top landing: open loft floor beyond the top riser, ≥ 36" deep`],
         [true,`Handrail 34"–38" above the nosings on the right wall (4+ risers, R311.7.8); 2x6 blocking is in the takeoff`],
         [true,`Guards 36" on the open side of the flight once it is more than 30" up, and around the loft stair opening (R312.1)`]];
@@ -1418,7 +1418,8 @@ function buildChecks(){
     ? `16" trusses with an open chase panel at mid-span of each bay (shown in the model) leave room for a rectangular supply trunk; branch runs pass through the webs. Confirm chase size and location with the truss designer and HVAC sub before the layout is sealed.`
     : `12" trusses pass small round branch ducts through the webs and a modest chase panel at mid-span (shown in the model). A full rectangular trunk usually needs 14"–16" trusses: try the 16" option, which raises the loft ${num(4,0)}" in resolved mode. Confirm duct sizes with the HVAC sub.`);
   push('Spans',STATS.joistSpan<=allowJ?'ok':'warn',`2nd floor ${STATS.joistName} @ ${STATS.joistOC}" o.c.`,`Clear span <code>${ftin(STATS.joistSpan)}</code> vs approx. allowable <code>${ftin(allowJ)}</code> (40 psf live / 10 dead, L/360).`);
-  push('Spans','warn','Flush beam B1 · (3) 1-3/4×11-7/8 LVL',`Two spans ≈ <code>${ftin(14.67-0.23)}</code> / <code>${ftin((STATS.stairHole?STATS.b1End-0.22:WD)-14.67-0.23)}</code> on column P1${STATS.stairHole?' and column P2 at the stair (the beam stops there so the stair can pass under the loft edge)':''}, carrying ~${ftin(6.9)} of floor plus loft walls. Run through LVL sizing software or an engineer.`);
+  { const L=(STATS.stairHole?STATS.b1End-0.22:WD)-9.208, trib=(DP-12)/2, wT=trib*55, wL=trib*40, Lin=L*12, S3=3*1.75*11.875**2/6, I3=3*1.75*11.875**3/12, fb=wT*L*L/8*12/S3, dL=5*(wL/12)*Lin**4/(384*2.0e6*I3), dT=5*(wT/12)*Lin**4/(384*2.0e6*I3), ok=fb<=2600&&Lin/dL>=360&&Lin/dT>=240;
+    push('Spans',ok?'ok':'warn','Flush beam B1 · (3) 1-3/4×11-7/8 LVL',`Interior column P1 removed: B1 now runs on the dining-room walls to the dining/living corner, then clear-spans <code>${ftin(L)}</code>${STATS.stairHole?' to column P2 at the stair (P2 stays because nothing else can carry the beam end without crossing over the stair; it is built into a short 2x6 wall beside the stair so there is no freestanding post)':''}. ~${ftin(trib)} of floor (${num(wT)} plf at 15 DL + 40 LL): bending ${num(fb)} of 2,600 psi, deflection L/${num(Lin/dL)} live, L/${num(Lin/dT)} total. Point load at each end ≈ ${num(wT*L/2)} lb: (3) studs under the dining-corner end. Confirm with LVL sizing software or an engineer.`); }
   { const pb=STATS.patioBeam, c=pb.check, one=state.patioPosts!==2;
     push('Spans',pb.ok?'ok':'warn',`Patio beam · (2) ${pb.size} #2 SYP`,`${ftin(pb.trib)} of 3/12 shed roof on it (${num(pb.W_TL)} plf). Span${pb.spans.length>1?'s':''} ${pb.spans.map(ftin).join(' · ')}: bending ${num(c.fb)} of ${num(c.Fb)} psi, shear ${num(c.fv)} of ${num(c.Fv)} psi, deflection L/${num(Math.min(c.rLL,9999))} live, L/${num(Math.min(c.rTL,9999))} total.${pb.ok?'':` No double-ply 2x member works on this span: use (3) ${pb.alt3.size} or add a mid post, which allows (2) ${pb.altPost.size}.`}`); }
   { const pbm=STATS.porchBeam, worst=pbm.checks.reduce((a,c)=>c.Lft>a.Lft?c:a);
