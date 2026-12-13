@@ -2960,7 +2960,7 @@ function nlPlants(){ const out=[], {ri,xi,hw}=nlGeo(), {ax,y0,y1}=NL, dk='#3f7a4
   for(const [a,b] of [[1.2,DOOR_X-4.2],[DOOR_X+4.2,28.4]]){ const k=Math.max(1,Math.floor((b-a)/3.2)); for(let i=0;i<k;i++) out.push([a+(b-a)*(i+0.5)/k,-10.1,i%2?0.9:1.2,i%2?md:dk]); }
   { const x=(30.6+xi-hw-1.2)/2; for(let Y=3.5;Y<=20;Y+=4.1) out.push([x,Y,0.95,dk]); }
   return out; }
-function nlTrees(){ nlGeo(); const {ax,y0,y1}=NL; return [[ax,y0+1.5,2.8],[ax,y1-1.5,2.8],[ax,(y0+y1)/2,2.0]]; }
+function nlTrees(){ return []; }   // island is shrubs and grasses only
 let nlStoneTex=null;
 function nlStoneTexture(){ if(nlStoneTex) return nlStoneTex; const c=document.createElement('canvas'); c.width=256; c.height=128; const g=c.getContext('2d'); g.fillStyle='#5f5951'; g.fillRect(0,0,256,128);
   let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
