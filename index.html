@@ -910,9 +910,9 @@ function sizePorchBeam(Lmax,wTL,wLL,pliesList=[2,3]){
 function genPorch(){
   const layer='porch', lvl=1, x0=1+11/12, x1=WD-(1+11/12), yE=-9, yB=-7.75;
   add({layer,lvl,cat:'Ledger',sku:'PT-2x8',mode:'lf',len:x1-x0,label:'Porch ledger, bolted through rim',color:COL.pt,g:{t:'box',c:[WD/2,-0.75*IN,PORCH_SEAT+5.5*IN-7.25*IN/2+0.02],s:[x1-x0,1.5*IN,7.25*IN]}});
-  const XD=11+11/12, ENTRY_W=6;                                       // step posts 6'-0" o.c., centered on the 3080 entry door
+  const XD=11+11/12, ENTRY_W=7;                                       // step posts 7'-0" o.c., centered on the 3080 entry door
   const posts=[x0+0.25, XD-ENTRY_W/2, XD+ENTRY_W/2, x1-0.25];
-  const gXc=(posts[1]+posts[2])/2, gHW=(posts[2]-posts[1])/2, gGP=8/12; // vaulted entry gable: porch rafters inside its valleys are cut back to the valley rafters
+  const gXc=(posts[1]+posts[2])/2, gHW=(posts[2]-posts[1])/2, gGP=ENTRY_GP; // vaulted entry gable: porch rafters inside its valleys are cut back to the valley rafters
   const xs=[]; for(let x=2;x<=28.01;x+=2) xs.push(x); let nJack=0;
   for(const X of xs){ const ph=plumb(2.75/12,SHED_P), dx=Math.abs(X-gXc);
     let y0=yE, lab='Porch rafter 2x6 @ 24" (2/12)';
@@ -942,8 +942,9 @@ function genPorch(){
 
 // Entry gable over the steps (A-4 / A-9): 8/12 gable between the step posts, ridge level, stick framed
 // (California-style) on top of the 2/12 porch sheathing.
+const ENTRY_GP=4.5/12;   // low enough that the gable's ridge and valleys die into the 2/12 porch roof before the house wall
 function genEntryGable(layer,lvl,yE,posts){
-  const Xc=(posts[1]+posts[2])/2, HW=(posts[2]-posts[1])/2, GP=8/12;
+  const Xc=(posts[1]+posts[2])/2, HW=(posts[2]-posts[1])/2, GP=ENTRY_GP;
   const deck = Y => porchSeat(Y) + plumb(5.5/12,SHED_P) + 0.04;     // top of porch roof sheathing
   const zE = deck(yE), zR = zE + HW*GP;                              // gable deck meets the porch deck at the front corners (A-4: gable eaves drop to the porch fascia)
   const yEnd = yE + (zR-zE)/SHED_P;                                  // ridge meets the porch roof plane
@@ -951,7 +952,7 @@ function genEntryGable(layer,lvl,yE,posts){
   const yWall = -1.5*IN;                                             // face of the porch ledger on the house wall
   const yStop = Math.min(yEnd, yWall);                               // a wide gable runs into the wall before the roofs meet
   const atWall = yEnd > yWall;
-  const tag='Entry gable 8/12';
+  const tag='Entry gable 4-1/2/12';
   STATS.entry={Xc,HW,zE,zR,yEnd,yE,atWall,wallRise:atWall?(zR-(deck(yWall)+1.5/12)):0,wallHW:atWall?hw(yWall):0};
   // Simple stick framing on top of the porch sheathing: 2x8 valley plates laid flat, level 2x6 ridge board,
   // 2x6 rafters @ 16" from the ridge down to the valley plates, and a 2x6 rafter pair + studs at the front gable.
@@ -995,7 +996,9 @@ function genRoofSheath(){
       a+=R('Roof deck · porch 2/12 (left of entry gable)',[(xa+gl)/2,ya,pz(ya)],[(xa+gl)/2,yb,pz(yb)],gl-xa,1.1);
       a+=R('Roof deck · porch 2/12 (right of entry gable)',[(gr+xb)/2,ya,pz(ya)],[(gr+xb)/2,yb,pz(yb)],xb-gr,1.1);
       const P=(x,y)=>[x,y,pz(y)-0.01];
-      for(const [t,nm] of [[[P(gl,yb),P(gl,ya),P(e.Xc-hwW,ya)],'left'],[[P(gr,yb),P(e.Xc+hwW,ya),P(gr,ya)],'right']]){
+      const tl=e.atWall?[[[P(gl,yb),P(gl,ya),P(e.Xc-hwW,ya)],'left'],[[P(gr,yb),P(e.Xc+hwW,ya),P(gr,ya)],'right']]
+        :[[[P(gl,yb),P(gl,ya),P(e.Xc,e.yEnd)],'left'],[[P(gl,ya),P(e.Xc,ya),P(e.Xc,e.yEnd)],'left, behind the gable'],[[P(gr,yb),P(e.Xc,e.yEnd),P(gr,ya)],'right'],[[P(gr,ya),P(e.Xc,e.yEnd),P(e.Xc,ya)],'right, behind the gable']];
+      for(const [t,nm] of tl){
         const u=[t[1][0]-t[0][0],t[1][1]-t[0][1],t[1][2]-t[0][2]], v=[t[2][0]-t[0][0],t[2][1]-t[0][1],t[2][2]-t[0][2]], ar=0.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);
         add({layer:'rsheath',lvl:1.1,cat:'Roof deck',sku:'RSH-716',mode:'area',area:ar,label:`Roof deck · porch 2/12 beside the entry gable, ${nm} (${num(ar,1)} sf)`,color:COL.roof,g:{t:'tri',pts:t}}); a+=ar; } } }
   STATS.roofArea=a;
@@ -1427,7 +1430,7 @@ function buildChecks(){
     const four = state.porchPosts!==5; const alt = sizePorchBeam(four?Math.max(...pbm.spans.filter(x=>x!==Math.max(...pbm.spans)), Math.max(...pbm.spans)/2):0, pbm.W_TL, pbm.W_LL);
     if(four) push('Spans','info','Smaller porch beam option',`(2) 2x6 and (2) 2x8 work for the 6'-9" bay but not the ${ftin(Math.max(...pbm.spans))} bay. Adding one post mid-bay (Framing options → Porch posts) drops the whole beam to (${alt.plies}) ${alt.size}.`); }
   if(STATS.entry) push('Spans','warn','Open vaulted entry gable: confirm with an engineer',`With nothing tying across the vault, the front rafter pair pushes out at its feet and the ridge beam carries the roof (about ${ftin(9)} from the house wall to the front rafters). The model strengthens what it can: doubled front rafters, a (2) 2x8 ridge beam, doubled valley rafters bearing on the beam ends at the step posts. Strap each front rafter foot to its valley-rafter tail and to the porch sub-fascia (e.g. Simpson MSTA24), hang the ridge and valleys at the wall with skewable hangers, and have the truss/LVL supplier or an engineer confirm the ridge and valley sizes and the outward thrust before ordering.`);
-  if(STATS.entry){ const e=STATS.entry; push('Spans','ok','Entry gable over the steps',`8/12 gable, ${ftin(2*e.HW)} wide between the step posts (widened from 4'-0" on A-4). Ridge is level, ${ftin(e.zR-e.zE)} above the porch eave, ${e.atWall?`and runs into the house wall ${ftin(e.wallRise)} above the porch roof (valleys ${ftin(2*e.wallHW)} apart at the wall), so 2x6 nailers on the wall pick up the sheathing and step flashing is needed there`:`and dies into the 2/12 porch roof ${ftin(-e.yEnd)} from the wall`}. Vaulted and open at the front: the porch beam is left out of the entry bay, and the porch rafters stop at doubled 2x8 valley rafters (${STATS.porchJacks} porch jacks) that run from the gable's front corners over the beam ends at the step posts (the side bays' beams cantilever 6" past the posts to catch them) to the house ledger. A (2) 2x8 ridge beam hangs from the house wall and lands on a doubled 2x6 front rafter pair set flush with the porch fascia; ${STATS.entryRafters} 2x6 rafters @ 16" in all. No plate, studs or sub-fascia cross the opening, so the vault runs out to the fascia.`); }
+  if(STATS.entry){ const e=STATS.entry; push('Spans','ok','Entry gable over the steps',`4-1/2/12 gable, ${ftin(2*e.HW)} wide between the step posts (widened from 4'-0" on A-4). Ridge is level, ${ftin(e.zR-e.zE)} above the porch eave, ${e.atWall?`and runs into the house wall ${ftin(e.wallRise)} above the porch roof (valleys ${ftin(2*e.wallHW)} apart at the wall), so 2x6 nailers on the wall pick up the sheathing and step flashing is needed there`:`and dies into the 2/12 porch roof ${ftin(-e.yEnd)} from the wall`}. Vaulted and open at the front: the porch beam is left out of the entry bay, and the porch rafters stop at doubled 2x8 valley rafters (${STATS.porchJacks} porch jacks) that run from the gable's front corners over the beam ends at the step posts (the side bays' beams cantilever 6" past the posts to catch them) to the house ledger. A (2) 2x8 ridge beam ${e.atWall?'hangs from the house wall':'sits on the valley-rafter junction where the gable meets the porch roof'} and lands on a doubled 2x6 front rafter pair set flush with the porch fascia; ${STATS.entryRafters} 2x6 rafters @ 16" in all. No plate, studs or sub-fascia cross the opening, so the vault runs out to the fascia.`); }
   push('Spans','ok','Shed & porch rafters 2x6 #2 SYP @ 24"',`Rear shed (3/12) spans ${ftin(BK-DP)}; front porch (2/12) spans 8'-0"; both under the ~13'-0" allowable (20 psf live, 10 dead). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`);
   { const ledgerTop=SHED_SEAT+plumb(5.5/12,REAR_P)+0.04, sill=Math.min(...(wallById('U1').openings||[]).map(o=>o.sill??99));
     push('Heights & roof geometry', sill-ledgerTop>=0.67?'ok':'warn','Rear shed meets the main wall',`At 3/12 the shed roof reaches ${ftin(ledgerTop)} at the main rear wall, above the 2nd floor deck (${ftin(SUB2)}), so the ledger fastens to the loft wall studs with structural screws and solid blocking. Loft window sills are at ${ftin(sill)}, leaving ${ftin(sill-ledgerTop)} for step flashing and siding.`); }
@@ -1707,7 +1710,7 @@ async function finEnv(){ if(finEnvReady) return; finEnvReady=true; try{ const { 
   const pm=new THREE.PMREMGenerator(renderer), env=pm.fromScene(new RoomEnvironment(),0.04).texture; for(const k of ['metal','seam','glass','door','sash']){ FM[k].envMap=env; FM[k].envMapIntensity=k==='glass'?1.2:1.0; FM[k].needsUpdate=true; }
   for(const k of ['siding','batten','trim']){ FM[k].envMap=env; FM[k].envMapIntensity=0.35; FM[k].needsUpdate=true; } }catch(e){ console.warn('env map',e); } }
 function finBox(par,mat,sx,sy,sz,x,y,z){ const m=new THREE.Mesh(boxGeo,mat); m.scale.set(sx,sy,sz); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; par.add(m); return m; }
-// Decorative corbels: a stained scroll bracket on each side of the post head along the beam (front porch, patio, carport)
+// Decorative corbels: a white scroll bracket on each side of the post head along the beam (front porch, patio, carport)
 let corbelGeo=null;
 function getCorbelGeo(){ if(corbelGeo) return corbelGeo; const L=1.6, H=1.9, t=3.5*IN, sh=new THREE.Shape();
   sh.moveTo(0,0); sh.lineTo(L,0); sh.lineTo(L,-0.22); sh.quadraticCurveTo(L-0.02,-0.42,L-0.22,-0.44);                 // square nose with a rolled lip
@@ -1715,7 +1718,7 @@ function getCorbelGeo(){ if(corbelGeo) return corbelGeo; const L=1.6, H=1.9, t=3
   sh.quadraticCurveTo(0.27,-1.82,0.08,-H); sh.lineTo(0,-H); sh.lineTo(0,0);
   const hole=new THREE.Path(); hole.absarc(0.5,-0.42,0.13,0,Math.PI*2,true); sh.holes.push(hole);                       // pierced scroll eye
   const g=new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:true,bevelThickness:0.02,bevelSize:0.02,bevelSegments:2,curveSegments:14}); g.translate(0,0,-t/2); g.computeVertexNormals(); return corbelGeo=g; }
-function addCorbels(){ const geo=getCorbelGeo(), mat=FM.corbel||(FM.corbel=new THREE.MeshStandardMaterial({color:'#7a5a3c',roughness:0.7,metalness:0,side:THREE.DoubleSide}));
+function addCorbels(){ const geo=getCorbelGeo(), mat=FM.corbel||(FM.corbel=new THREE.MeshStandardMaterial({color:'#f3f1ec',roughness:0.6,metalness:0,side:THREE.DoubleSide}));
   const posts=M.filter(m=>m.cat==='Posts'&&m.sku==='PT-6x6'&&m.g?.t==='box'&&['porch','shed','wrap','carport'].includes(m.layer)&&LAYERS.find(l=>l.id===m.layer)?.vis!==false);
   const beams=M.filter(m=>m.cat==='Beam'&&m.g?.t==='box');
   for(const p of posts){ const [px,py]=p.g.c, top=p.g.c[2]+p.g.s[2]/2, hw=p.g.s[0]/2, dirs=new Set();
@@ -2188,7 +2191,7 @@ async function exportPdfSet(){
       ['Walls',`Exterior 2x6 @ ${state.extOC}" o.c., 7/16" OSB · interior 2x4 @ 16" o.c. · #2 SYP`],
       ['2nd floor',`${STATS.joistName} @ ${STATS.joistOC}" o.c., 23/32" T&G subfloor glued & screwed`],
       ['Main roof',`${STATS.trusses} asymmetrical scissor trusses @ 24" o.c., 4/12 rear / 8/12 front, 26'-0" span`],
-      ['Rear shed / porch','3/12 shed over bedroom & patio; 2/12 front porch with 8/12 entry gable; 2x6 rafters @ 24"'],
+      ['Rear shed / porch','3/12 shed over bedroom & patio; 2/12 front porch with 4-1/2/12 entry gable; 2x6 rafters @ 24"'],
       ['Roof deck','7/16" radiant-barrier OSB with H-clips'],
       ['Quote request','Price the material list (sheet F-6) and the truss, LVL and connector items; unit price and extension columns are left blank for the supplier. Note any substitutions.'],
     ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:120,fontStyle:'bold'}}});
