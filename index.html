@@ -2496,7 +2496,7 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='func
   return [...lsItems.filter(Boolean),
     ...(typeof dwHas==='function'&&dwHas()?[]:[{id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33}]),
     {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
-    {id:'patio',name:'Rear patio (pavers)',color:'#a35a4b',kind:'level',z:-4/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
+    {id:'patio',name:'Rear patio (pavers)',color:'#9a968f',kind:'level',z:-4/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
     {id:'hvac',name:'HVAC pad',color:'#9aa0a6',kind:'pad',poly:state.wrap?[[30.6,10],[33.6,10],[33.6,13.6],[30.6,13.6]]:[[-3.6,17.4],[-0.6,17.4],[-0.6,21.0],[-3.6,21.0]],thick:0.33},
   ]; }
 const SP_PLANTS=[];   // existing sketch shrubs removed
