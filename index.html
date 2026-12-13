@@ -2494,14 +2494,10 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='func
     ...(typeof dwHas==='function'&&dwHas()?[]:[{id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33}]),
     {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
     {id:'patio',name:'Rear patio (pavers)',color:'#a35a4b',kind:'level',z:-4/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
-    ...(LOOP||STEPS?[]:[{id:'land',name:'Walk landing',color:'#ad6152',kind:'drape',poly:[[-4.5,1.5],[1.9,1.5],[1.9,-8.2],[-4.5,-8.2]],thick:0.25},
-    {id:'walk',name:'Front walk',color:'#ad6152',kind:'drape',poly:[...walkOut,...walkIn],thick:0.25},
-    {id:'bedL',name:'Planting bed',color:'#5a3d2b',kind:'drape',poly:[[1.95,-8.05],[8.6,-8.05],[8.4,-11.3],[1.95,-11.0]],thick:0.1},
-    {id:'bedR',name:'Planting bed',color:'#5a3d2b',kind:'drape',poly:[[13.8,-8.05],[23.2,-8.05],[23.2,-11.0],[13.8,-11.3]],thick:0.1}]),
     {id:'hvac',name:'HVAC pad',color:'#9aa0a6',kind:'pad',poly:state.wrap?[[30.6,10],[33.6,10],[33.6,13.6],[30.6,13.6]]:[[-3.6,17.4],[-0.6,17.4],[-0.6,21.0],[-3.6,21.0]],thick:0.33},
   ]; }
-const SP_PLANTS=[[2.3,-9.8,1.0,'#7fae3a'],[4.4,-9.9,0.9,'#8fbf45'],[6.7,-9.9,1.3,'#3f7a4a'],[15.5,-9.9,1.3,'#3f7a4a'],[18.8,-9.9,0.9,'#8fbf45'],[21.4,-9.9,1.0,'#4f8a52']];
-const SP_TREES=[[-1.4,-34,3.2],[31.1,-17.2,3.0],[37,-5.6,3.2]];
+const SP_PLANTS=[];   // existing sketch shrubs removed
+const SP_TREES=[];    // existing trees removed
 // front landscape that goes with the loop: shrubs along the front beds, a ring of shrubs and a specimen tree in the island
 function spPlants(){ if(!(typeof dwLoopOn==='function'&&dwLoopOn())) return SP_PLANTS; if(state.sp.land===false) return []; const g=dwLoopPlan(), Y1=g.cy+g.B+g.hw, out=[], cols=['#7fae3a','#3f7a4a','#8fbf45','#4f8a52'];
   if(Y1<-11) for(const [a,b] of [[1.2,DOOR_X-3.5],[DOOR_X+3.5,28.8]]){ const n=Math.max(1,Math.floor((b-a)/3)); for(let i=0;i<n;i++) out.push([a+(b-a)*(i+0.5)/n,-9.9,i%2?0.9:1.2,cols[i%4]]); if(Y1<-14) for(let i=0;i<n;i+=2) out.push([a+(b-a)*(i+0.5)/n,Y1+3.5,0.8,cols[(i+2)%4]]); }
@@ -2913,6 +2909,7 @@ ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch"
     <div class="sub">Driveway</div>
     ${UI.row('Layout',UI.seg('data-dwlay',[['custom','Mine','Your own drawn path'],['p1','1 Front→N',DW_LAYOUTS.p1.note],['p2','2 South',DW_LAYOUTS.p2.note],['p3','3 2nd drive',DW_LAYOUTS.p3.note]],state.dw.layout||'custom'),'Pick a layout, then tap Draw and drag its points to rearrange it; your changes are kept per layout. Each layout sets the path, turnaround and carport, then grades the site to fit')}
     ${state.dw.layout&&state.dw.layout!=='custom'?`<div class="acts"><button class="btn" data-sact="${S.tool==='drive'?'none':'drive'}" aria-pressed="${S.tool==='drive'}">${S.tool==='drive'?'Done editing':'Edit points'}</button><button class="btn" data-dwact="regrade" title="Re-run the grading for this layout">Regrade</button><button class="btn" data-dwact="resetly"${state.dw.lyEdited?'':' disabled'} title="Back to the original layout">Reset layout</button></div>${S.tool==='drive'?'<p class="hint">Drag the yellow points to rearrange the drive; it regrades when you let go. Click the ground to add a point at the end.</p>':''}`:''}
+    <div class="acts"><button class="btn" id="b-lyexp" title="Save every layout, grade edit and setting on this device to a file you can send or load on another device">Export my layouts</button><label class="btn" style="cursor:pointer">Import<input type="file" id="f-lyimp" accept=".json,application/json" hidden></label></div>
     <div class="sub">Carport</div>
     ${UI.row('Move',`<div class="acts"><button class="btn" data-sact="${S.tool==='carport'?'none':'carport'}" aria-pressed="${S.tool==='carport'}">${S.tool==='carport'?'Done':'Drag in 3D'}</button><button class="btn" data-dwact="cprot" title="Turn the carport 90°">Rotate 90°</button></div>`,'Drag the carport on the ground with the arrows, or use the steppers')}
     ${UI.row('Position',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${UI.stp('cp-x',cpPos().x,1,'ft')}${UI.stp('cp-y',cpPos().y,1,'ft')}</div>`,'Carport center: across the house (south − / north +) and front (−) to back (+), feet from the house corner')}
@@ -3046,6 +3043,11 @@ $('#tab-layers').addEventListener('click',e=>{
   else if(a==='rot0'){ alignOld('N'); seatHouse(); }
   else if(a==='seat'){ if(!seatHouse()) alertNote('Move the grade under the house first.'); }
   applySite(true); wallBuild(); redrawSite(); });
+function lyExport(){ const o={}; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('bastine.')) o[k]=localStorage.getItem(k); } }catch(e){}
+  const txt=JSON.stringify({app:'bastine',saved:new Date().toISOString(),data:o}); try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'})); a.download='bastine-layouts.json'; document.body.appendChild(a); a.click(); a.remove(); }catch(e){}
+  try{ navigator.clipboard&&navigator.clipboard.writeText(txt); }catch(e){} }
+document.addEventListener('click',e=>{ if(e.target.closest('#b-lyexp')) lyExport(); });
+document.addEventListener('change',e=>{ if(e.target.id!=='f-lyimp'||!e.target.files[0]) return; e.target.files[0].text().then(t=>{ try{ const j=JSON.parse(t), d=j.data||j; for(const [k,v] of Object.entries(d)) if(k.startsWith('bastine.')) localStorage.setItem(k,v); location.reload(); }catch(err){ alert('That file is not a layout export.'); } }); });
 $('#tab-layers').addEventListener('click',e=>{ const lb=e.target.closest('button[data-dwlay]'); if(lb){ dwApplyLayout(lb.dataset.dwlay); dwBuild(); buildSitePlan(); redrawSite(); return; } const b=e.target.closest('button[data-dwact],button[data-dwset]'); if(!b) return; const dw=state.dw; if(b.dataset.dwact==='clear') dw.layout='custom'; else if(b.dataset.dwact!=='play'&&b.dataset.dwact!=='resetly'&&b.dataset.dwact!=='regrade') dwMarkEdit(); if(b.dataset.dwset&&!/^(vis|act)/.test(b.dataset.dwset)) dwMarkEdit();
   if(b.dataset.dwset){ const [k,v]=b.dataset.dwset.split(':'); if(k==='vis') dw.vis=!dw.vis; else if(k==='turn') dw.turn=v; else if(k==='slot'){ dw.slot=v; dw.cp=null; } else if(k==='snap') dw.snap=v==='1'; else if(k==='cpz') dw.cpz=v==='auto'?null:(cpLevel()??0); else if(k==='act') dw.active=+v; else if(k==='w'&&(dw.active||0)>0&&dw.segs[dw.active-1]) dw.segs[dw.active-1].w=+v; else if(k==='lsz'){ const [a,b2]=v.split('x').map(Number); dw.loop.lw=a; dw.loop.ld=b2; } else if(k==='pz') dw.pz=v==='auto'?null:+((dwDesign()?.zp??0)+state.site.z).toFixed(2); else dw[k]=parseFloat(v); }
   else { const a=b.dataset.dwact;
