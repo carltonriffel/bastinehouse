@@ -1795,7 +1795,7 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
 function applyFinish(){ const on=!!state.finish; if(on) finEnv();
   for(const ms of meshes){ const m=M[ms.userData.mi]; if(!m||!['porch','shed','carport','trusses','l1ext','wrap'].includes(m.layer)) continue; if(ms.material===selMat) continue;
     const fm=!on?null:/Fascia|fascia|rake board|Rake board/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
-  for(const c of groups.carport.children) if(c.userData.fin) c.visible=on; for(const id of ['wsheath','rsheath','hardware']) groups[id].visible=on?false:state.layers[id].vis; finGroup.visible=on; const b=document.getElementById('b-finish'); if(b) b.setAttribute('aria-pressed',on); }
+  for(const c of groups.carport.children) if(c.userData.fin) c.visible=on; for(const id of ['wsheath','rsheath','hardware']) groups[id].visible=on?false:state.layers[id].vis; finGroup.visible=on; dimsGroup.visible=dimsOn(); labelsEl.hidden=!dimsOn(); const b=document.getElementById('b-finish'); if(b) b.setAttribute('aria-pressed',on); }
 function setFinish(on){ state.finish=on; try{ localStorage.setItem('bastine.finish',on?'1':'0'); }catch(e){} buildFinish(); applyFinish(); }
 
 /* ---------- dimensions overlay ---------- */
@@ -1824,10 +1824,11 @@ function buildDims(){
   const pts=[base,top]; for(const [z] of HDEF){ const p=toV([WD+3,YR,z]); pts.push(p.clone().add(new THREE.Vector3(-0.6,0,0)),p.clone().add(new THREE.Vector3(0.6,0,0))); }
   seg(pts,hm);
   for(const [z,t] of HDEF){ const el=document.createElement('div'); el.className='dl h'; el.textContent=t; labelsEl.appendChild(el); dimLabels.push({el,p:toV([WD+3,YR,z]).add(new THREE.Vector3(2.8,0,0))}); }
-  dimsGroup.visible=state.dims; labelsEl.hidden=!state.dims;
+  dimsGroup.visible=dimsOn(); labelsEl.hidden=!dimsOn();
 }
 const _v=new THREE.Vector3();
-function updateLabels(){ if(!state.dims) return; const w=stage.clientWidth, h=stage.clientHeight;
+function dimsOn(){ return !!state.dims&&!state.finish; }
+function updateLabels(){ if(!dimsOn()) return; const w=stage.clientWidth, h=stage.clientHeight;
   for(const d of dimLabels){ _v.copy(d.p).applyMatrix4(houseRoot.matrixWorld).project(cam); const vis=_v.z<1&&_v.z>-1; d.el.style.display=vis?'':'none'; if(vis){ d.el.style.left=((_v.x+1)/2*w)+'px'; d.el.style.top=((1-_v.y)/2*h)+'px'; } } }
 
 /* ---------- camera / views ---------- */
@@ -2381,7 +2382,9 @@ function applySite(save=true){ const S=state.site, g=siteGroup;
   if(typeof cpProxySync==='function') cpProxySync(); const on=S.vis && (S.tool==='translate'||S.tool==='rotate'); tcSite.visible=on; tcSite.enabled=on; siteColors(); dirtActive=S.vis&&S.tool==='dirt'; if(typeof dwGroup!=='undefined'){ const was=dwDrawing; dwDrawing=S.vis&&S.tool==='drive'; if(was!==dwDrawing) dwDyn.children.forEach(c=>{ if(c.geometry?.type==='SphereGeometry') c.visible=dwDrawing||!dwDesign(); }); } controls.enableRotate=!dirtActive; if(!dirtActive){ siteGroup.userData.ring.visible=false; siteGroup.userData.arrow.visible=false; }
   if(on){ tcSite.setMode(S.tool); tcSite.showX=S.tool==='translate'; tcSite.showZ=S.tool==='translate'; tcSite.showY=true; }
   if(save){ try{ const {tool,...keep}=S; localStorage.setItem('bastine.site.v2',JSON.stringify(keep)); }catch(e){} }
+  let moved=false; if(typeof dwFollowHouse==='function'){ try{ moved=dwFollowHouse(); }catch(e){ console.error(e); } }
   if(typeof buildSitePlan==='function' && STATS) buildSitePlan();
+  if(moved){ try{ dwBuild(); if(save&&state.dw.layout!=='custom') dwRegradeSoon(); }catch(e){} }
   siteReadout(); }
 function siteFromGroup(final){ const S=state.site, g=siteGroup; g.rotation.x=0; g.rotation.z=0;
   S.x=+(g.position.x+15).toFixed(2); S.y=+(14-g.position.z).toFixed(2); S.z=+g.position.y.toFixed(2); let r=g.rotation.y/D2R; r=((r%360)+540)%360-180; S.rot=+r.toFixed(1);
@@ -2585,6 +2588,20 @@ function dwSave(){ const dw=state.dw; if(dw.layout&&dw.layout!=='custom'&&DW_LAY
   try{ localStorage.setItem('bastine.drive.v1',JSON.stringify(dw)); }catch(e){} }
 function dwMarkEdit(){ const dw=state.dw; if(dw.layout&&dw.layout!=='custom') dw.lyEdited=true; }
 // regrade after a layout preview is edited (same steps as picking the layout)
+// move the whole drive (path, segments, carport) by dX (north +) / dY (west +) in plan feet
+let dwMoveT=null; function dwRegradeSoon(){ clearTimeout(dwMoveT); dwMoveT=setTimeout(()=>{ try{ dwRegrade(); renderLayers(); }catch(e){ console.error(e); } },700); }
+function dwShift(dX,dY){ const dw=state.dw, mv=P=>P.map(([x,y])=>{ const [X,Y]=siteToPlan(x,y); return toLocal(X+dX,Y+dY).map(v=>+v.toFixed(2)); });
+  if(dw.layout==='pN'&&nlDesignOn()){ const o=dw.nlOff||[0,0]; dw.nlOff=[o[0]+dX,o[1]+dY]; nlDenseMemo=null; dw.pts=nlPath(); }
+  else { dw.pts=mv(dw.pts||[]); for(const sg of dw.segs||[]) sg.pts=mv(sg.pts||[]); if(dw.layout&&dw.layout!=='custom') dw.lyEdited=true; }
+  if(dw.cp) dw.cp={...dw.cp,x:+(dw.cp.x+(state.mirror?-dX:dX)).toFixed(2),y:+(dw.cp.y+dY).toFixed(2)};
+  dwMemo=null; dwSegMemo=null; dwSave(); rebuild(); dwBuild(); buildSitePlan(); if(dw.layout!=='custom') dwRegradeSoon(); }
+// keep the drive with the house when the house is moved on the grade (plan coords stay put; survey points are re-mapped)
+function dwFollowHouse(){ const S=state.site, dw=state.dw; if(!dw||S.x===null) return false; const cur={x:S.x,y:S.y,rot:S.rot}, a=dw.anchor;
+  if(!a||dw.follow===false){ dw.anchor=cur; return false; } if(Math.abs(a.x-cur.x)<1e-3&&Math.abs(a.y-cur.y)<1e-3&&Math.abs(a.rot-cur.rot)<1e-3) return false;
+  const keep={x:S.x,y:S.y,rot:S.rot}; Object.assign(S,a); const plan=P=>(P||[]).map(([x,y])=>siteToPlan(x,y)); const pP=plan(dw.pts), sP=(dw.segs||[]).map(sg=>plan(sg.pts)); const wasDesign=dw.layout==='pN'&&nlDesignOn(); Object.assign(S,keep);
+  const loc=P=>P.map(([X,Y])=>toLocal(X,Y).map(v=>+v.toFixed(2)));
+  if(wasDesign){ nlDenseMemo=null; dw.pts=nlPath(); } else dw.pts=loc(pP);
+  (dw.segs||[]).forEach((sg,i)=>sg.pts=loc(sP[i])); dw.anchor=cur; dwMemo=null; dwSegMemo=null; dwSave(); return true; }
 function dwRegrade(){ if(state.dw.layout==='pN'){ nlGrade(); dwBuild(); buildSitePlan(); return; } dwMemo=null; dwSegMemo=null; rebuild(); autoGrade({fresh:true,house:true,drive:true}); fitHardscape(); GRID.d.set(foundationPass(GRID.d)); dirtRefresh(true); }
 const dwHas=()=>state.dw.pts.length>=2;
 let dwDrawing=false, dwMemo=null, dwPlay=null, dwDrag=null, dwDragJust=false, dwDragT=0;
@@ -2853,11 +2870,12 @@ let NLB=null; function nlBase(){ if(NLB) return NLB; if(GRID.nx!==155||GRID.ny!=
 function nlZ(x,y){ const B=nlBase(), z=h0Z(x,y); if(!B||z===null) return z; const {x0,y0,cs,nx}=GRID, fi=(x-x0)/cs, fj=(y-y0)/cs, i=Math.floor(fi), j=Math.floor(fj), u=fi-i, v=fj-j, a=j*nx+i;
   return z+(B[a]*(1-u)+B[a+1]*u)*(1-v)+(B[a+nx]*(1-u)+B[a+nx+1]*u)*v; }
 const NL={ax:54, y0:-18, y1:44, R:12.5, E:[77,-51], zU:-1.0, zF:-1.47, zL:-6.3, zLf:-7.0, k:0.12};
-function nlGeo(){ const w=state.dw.w||11, hw=w/2, xi=NL.ax-NL.R, xo=NL.ax+NL.R, ri=NL.R-hw-0.5; return {w,hw,xi,xo,ri}; }
+function nlSync(){ const o=state.dw.nlOff||[0,0]; NL.ax=54+o[0]; NL.y0=-18+o[1]; NL.y1=44+o[1]; NL.E=[77+o[0],-51+o[1]]; }
+function nlGeo(){ nlSync(); const w=state.dw.w||11, hw=w/2, xi=NL.ax-NL.R, xo=NL.ax+NL.R, ri=NL.R-hw-0.5; return {w,hw,xi,xo,ri}; }
 // eased ramp: linear middle, rounded ends (vertical curves)
 function nlEase(u){ const a=0.15; u=Math.max(0,Math.min(1,u)); if(u<a) return u*u/(2*a*(1-a)); if(u>1-a) return 1-(1-u)*(1-u)/(2*a*(1-a)); return (u-a/2)/(1-a); }
 let nlDenseMemo=null;
-function nlDense(){ const S=state.site, G=nlGeo(), key=JSON.stringify([G.w,S.x,S.y,S.rot,S.z]); if(nlDenseMemo&&nlDenseMemo.key===key) return nlDenseMemo.D;
+function nlDense(){ const S=state.site, G=nlGeo(), key=JSON.stringify([G.w,S.x,S.y,S.rot,S.z,state.dw.nlOff]); if(nlDenseMemo&&nlDenseMemo.key===key) return nlDenseMemo.D;
   const {xi,xo}=G, {ax,y0,y1,R}=NL, out=[], push=(X,Y,z)=>{ const l=out[out.length-1]; if(l&&Math.hypot(l[0]-X,l[1]-Y)<0.05) return; out.push([X,Y,z]); };
   const gz=(X,Y)=>{ const [x,y]=toLocal(X,Y), z=nlZ(x,y); return z===null?null:z+S.z; };
   const zE=gz(...NL.E)??(NL.zLf-1.9);
@@ -2934,7 +2952,7 @@ function nlEntry(){ const ent=state.sp.entry||'both', g=(x,y)=>spGrade(x,y,-1), 
   if(ent!=='front'){ const xb=WD-(1+11/12), zb=g(xb+2,-4), rise=Math.max(0.3,-0.06-zb), n=Math.max(1,Math.ceil(rise/(7.25/12))), T=11/12, xE=xb+n*T, Xe=xi-hw+0.8;
     out.side={xb,y0:-6,y1:-2,n,r:rise/n,T,xE,poly:nlStrip([[xE-0.2,-4],[Xe,-4]],5,true)}; }
   return out; }
-function nlStones(){ const P=(()=>{ const F=nlFillet([[35.0,39.5],[31,41.5],[21.5,41.5],[20.2,39.8]],3), o=[]; for(let i=1;i<F.length;i++){ const n=Math.ceil(Math.hypot(F[i][0]-F[i-1][0],F[i][1]-F[i-1][1])/0.25); for(let k=0;k<n;k++) o.push([F[i-1][0]+(F[i][0]-F[i-1][0])*k/n,F[i-1][1]+(F[i][1]-F[i-1][1])*k/n]); } o.push(F[F.length-1]); return o; })(), out=[]; let acc=0; for(let i=1;i<P.length;i++){ acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]); if(acc>=2.0){ acc=0; out.push([P[i][0],P[i][1],Math.atan2(P[i][1]-P[i-1][1],P[i][0]-P[i-1][0])]); } } return out; }
+function nlStones(){ const P=(()=>{ const CR=CARPORT_RECT(), sx=CR.x0-0.5, sy=Math.min(CR.y1-3,41.5), F=nlFillet([[sx,sy],[Math.max(28,sx-4),41.5],[21.5,41.5],[20.2,39.8]],3), o=[]; for(let i=1;i<F.length;i++){ const n=Math.ceil(Math.hypot(F[i][0]-F[i-1][0],F[i][1]-F[i-1][1])/0.25); for(let k=0;k<n;k++) o.push([F[i-1][0]+(F[i][0]-F[i-1][0])*k/n,F[i-1][1]+(F[i][1]-F[i-1][1])*k/n]); } o.push(F[F.length-1]); return o; })(), out=[]; let acc=0; for(let i=1;i<P.length;i++){ acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]); if(acc>=2.0){ acc=0; out.push([P[i][0],P[i][1],Math.atan2(P[i][1]-P[i-1][1],P[i][0]-P[i-1][0])]); } } return out; }
 // planting: symmetry about the island axis, even rhythm, layered heights (trees at the ends, shrubs along the wall, grasses at the low edge)
 function nlPlants(){ const out=[], {ri,xi,hw}=nlGeo(), {ax,y0,y1}=NL, dk='#3f7a4a', md='#4f8a52', lt='#8fbf45', gr='#a7c05a';
   const n=Math.floor((y1-y0-4)/5); for(let i=0;i<=n;i++){ const Y=y0+2+(y1-y0-4)*i/n; out.push([ax-ri+2.0,Y,1.15,i%2?md:dk]); out.push([ax+ri-1.6,Y,0.75,i%2?gr:lt]); }
@@ -2942,7 +2960,7 @@ function nlPlants(){ const out=[], {ri,xi,hw}=nlGeo(), {ax,y0,y1}=NL, dk='#3f7a4
   for(const [a,b] of [[1.2,DOOR_X-4.2],[DOOR_X+4.2,28.4]]){ const k=Math.max(1,Math.floor((b-a)/3.2)); for(let i=0;i<k;i++) out.push([a+(b-a)*(i+0.5)/k,-10.1,i%2?0.9:1.2,i%2?md:dk]); }
   { const x=(30.6+xi-hw-1.2)/2; for(let Y=3.5;Y<=20;Y+=4.1) out.push([x,Y,0.95,dk]); }
   return out; }
-function nlTrees(){ const {ax,y0,y1}=NL; return [[ax,y0+1.5,2.8],[ax,y1-1.5,2.8],[ax,(y0+y1)/2,2.0]]; }
+function nlTrees(){ nlGeo(); const {ax,y0,y1}=NL; return [[ax,y0+1.5,2.8],[ax,y1-1.5,2.8],[ax,(y0+y1)/2,2.0]]; }
 let nlStoneTex=null;
 function nlStoneTexture(){ if(nlStoneTex) return nlStoneTex; const c=document.createElement('canvas'); c.width=256; c.height=128; const g=c.getContext('2d'); g.fillStyle='#5f5951'; g.fillRect(0,0,256,128);
   let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
@@ -2974,7 +2992,7 @@ function nlBuild3D(G){ if(state.dw.layout!=='pN'||!dwHas()) return; const W=nlWa
   const sm=new THREE.MeshStandardMaterial({color:'#a59d90',roughness:0.95});
   for(const [x,y,a] of nlStones()){ const z=spGrade(x,y,0); const m=new THREE.Mesh(boxGeo,sm); m.scale.set(1.9,0.16,1.4); m.rotation.y=-a; m.position.copy(toV([x,y,z+0.04])); m.receiveShadow=true; G.add(m); } }
 
-function dwApplyLayout(id){ const dw=state.dw, S=state.site;
+function dwApplyLayout(id){ const dw=state.dw, S=state.site; dw.anchor=null;
   if(dw.layout==='custom'&&id!=='custom') dw.custom={pts:dw.pts,turn:dw.turn,court:dw.court,pz:dw.pz,steps:dw.steps,cp:dw.cp,segs:dw.segs,snap:dw.snap,cpz:dw.cpz};
   dw.layout=id;
   if(id==='custom'){ const c=dw.custom; if(c) Object.assign(dw,{pts:c.pts||[],turn:c.turn||'court',court:c.court||{L:32,W:30},pz:c.pz??null,steps:c.steps||false,cp:c.cp||null,segs:c.segs||[],snap:c.snap??false,cpz:c.cpz??null,active:0}); else dw.cp=null; dw.steps=!!dw.steps; dwMemo=null; dwSave(); rebuild(); if(lyGradeLoad('custom')) dirtRefresh(true); dwBuild(); return; }
@@ -2983,7 +3001,7 @@ function dwApplyLayout(id){ const dw=state.dw, S=state.site;
   { const b=[S.x,S.y,S.rot]; alignOld('N'); dw.moved=Math.abs(S.x-b[0])>0.5||Math.abs(S.y-b[1])>0.5||Math.abs(S.rot-b[2])>0.5; }
   const ED=dw.edits?.[id];
   Object.assign(dw,{pts:L.pts.map(p=>p.slice()),turn:L.turn,court:L.court||{L:32,W:30},steps:L.steps,pz:L.pz??null,maxS:12,slot:L.slot||'L',snap:L.snap??true,segs:[],active:0,cpz:null});
-  dw.cp=L.cp?{...L.cp}:null; seatHouse(); dw.lyEdited=!!ED; if(id==='pN'){ dw.w=11; dw.pts=nlPath(); state.sp.vis=true; if(state.sp.land===false) state.sp.land=true; spSave(); }
+  dw.cp=L.cp?{...L.cp}:null; seatHouse(); dw.lyEdited=!!ED; if(id==='pN'){ dw.w=11; const o=dw.nlOff||[0,0]; dw.cp={x:41.5+o[0],y:33.5+o[1],rot:0}; nlDenseMemo=null; dw.pts=nlPath(); state.sp.vis=true; if(state.sp.land===false) state.sp.land=true; spSave(); }
   if(ED){ for(const k of DW_KEEP) if(ED[k]!==undefined) dw[k]=JSON.parse(JSON.stringify(ED[k])); dw.active=0; }
   else if(id==='p3'){ const C=CARPORT_RECT(), [x,y]=toLocal(C.cx,C.cy), z=h0Z(x,y); if(z!==null) dw.pz=Math.round((z+S.z)*4)/4; }
   dwMemo=null; let D=dwDesign();
@@ -3043,6 +3061,7 @@ ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch"
     ${state.dw.layout==='pN'?UI.row('Front entry',UI.seg('data-nlent',[['both','Both','Front walk to the porch steps and a side stair off the north end of the porch'],['front','Front walk','Stone walk from the drive to new porch steps at the front door'],['side','Side stair','Stair off the north end of the porch, straight to the drive']],state.sp.entry||'both'),'How you get from the drive to the front porch'):''}
     ${state.dw.layout==='pN'&&STATS.nlWall?`<p class="hint">Island retaining wall: ${ftin(STATS.nlWall.len)} long, up to ${ftin(STATS.nlWall.hmax)} high (landscape boulders, between the carport leg and the island). Stepping stones run from the carport to the back patio.</p>`:''}
     ${state.dw.layout&&state.dw.layout!=='custom'?`<div class="acts"><button class="btn" data-sact="${S.tool==='drive'?'none':'drive'}" aria-pressed="${S.tool==='drive'}">${S.tool==='drive'?'Done editing':'Edit points'}</button><button class="btn" data-dwact="regrade" title="Re-run the grading for this layout">Regrade</button><button class="btn" data-dwact="resetly"${state.dw.lyEdited?'':' disabled'} title="Back to the original layout">Reset layout</button></div>${S.tool==='drive'?'<p class="hint">Drag the yellow points to rearrange the drive; it regrades when you let go. Click the ground to add a point at the end.</p>':''}`:''}
+    ${dwHas()?UI.row('Move drive',`<div style="display:flex;gap:4px;flex-wrap:wrap">${[['N',1,0,'north (toward the second drive)'],['S',-1,0,'south (toward the house)'],['E',0,-1,'east (toward the front)'],['W',0,1,'west (toward the back)']].map(([t,x,y,ti])=>`<button class="btn" data-dwmove="${x},${y}" title="Move the drive and carport 1' ${ti}">${t} 1'</button>`).join('')}</div>`,'Slides the whole drive, its segments and the carport 1 ft at a time; the grade refits after a moment')+UI.row('Follow house',UI.seg('data-dwset',[['follow:1','On','When you move or rotate the house on the grade, the drive and carport move with it'],['follow:0','Off','The drive stays put on the ground when the house moves']],state.dw.follow===false?'follow:0':'follow:1'),'Keep the drive with the house when you move it on the grade'):''}
     <div class="acts"><button class="btn" id="b-lyexp" title="Save every layout, grade edit and setting on this device to a file you can send or load on another device">Export my layouts</button><label class="btn" style="cursor:pointer">Import<input type="file" id="f-lyimp" accept=".json,application/json" hidden></label></div>
     <div class="sub">Carport</div>
     ${UI.row('Move',`<div class="acts"><button class="btn" data-sact="${S.tool==='carport'?'none':'carport'}" aria-pressed="${S.tool==='carport'}">${S.tool==='carport'?'Done':'Drag in 3D'}</button><button class="btn" data-dwact="cprot" title="Turn the carport 90°">Rotate 90°</button></div>`,'Drag the carport on the ground with the arrows, or use the steppers')}
@@ -3182,8 +3201,8 @@ function lyExport(){ const o={}; try{ for(let i=0;i<localStorage.length;i++){ co
   try{ navigator.clipboard&&navigator.clipboard.writeText(txt); }catch(e){} }
 document.addEventListener('click',e=>{ if(e.target.closest('#b-lyexp')) lyExport(); });
 document.addEventListener('change',e=>{ if(e.target.id!=='f-lyimp'||!e.target.files[0]) return; e.target.files[0].text().then(t=>{ try{ const j=JSON.parse(t), d=j.data||j; for(const [k,v] of Object.entries(d)) if(k.startsWith('bastine.')) localStorage.setItem(k,v); location.reload(); }catch(err){ alert('That file is not a layout export.'); } }); });
-$('#tab-layers').addEventListener('click',e=>{ const ne=e.target.closest('button[data-nlent]'); if(ne){ state.sp.entry=ne.dataset.nlent; spSave(); buildSitePlan(); renderLayers(); return; } const lb=e.target.closest('button[data-dwlay]'); if(lb){ dwApplyLayout(lb.dataset.dwlay); dwBuild(); buildSitePlan(); redrawSite(); return; } const b=e.target.closest('button[data-dwact],button[data-dwset]'); if(!b) return; const dw=state.dw; if(b.dataset.dwact==='clear') dw.layout='custom'; else if(b.dataset.dwact!=='play'&&b.dataset.dwact!=='resetly'&&b.dataset.dwact!=='regrade') dwMarkEdit(); if(b.dataset.dwset&&!/^(vis|act)/.test(b.dataset.dwset)) dwMarkEdit();
-  if(b.dataset.dwset){ const [k,v]=b.dataset.dwset.split(':'); if(k==='vis') dw.vis=!dw.vis; else if(k==='turn') dw.turn=v; else if(k==='slot'){ dw.slot=v; dw.cp=null; } else if(k==='snap') dw.snap=v==='1'; else if(k==='cpz') dw.cpz=v==='auto'?null:(cpLevel()??0); else if(k==='act') dw.active=+v; else if(k==='w'&&(dw.active||0)>0&&dw.segs[dw.active-1]) dw.segs[dw.active-1].w=+v; else if(k==='lsz'){ const [a,b2]=v.split('x').map(Number); dw.loop.lw=a; dw.loop.ld=b2; } else if(k==='pz') dw.pz=v==='auto'?null:+((dwDesign()?.zp??0)+state.site.z).toFixed(2); else dw[k]=parseFloat(v); }
+$('#tab-layers').addEventListener('click',e=>{ const ne=e.target.closest('button[data-nlent]'); if(ne){ state.sp.entry=ne.dataset.nlent; spSave(); buildSitePlan(); renderLayers(); return; } const mvb=e.target.closest('button[data-dwmove]'); if(mvb){ const [x,y]=mvb.dataset.dwmove.split(',').map(Number); dwShift(x,y); renderLayers(); return; } const lb=e.target.closest('button[data-dwlay]'); if(lb){ dwApplyLayout(lb.dataset.dwlay); dwBuild(); buildSitePlan(); redrawSite(); return; } const b=e.target.closest('button[data-dwact],button[data-dwset]'); if(!b) return; const dw=state.dw; if(b.dataset.dwact==='clear') dw.layout='custom'; else if(b.dataset.dwact!=='play'&&b.dataset.dwact!=='resetly'&&b.dataset.dwact!=='regrade') dwMarkEdit(); if(b.dataset.dwset&&!/^(vis|act)/.test(b.dataset.dwset)) dwMarkEdit();
+  if(b.dataset.dwset){ const [k,v]=b.dataset.dwset.split(':'); if(k==='vis') dw.vis=!dw.vis; else if(k==='follow'){ dw.follow=v==='1'; const S=state.site; dw.anchor={x:S.x,y:S.y,rot:S.rot}; } else if(k==='turn') dw.turn=v; else if(k==='slot'){ dw.slot=v; dw.cp=null; } else if(k==='snap') dw.snap=v==='1'; else if(k==='cpz') dw.cpz=v==='auto'?null:(cpLevel()??0); else if(k==='act') dw.active=+v; else if(k==='w'&&(dw.active||0)>0&&dw.segs[dw.active-1]) dw.segs[dw.active-1].w=+v; else if(k==='lsz'){ const [a,b2]=v.split('x').map(Number); dw.loop.lw=a; dw.loop.ld=b2; } else if(k==='pz') dw.pz=v==='auto'?null:+((dwDesign()?.zp??0)+state.site.z).toFixed(2); else dw[k]=parseFloat(v); }
   else { const a=b.dataset.dwact;
     if(a==='undo') dwActivePts().pop(); else if(a==='clear'){ dw.pts=[]; dw.pz=null; dw.segs=[]; dw.active=0; }
     else if(a==='resetly'){ const id=dw.layout; if(dw.edits) delete dw.edits[id]; try{ localStorage.removeItem('bastine.lygrade.'+id); }catch(e){} dw.lyEdited=false; dwApplyLayout(id); }
@@ -3289,7 +3308,7 @@ document.querySelectorAll('.vb[data-v]').forEach(b=>b.addEventListener('click',(
 $('#b-ortho').addEventListener('click',()=>setOrtho(!state.ortho));
 $('#b-finish').addEventListener('click',()=>setFinish(!state.finish));
 { const b=$('#b-finstyle'), lab=()=>{ b.textContent=state.finStyle==='metal'?'Roof: All metal':'Roof: Shingle'; }; lab(); b.addEventListener('click',()=>{ state.finStyle=state.finStyle==='metal'?'shingle':'metal'; try{ localStorage.setItem('bastine.finstyle',state.finStyle); }catch(e){} lab(); if(!state.finish) setFinish(true); else { buildFinish(); applyFinish(); } }); }
-$('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarget.setAttribute('aria-pressed',state.dims); dimsGroup.visible=state.dims; labelsEl.hidden=!state.dims; });
+$('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarget.setAttribute('aria-pressed',state.dims); dimsGroup.visible=dimsOn(); labelsEl.hidden=!dimsOn(); });
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
@@ -3300,7 +3319,7 @@ applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildSc
 { let w2=null; try{ w2=localStorage.getItem('bastine.wallgone'); localStorage.setItem('bastine.wallgone','1'); }catch(e){} if(!w2){ state.wall.vis=false; state.wall.tool='none'; applyWall(true); } }
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 { let f=null; try{ f=localStorage.getItem('bastine.pn2'); localStorage.setItem('bastine.pn2','1'); if(!f){ localStorage.removeItem('bastine.lygrade.pN'); if(state.dw.edits) delete state.dw.edits.pN; } }catch(e){} if(!f){ try{ dwApplyLayout('pN'); dwBuild(); buildSitePlan(); }catch(e){ console.error(e); } } }
-window.__app={STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
+window.__app={applySite,dwShift,STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
 </body>
