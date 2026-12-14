@@ -3157,8 +3157,8 @@ const NL_RAW="5u.1;0.1;0.2;0.3;45.1;0.2;0.4;0.6;0.8;0.9;0.9;0.9;0.a;0.b;0.d;0.f;
 let NLB=null; function nlBase(){ if(NLB) return NLB; if(GRID.nx!==155||GRID.ny!==254) return null; const a=new Float32Array(GRID.N); let k=-1; for(const t of NL_RAW.split(';')){ const q=t.split('.'); k+=parseInt(q[0],36)+1; a[k]=parseInt(q[1],36)/50; } return NLB=a; }
 function nlZ(x,y){ const B=nlBase(), z=h0Z(x,y); if(!B||z===null) return z; const {x0,y0,cs,nx}=GRID, fi=(x-x0)/cs, fj=(y-y0)/cs, i=Math.floor(fi), j=Math.floor(fj), u=fi-i, v=fj-j, a=j*nx+i;
   return z+(B[a]*(1-u)+B[a+1]*u)*(1-v)+(B[a+nx]*(1-u)+B[a+nx+1]*u)*v; }
-const NL={ax:54, y0:-18, y1:44, R:12.5, E:[77,-51], zU:-1.0, zF:-1.47, zL:-6.3, zLf:-7.0, k:0.12};
-function nlSync(){ const o=state.dw.nlOff||[0,0]; NL.ax=54+o[0]; NL.y0=-18+o[1]; NL.y1=44+o[1]; NL.E=[77+o[0],-51+o[1]]; }
+const NL={ax:54, y0:-10, y1:44, R:12.5, E:[77,-51], zU:-1.0, zF:-1.47, zL:-6.3, zLf:-7.0, k:0.12};
+function nlSync(){ const o=state.dw.nlOff||[0,0]; NL.ax=54+o[0]; NL.y0=-10+o[1]; NL.y1=44+o[1]; NL.E=[77+o[0],-51+o[1]]; }
 function nlGeo(){ nlSync(); const w=state.dw.w||11, hw=w/2, xi=NL.ax-NL.R, xo=NL.ax+NL.R, ri=NL.R-hw-0.5; return {w,hw,xi,xo,ri}; }
 // eased ramp: linear middle, rounded ends (vertical curves)
 function nlEase(u){ const a=0.15; u=Math.max(0,Math.min(1,u)); if(u<a) return u*u/(2*a*(1-a)); if(u>1-a) return 1-(1-u)*(1-u)/(2*a*(1-a)); return (u-a/2)/(1-a); }
@@ -3175,9 +3175,9 @@ function nlDense(){ const S=state.site, G=nlGeo(), key=JSON.stringify([G.w,S.x,S
   // climb: last of the outer leg + rear turn, up to the carport level
   const Lc=(y1-20)+Math.PI*R; for(let s=0;s<=Lc+1e-6;s+=1){ const z=NL.zL+(NL.zU-NL.zL)*nlEase(s/Lc); if(s<=y1-20) push(xo,20+s,z); else { const a=(s-(y1-20))/R; push(ax+R*Math.cos(a),y1+R*Math.sin(a),z); } }
   // inner leg through the carport (level), then a 2% fall to the porch line
-  for(let Y=y1;Y>=0;Y-=1) push(xi,Y,Y>=23.5?NL.zU:NL.zU-(NL.zU-NL.zF)*(23.5-Y)/23.5);
+  const oy=y1-44, Yc=23.5+oy, Yb=8+oy, zB=NL.zU-0.02*(Yc-Yb); for(let Y=y1;Y>=Yb;Y-=1) push(xi,Y,Y>=Yc?NL.zU:NL.zU-0.02*(Yc-Y));
   // front descent: inner leg + front turn, down to the foot of the outer leg
-  const Ld=(0-y0)+Math.PI*R; for(let s=0;s<=Ld+1e-6;s+=1){ const z=NL.zF+(NL.zLf-NL.zF)*nlEase(s/Ld); if(s<=-y0) push(xi,-s,z); else { const a=Math.PI+(s+y0)/R; push(ax+R*Math.cos(a),y0+R*Math.sin(a),z); } }
+  const Ld=(Yb-y0)+Math.PI*R; for(let s=0;s<=Ld+1e-6;s+=1){ const z=zB+(NL.zLf-zB)*nlEase(s/Ld); if(s<=Yb-y0) push(xi,Yb-s,z); else { const a=Math.PI+(s-(Yb-y0))/R; push(ax+R*Math.cos(a),y0+R*Math.sin(a),z); } }
   push(xo,y0+3,NL.zLf+(NL.zL-NL.zLf)*3/(20-y0));
   const cum=[0]; for(let i=1;i<out.length;i++) cum.push(cum[i-1]+Math.hypot(out[i][0]-out[i-1][0],out[i][1]-out[i-1][1]));
   const D={P:out,cum,L:cum[cum.length-1]}; nlDenseMemo={key,D}; return D; }
@@ -3235,7 +3235,7 @@ function nlFillet(P,r){ const out=[P[0]]; for(let i=1;i<P.length-1;i++){ const a
 function nlStrip(pts,w,raw){ const L=raw?pts:spline(pts,false,6), l=[], r=[]; for(let i=0;i<L.length;i++){ const p=L[Math.max(0,i-1)], q=L[Math.min(L.length-1,i+1)], dx=q[0]-p[0], dy=q[1]-p[1], d=Math.hypot(dx,dy)||1, nx=-dy/d*w/2, ny=dx/d*w/2; l.push([L[i][0]+nx,L[i][1]+ny]); r.push([L[i][0]-nx,L[i][1]-ny]); } return [...l,...r.reverse()]; }
 function nlEntry(){ const ent=state.sp.entry||'both', g=(x,y)=>spGrade(x,y,-1), out={}, {xi,hw}=nlGeo(), {ax,y0,R}=NL;
   if(ent!=='side'){ const yb=-8, zb=g(DOOR_X,-10.5), rise=Math.max(0.3,-0.06-zb), n=Math.max(1,Math.ceil(rise/(7.25/12))), T=11/12, yE=yb-n*T;
-    const Ye=-24, Xe=ax-Math.sqrt(Math.max(0,(R+hw)**2-(Ye-y0)**2))+0.8;   // meets the house side of the front turn
+    const Ye=y0-6, Xe=ax-Math.sqrt(Math.max(0,(R+hw)**2-(Ye-y0)**2))+0.8;   // meets the house side of the front turn
     out.front={x0:DOOR_X-3,x1:DOOR_X+3,yb,n,r:rise/n,T,yE,poly:nlStrip(nlFillet([[DOOR_X,yE+0.2],[DOOR_X,Ye],[Xe,Ye]],6),4.5,true)}; }
   if(ent!=='front'){ const xb=WD-(1+11/12), zb=g(xb+2,-4), rise=Math.max(0.3,-0.06-zb), n=Math.max(1,Math.ceil(rise/(7.25/12))), T=11/12, xE=xb+n*T, Xe=xi-hw+0.8;
     out.side={xb,y0:-6,y1:-2,n,r:rise/n,T,xE,poly:nlStrip([[xE-0.2,-4],[Xe,-4]],5,true)}; }
@@ -3606,7 +3606,7 @@ applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildSc
 { let e1=null; try{ e1=localStorage.getItem('bastine.east1'); localStorage.setItem('bastine.east1','1'); }catch(e){} if(!e1){ state.site.front='N'; alignOld('N'); seatHouse();  if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; dwApplyLayout(l); } else { dwMemo=null; dwSave(); } redrawSite(); } }
 { let w2=null; try{ w2=localStorage.getItem('bastine.wallgone'); localStorage.setItem('bastine.wallgone','1'); }catch(e){} if(!w2){ state.wall.vis=false; state.wall.tool='none'; applyWall(true); } }
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
-{ let f=null; try{ f=localStorage.getItem('bastine.pn2'); localStorage.setItem('bastine.pn2','1'); if(!f){ localStorage.removeItem('bastine.lygrade.pN'); if(state.dw.edits) delete state.dw.edits.pN; } }catch(e){} if(!f){ try{ dwApplyLayout('pN'); dwBuild(); buildSitePlan(); }catch(e){ console.error(e); } } }
+{ let f=null; try{ f=localStorage.getItem('bastine.pn3'); localStorage.setItem('bastine.pn3','1'); if(!f){ localStorage.removeItem('bastine.lygrade.pN'); if(state.dw.edits) delete state.dw.edits.pN; } }catch(e){} if(!f){ try{ dwApplyLayout('pN'); dwBuild(); buildSitePlan(); }catch(e){ console.error(e); } } }
 window.__app={applySite,exportPdfSet,dwShift,STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
