@@ -254,7 +254,7 @@ tfoot td{font-weight:600;border-bottom:0}
       </div>
     </div>
     <div class="kpis">
-      <div class="pdfbox"><div style="display:flex;gap:6px"><button class="btn" id="b-ar" title="Open the 3D framing model in AR on iPhone/iPad (AR Quick Look), or download it as USDZ">View in AR</button><button class="btn pri" id="b-pdf" title="Plans, window & door schedule, material list, structural schedules">Export PDF set</button></div><span id="pdf-msg" role="status" aria-live="polite"></span></div>
+      <div class="pdfbox"><div style="display:flex;gap:6px"><button class="btn" id="b-ar" title="Open the 3D framing model in AR on iPhone/iPad (AR Quick Look), or download it as USDZ">View in AR</button><button class="btn pri" id="b-pdf" title="Architectural plan set for black &amp; white printing: site and grading plans with contours, foundation plan and details, floor plans, elevations, section, schedules">Export PDF set</button></div><span id="pdf-msg" role="status" aria-live="polite"></span></div>
       <div class="kpi"><span>Material</span><b id="k-mat">–</b></div>
       <div class="kpi"><span>Lumber</span><b id="k-bf">–</b></div>
       <div class="kpi"><span>Per sq ft</span><b id="k-psf">–</b></div>
@@ -2179,149 +2179,429 @@ function snapView(dirName, ortho){
   scene.background=bg; scene.fog=fog; dimsGroup.visible=dv; measGroup.visible=mv; cursorDot.visible=cv; prevLine.visible=pv; ground.visible=gv; grid.visible=gr; tcSite.visible=state.site.vis&&(state.site.tool==='translate'||state.site.tool==='rotate'); tcWall.visible=state.wall.vis&&state.wall.tool!=='none'; renderer.render(scene,cam);
   return {url,aspect};
 }
+// grayscale + contrast a snapshot for black & white printing
+function grayURL(url){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; const g=c.getContext('2d'); g.filter='grayscale(1) contrast(1.18) brightness(1.04)'; g.drawImage(im,0,0); res(c.toDataURL('image/jpeg',0.9)); }; im.onerror=()=>res(url); im.src=url; }); }
+// marching squares: line segments of f(X,Y)=level on a grid (null = no data)
+function contourSegs(f,x0,x1,y0,y1,step,levels){ const nx=Math.ceil((x1-x0)/step)+1, ny=Math.ceil((y1-y0)/step)+1, v=new Float32Array(nx*ny), ok=new Uint8Array(nx*ny), out=[];
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const z=f(x0+i*step,y0+j*step); if(z!==null&&Number.isFinite(z)){ v[j*nx+i]=z; ok[j*nx+i]=1; } }
+  for(let j=0;j<ny-1;j++) for(let i=0;i<nx-1;i++){ const a=j*nx+i, b=a+1, c=a+nx+1, d=a+nx; if(!(ok[a]&&ok[b]&&ok[c]&&ok[d])) continue;
+    const za=v[a],zb=v[b],zc=v[c],zd=v[d], lo=Math.min(za,zb,zc,zd), hi=Math.max(za,zb,zc,zd), X=x0+i*step, Y=y0+j*step;
+    for(const L of levels){ if(L<lo||L>hi) continue; const P=[], e=(z1,z2,p1,p2)=>{ if((z1<L)!==(z2<L)){ const t=(L-z1)/(z2-z1); P.push([p1[0]+(p2[0]-p1[0])*t,p1[1]+(p2[1]-p1[1])*t]); } };
+      const pa=[X,Y],pb=[X+step,Y],pc=[X+step,Y+step],pd=[X,Y+step]; e(za,zb,pa,pb); e(zb,zc,pb,pc); e(zc,zd,pc,pd); e(zd,za,pd,pa);
+      if(P.length===2) out.push([L,P[0],P[1]]); else if(P.length===4){ out.push([L,P[0],P[1]]); out.push([L,P[2],P[3]]); } } }
+  return out; }
 async function exportPdfSet(){
   const msg=document.getElementById('pdf-msg'), btn=document.getElementById('b-pdf');
   btn.disabled=true; msg.textContent='Loading PDF tools…';
+  const finWas=!!state.finish;
   try{
     await loadPdfLibs(); msg.textContent='Building sheets…';
     const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'landscape',unit:'pt',format:'tabloid'});
     const PW=1224, PH=792, MG=24, TBW=176, TBX=PW-MG-TBW, today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'2-digit',day:'2-digit'});
     const sch=scheduleData(); recalc();
-    const opt=[`Dimensions: ${state.geo==='resolved'?'resolved':'as drawn'}`,`Ext. studs: 2x6 @ ${state.extOC}" o.c.`,`2nd floor: ${STATS.joistName} @ ${STATS.joistOC}"`,`Headers: ${{auto:'built-up, sized',std:'built-up, deepest',lvl:'LVL'}[state.header]}`,`Porch posts: ${state.porchPosts}`,`Patio posts: ${state.patioPosts===2?'corner + mid':'corner only'}`,`Bedroom: ${state.bedClear?ftin(state.bedClear)+' clear':'as drawn'}`];
-    const framed=new Set(); let sheetNo=0; const titles={};
-    const frame=(title)=>{ const pg=doc.internal.getNumberOfPages(); if(framed.has(pg)) return; framed.add(pg); titles[pg]=title;
-      doc.setDrawColor(0); doc.setLineWidth(1.2); doc.rect(MG,MG,PW-2*MG,PH-2*MG); doc.setLineWidth(0.8); doc.line(TBX,MG,TBX,PH-MG);
-      let y=MG+26; doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.text('BASTINE HOUSE',TBX+12,y); y+=15;
-      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Framing package · LBM quote set',TBX+12,y); y+=11; doc.text('Generated from the 3D takeoff model',TBX+12,y);
-      y+=12; doc.line(TBX,y,PW-MG,y); y+=16; doc.setFontSize(7.5); doc.setTextColor(90); doc.text('SHEET TITLE',TBX+12,y); doc.setTextColor(0); y+=14;
-      doc.setFont('helvetica','bold'); doc.setFontSize(12); for(const ln of doc.splitTextToSize(title.toUpperCase(),TBW-24)){ doc.text(ln,TBX+12,y); y+=14; }
-      y+=4; doc.line(TBX,y,PW-MG,y); y+=16; doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text('FRAMING OPTIONS',TBX+12,y); doc.setTextColor(0); y+=12; doc.setFontSize(8);
-      for(const o of opt){ doc.text(pt(o),TBX+12,y); y+=11; }
-      y+=4; doc.line(TBX,y,PW-MG,y); y+=16; doc.setFontSize(7.5); doc.setTextColor(90); doc.text('NOTES',TBX+12,y); doc.setTextColor(0); y+=12; doc.setFontSize(7.5);
-      for(const ln of doc.splitTextToSize('Verify all dimensions, rough openings and structural members before ordering. Trusses, LVL and connectors to be confirmed by the supplier/engineer of record. Items flagged for review are listed on the notes sheet.',TBW-24)){ doc.text(ln,TBX+12,y); y+=10; }
-      const by=PH-MG-92; doc.line(TBX,by,PW-MG,by); doc.setFontSize(7.5); doc.setTextColor(90); doc.text('DATE',TBX+12,by+16); doc.text('SHEET',TBX+12,by+44); doc.setTextColor(0);
-      doc.setFontSize(10); doc.text(today,TBX+12,by+29); doc.setFont('helvetica','bold'); doc.setFontSize(28); doc.text('F-'+pg,TBX+12,by+76); doc.setFont('helvetica','normal'); };
-    const newSheet=(title)=>{ if(sheetNo++>0) doc.addPage('tabloid','landscape'); frame(title); };
-    const head=(t,x,y,sz=13)=>{ doc.setFont('helvetica','bold'); doc.setFontSize(sz); doc.text(pt(t),x,y); doc.setFont('helvetica','normal'); };
-    const table=(title,o)=>doc.autoTable({theme:'grid',styles:{font:'helvetica',fontSize:7.6,cellPadding:3,lineColor:[150,150,150],lineWidth:0.4,textColor:20},headStyles:{fillColor:[45,45,45],textColor:255,fontStyle:'bold'},
-      margin:{left:MG+16,right:PW-TBX+16,top:MG+40,bottom:MG+18},didDrawPage:()=>{ const pg=doc.internal.getNumberOfPages(); if(!framed.has(pg)){ frame(title+' (cont.)'); } },...o});
+    const S=state.site, EL=z=>100+z, elT=z=>num(EL(z),2)+"'", DX=MG+16, DY=MG+16, DW=TBX-MG-32, DH=PH-2*MG-32;
+    const SHEETS=[]; let cur=null;
+    const titleBlock=(code,title,scale)=>{ doc.setDrawColor(0); doc.setTextColor(0); doc.setLineDashPattern([],0);
+      doc.setLineWidth(1.4); doc.rect(MG,MG,PW-2*MG,PH-2*MG); doc.setLineWidth(0.8); doc.line(TBX,MG,TBX,PH-MG);
+      let y=MG+28; doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.text('BASTINE HOUSE',TBX+12,y); y+=14;
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Single-family residence',TBX+12,y); y+=11; doc.text('1-1/2 story · slab on grade',TBX+12,y);
+      y+=12; doc.line(TBX,y,PW-MG,y); y+=14; doc.setFontSize(7); doc.text('REVISIONS',TBX+12,y); y+=4;
+      for(let r=0;r<4;r++){ doc.line(TBX+12,y+12,PW-MG-12,y+12); if(r===0){ doc.setFontSize(7.5); doc.text('0',TBX+14,y+9); doc.text('Preliminary issue',TBX+30,y+9); doc.text(today,PW-MG-60,y+9); } y+=12; }
+      y+=12; doc.line(TBX,y,PW-MG,y); y+=14;
+      doc.setFont('helvetica','bold'); doc.setFontSize(9); for(const ln of doc.splitTextToSize('PRELIMINARY - NOT FOR CONSTRUCTION',TBW-24)){ doc.text(ln,TBX+12,y); y+=11; }
+      doc.setFont('helvetica','normal'); doc.setFontSize(7); for(const ln of doc.splitTextToSize('Generated from the 3D model. Verify all dimensions, grades and structural members on site and with the engineer of record before building.',TBW-24)){ doc.text(ln,TBX+12,y); y+=9; }
+      const by=PH-MG-176; doc.line(TBX,by,PW-MG,by); doc.setFontSize(7); doc.text('SHEET TITLE',TBX+12,by+14);
+      doc.setFont('helvetica','bold'); doc.setFontSize(11.5); let ty=by+28; for(const ln of doc.splitTextToSize(title.toUpperCase(),TBW-24)){ doc.text(ln,TBX+12,ty); ty+=13; }
+      doc.setFont('helvetica','normal'); const sy=PH-MG-112; doc.line(TBX,sy,PW-MG,sy); doc.setFontSize(7); doc.text('SCALE',TBX+12,sy+13); doc.text('DATE',TBX+100,sy+13); doc.setFontSize(8.5); doc.text(pt(scale||'As noted'),TBX+12,sy+25); doc.text(today,TBX+100,sy+25);
+      doc.line(TBX,sy+34,PW-MG,sy+34); doc.setFontSize(7); doc.text('SHEET',TBX+12,sy+47); doc.setFont('helvetica','bold'); doc.setFontSize(34); doc.text(code,TBX+12,sy+84); doc.setFont('helvetica','normal'); };
+    const newSheet=(code,title,scale)=>{ if(SHEETS.length) doc.addPage('tabloid','landscape'); cur={code,title,scale,pg:doc.internal.getNumberOfPages()}; SHEETS.push(cur); titleBlock(code,title,scale); };
+    const head=(t,x,y,sz=12)=>{ doc.setFont('helvetica','bold'); doc.setFontSize(sz); doc.text(pt(t),x,y); doc.setFont('helvetica','normal'); };
+    const drawTitle=(t,sc,x,y,num0)=>{ doc.setLineWidth(1); doc.circle(x+10,y-4,10); doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.text(String(num0||1),x+10,y-1,{align:'center'}); doc.setFontSize(11); doc.text(pt(t.toUpperCase()),x+26,y-3); doc.setLineWidth(1.4); doc.line(x+26,y+1,x+26+doc.getTextWidth(pt(t.toUpperCase())),y+1); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.text(pt('SCALE: '+sc),x+26,y+11); };
+    const TABLE=o=>doc.autoTable({theme:'grid',styles:{font:'helvetica',fontSize:7.5,cellPadding:2.6,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold',lineWidth:0.8},
+      margin:{left:DX,right:PW-TBX+16,top:MG+30,bottom:MG+18},didDrawPage:()=>{ const pg=doc.internal.getNumberOfPages(); if(pg!==cur.pg){ cur={...cur,pg}; SHEETS.push({code:cur.code+'a',title:cur.title+' (cont.)',scale:cur.scale,pg,cont:true}); titleBlock(cur.code+'a',cur.title+' (cont.)',cur.scale); } },...o});
     const lastY=()=>doc.lastAutoTable.finalY;
+    const notes=(title,list,x,y,w,fs=7.6)=>{ head(title,x,y,10); y+=12; doc.setFontSize(fs); list.forEach((t,i)=>{ const ls=doc.splitTextToSize(pt(t),w-14); doc.text(String(i+1)+'.',x,y); ls.forEach((l,k)=>doc.text(l,x+14,y+k*fs*1.22)); y+=ls.length*fs*1.22+3; }); return y; };
+    // ---------- plan-space helpers for site / grading sheets ----------
+    const P2=(x,y)=>siteToPlan(x,y);
+    const D=dwHas()?dwDesign():null;
+    const drivePolys=[]; if(D){ const C=D.C.map(c=>P2(c.x,c.y)); drivePolys.push({C,w:state.dw.w,z:D.z.map(z=>z+S.z)}); for(const sg of dwSegs()) if(sg) drivePolys.push({C:sg.C.map(c=>P2(c.x,c.y)),w:sg.w,z:sg.z?sg.z.map(z=>z+S.z):null}); }
+    const edge=(C,off)=>C.map((p,i)=>{ const a=C[Math.max(0,i-1)], b=C[Math.min(C.length-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1; return [p[0]-dy/l*off,p[1]+dx/l*off]; });
+    const FP=footprintSamples().poly, CR=CARPORT_RECT(), SPI=SP_ITEMS(), patio=SPI.find(i=>i.id==='patio'), hvac=SPI.find(i=>i.id==='hvac');
+    const isN=state.dw.layout==='pN'&&D, ISL=isN?nlIsland():null, WALLN=isN?nlWall():null, ENT=isN?nlEntry():null, STN=isN?nlStones():[], PLN=isN?nlPlants():[];
+    const UT=dwUtil().map(u=>({...u,P:P2(u.x,u.y)}));
+    const OLDH=OLD_MAIN.map(p=>P2(p[0],p[1]));
+    let bb=[Infinity,Infinity,-Infinity,-Infinity]; const grow=(x,y)=>{ bb[0]=Math.min(bb[0],x); bb[1]=Math.min(bb[1],y); bb[2]=Math.max(bb[2],x); bb[3]=Math.max(bb[3],y); };
+    for(const [x,y] of FP) grow(x,y); grow(0,-12); for(const d of drivePolys) for(const [x,y] of d.C) grow(x,y); for(const u of UT) grow(...u.P); if(ISL) for(const [x,y] of ISL) grow(x,y);
+    bb=[bb[0]-22,bb[1]-22,bb[2]+22,bb[3]+22];
+    const fitScale=(w,h)=>{ for(const f of [8,10,16,20,30,40,50,60]){ const s=72/f; if(w*s<=DW-10&&h*s<=DH-60) return {f,s}; } return {f:80,s:72/80}; };
+    const SC=fitScale(bb[2]-bb[0],bb[3]-bb[1]);
+    const ox=DX+(DW-(bb[2]-bb[0])*SC.s)/2, oy=DY+24;
+    const TX=(X,Y)=>[ox+(X-bb[0])*SC.s, oy+(bb[3]-Y)*SC.s];
+    const pline=(pts,close)=>{ for(let i=0;i<pts.length-(close?0:1);i++){ const a=TX(...pts[i]), b=TX(...pts[(i+1)%pts.length]); doc.line(a[0],a[1],b[0],b[1]); } };
+    const pfill=(pts,gray)=>{ const T=pts.map(p=>TX(...p)); doc.setFillColor(gray,gray,gray); const segs=T.slice(1).map((p,i)=>[p[0]-T[i][0],p[1]-T[i][1]]); doc.lines(segs,T[0][0],T[0][1],[1,1],'FD',true); };
+    const ptxt=(t,X,Y,o={})=>{ const [x,y]=TX(X,Y); doc.setFontSize(o.size||6.5); if(o.bg){ const w=doc.getTextWidth(pt(t)); doc.setFillColor(255,255,255); doc.rect(x-(o.align==='center'?w/2:0)-1.5,y-(o.size||6.5)*0.8,w+3,(o.size||6.5)*1.05,'F'); } doc.text(pt(t),x,y,{align:o.align||'left',angle:o.angle||0}); };
+    const exZ=(X,Y)=>{ const [x,y]=toLocal(X,Y), z=h0Z(x,y); return z===null?null:z+S.z; };
+    const prZ=(X,Y)=>gradeAt(X,Y);
+    const zr=[Infinity,-Infinity]; for(let X=bb[0];X<=bb[2];X+=3) for(let Y=bb[1];Y<=bb[3];Y+=3){ const z=exZ(X,Y); if(z!==null){ zr[0]=Math.min(zr[0],z); zr[1]=Math.max(zr[1],z); } }
+    const LV=[]; for(let L=Math.ceil(EL(zr[0]-3)); L<=Math.floor(EL(zr[1]+3)); L++) LV.push(L-100);
+    const drawContours=(f,style)=>{ const segs=contourSegs(f,bb[0],bb[2],bb[1],bb[3],1,LV); const byL=new Map();
+      for(const [L,a,b] of segs){ const idx=Math.round(EL(L))%5===0; if(style==='ex'){ doc.setLineDashPattern([2.2,1.8],0); doc.setLineWidth(idx?0.55:0.3); doc.setDrawColor(idx?60:120); } else { doc.setLineDashPattern([],0); doc.setLineWidth(idx?1.0:0.45); doc.setDrawColor(0); }
+        const A=TX(...a), B=TX(...b); doc.line(A[0],A[1],B[0],B[1]); if(idx){ if(!byL.has(L)) byL.set(L,[]); byL.get(L).push([(a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(b[1]-a[1],b[0]-a[0])]); } }
+      doc.setLineDashPattern([],0); doc.setDrawColor(0);
+      for(const [L,ms] of byL){ const pick=[]; for(const m of ms){ if(pick.every(p=>Math.hypot(p[0]-m[0],p[1]-m[1])>45)) pick.push(m); if(pick.length>=3) break; }
+        for(const [x,y,a] of pick){ let ang=-a*180/Math.PI; if(ang>90) ang-=180; if(ang<-90) ang+=180; ptxt(String(Math.round(EL(L))),x,y,{size:style==='ex'?5.5:6.5,bg:true,align:'center',angle:ang}); } } };
+    const drawBase=(opts={})=>{ doc.setLineDashPattern([],0);
+      // existing house to be removed
+      doc.setDrawColor(90); doc.setLineWidth(0.5); doc.setLineDashPattern([5,2,1,2],0); pline(OLDH,true); doc.setLineDashPattern([],0);
+      { const c=OLDH.reduce((a,p)=>[a[0]+p[0]/OLDH.length,a[1]+p[1]/OLDH.length],[0,0]); if(opts.labels!==false) ptxt('(E) HOUSE TO BE REMOVED',c[0],c[1]+6,{size:5.5,align:'center'}); }
+      // scanned existing drives
+      doc.setLineWidth(0.4); doc.setDrawColor(110); doc.setLineDashPattern([6,3],0); for(const dr of SCAN_DRIVES) pline(dr.pts.map(p=>P2(p[0],p[1])),true); doc.setLineDashPattern([],0); doc.setDrawColor(0);
+      // drive
+      doc.setLineWidth(0.9); for(const d of drivePolys){ const hw=d.w/2; pline(edge(d.C,hw)); pline(edge(d.C,-hw)); doc.setLineWidth(0.3); doc.setLineDashPattern([8,2,2,2],0); pline(d.C); doc.setLineDashPattern([],0); doc.setLineWidth(0.9); }
+      if(D) for(const P of D.pads) pline(P.map(p=>P2(p[0],p[1])),true);
+      // island + boulder wall
+      if(ISL){ doc.setLineWidth(0.7); pline(ISL,true); }
+      if(WALLN) for(const s of WALLN.segs){ if(!s.wall) continue; const a=TX(...s.a), b=TX(...s.b); doc.setLineWidth(2.6); doc.line(a[0],a[1],b[0],b[1]); doc.setLineWidth(0.5); doc.setFillColor(255,255,255); doc.circle((a[0]+b[0])/2,(a[1]+b[1])/2,1.1,'FD'); }
+      // walks, stepping stones
+      if(ENT){ doc.setLineWidth(0.6); for(const k of ['front','side']) if(ENT[k]) pline(ENT[k].poly,true); }
+      doc.setLineWidth(0.4); for(const [x,y] of STN){ const [px,py]=TX(x,y); doc.rect(px-0.9*SC.s,py-0.7*SC.s,1.8*SC.s,1.4*SC.s); }
+      // house (poche), porch, patio, carport, hvac
+      doc.setLineWidth(1.4); pfill(FP,205);
+      doc.setLineWidth(0.7); pline([[1+11/12,-8],[WD-(1+11/12),-8],[WD-(1+11/12),0],[1+11/12,0]],true);
+      if(patio){ doc.setLineWidth(0.5); pline(patio.poly,true); }
+      doc.setLineWidth(0.7); pline([[CR.x0,CR.y0],[CR.x1,CR.y0],[CR.x1,CR.y1],[CR.x0,CR.y1]],true); doc.setLineDashPattern([3,2],0); doc.line(...TX(CR.x0,CR.y0),...TX(CR.x1,CR.y1)); doc.line(...TX(CR.x1,CR.y0),...TX(CR.x0,CR.y1)); doc.setLineDashPattern([],0);
+      if(hvac){ doc.setLineWidth(0.5); pline(hvac.poly,true); }
+      // plantings
+      if(opts.plants!==false){ doc.setLineWidth(0.35); for(const [x,y,r] of PLN){ const [px,py]=TX(x,y); doc.circle(px,py,Math.max(1.2,r*SC.s*0.9)); } }
+      // utilities
+      for(const u of UT){ const [px,py]=TX(...u.P); doc.setLineWidth(0.6); doc.circle(px,py,u.pole?3.2:2.2); if(u.pole){ doc.line(px-2.3,py-2.3,px+2.3,py+2.3); doc.line(px-2.3,py+2.3,px+2.3,py-2.3); } }
+      doc.setLineWidth(0.5); };
+    const clipOn=()=>{ doc.saveGraphicsState(); doc.rect(DX,DY,DW,DH-44,null); doc.clip(); doc.discardPath(); }, clipOff=()=>doc.restoreGraphicsState();
+    const northArrow=(x,y)=>{ doc.setLineWidth(0.8); doc.circle(x,y,16); doc.setFillColor(0,0,0); doc.triangle(x+15,y,x-8,y-6,x-8,y+6,'F'); doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.text('N',x+20,y+3); doc.setFont('helvetica','normal'); doc.setFontSize(6); doc.text('PLAN NORTH',x-16,y+26); };
+    const scaleBar=(x,y,ftPerIn)=>{ const s=72/ftPerIn, step=ftPerIn>=20?10:5; doc.setLineWidth(0.6); for(let i=0;i<4;i++){ doc.setFillColor(i%2?255:0,i%2?255:0,i%2?255:0); doc.rect(x+i*step*s,y,step*s,4,'FD'); } doc.setFontSize(6.5); for(let i=0;i<=4;i++) doc.text(String(i*step),x+i*step*s,y+12,{align:'center'}); doc.text('FEET',x+4*step*s+8,y+5); };
+    const legendRow=(x,y,draw,txt)=>{ draw(x,y); doc.setFontSize(7); doc.text(pt(txt),x+34,y+2.5); return y+12; };
+    const ln=(dash,w,g)=>(x,y)=>{ doc.setLineDashPattern(dash,0); doc.setLineWidth(w); doc.setDrawColor(g); doc.line(x,y,x+26,y); doc.setLineDashPattern([],0); doc.setDrawColor(0); };
 
-    // ---- F-1 cover ----
-    newSheet('Cover · project data & package summary');
-    head('BASTINE HOUSE · FRAMING PACKAGE FOR LBM QUOTE',MG+16,MG+34,18);
-    doc.setFontSize(9); doc.text(pt(`Plans: sheets A-1 to A-9 (10/20/2026), revised in the takeoff model. Prepared ${today}.`),MG+16,MG+50);
+    // ================= G0.0 COVER =================
+    newSheet('G0.0','Cover sheet · project data · sheet index','None');
+    head('BASTINE HOUSE',DX,DY+30,30); doc.setFontSize(11); doc.text('New single-family residence · 1-1/2 story · slab on grade',DX,DY+48);
+    setFinish(true); await new Promise(r=>setTimeout(r,60));
+    { const iso=snapView('iso',false), g=await grayURL(iso.url), iw=470, ih=iw/iso.aspect; doc.addImage(g,'JPEG',DX+DW-iw,DY+10,iw,Math.min(ih,330)); doc.setLineWidth(0.5); doc.rect(DX+DW-iw,DY+10,iw,Math.min(ih,330)); }
     const L1A=AREA_L1, L2A=STATS.floorArea;
-    table('Cover',{startY:MG+62,tableWidth:480,head:[['Item','Value']],body:[
-      ['Footprint',`${ftin(WD)} × ${ftin(BK)} overall (main ${ftin(WD)} × ${ftin(DP)}, bedroom bump ${ftin(WD-14.5)} × ${ftin(BK-DP)})`],
-      ['Conditioned area',`${num(L1A)} sf 1st floor + ${num(L2A)} sf loft = ${num(L1A+L2A)} sf`],
-      ['Covered porch / patio',`${num(26.17*8)} sf front porch · ${num(14.5*(BK-DP))} sf rear patio`],
-      ['Foundation','Slab on grade; PT plates, anchor bolts @ 6\' o.c., sill sealer'],
-      ['Plate heights',`1st floor ${ftin(PLATE1)} · loft deck ${ftin(SUB2)} · loft rear wall ${ftin(PLATE2B)} · knee wall ${ftin(PLATE2F)}`],
-      ['Walls',`Exterior 2x6 @ ${state.extOC}" o.c., 7/16" OSB · interior 2x4 @ 16" o.c. · #2 SYP`],
-      ['2nd floor',`${STATS.joistName} @ ${STATS.joistOC}" o.c., 23/32" T&G subfloor glued & screwed`],
-      ['Main roof',`${STATS.trusses} asymmetrical scissor trusses @ 24" o.c., 4/12 rear / 8/12 front, 26'-0" span`],
-      ['Rear shed / porch','3/12 shed over bedroom & patio; 3/12 front porch with 7/12 entry gable; 2x6 rafters @ 24"'],
-      ['Roof deck','7/16" radiant-barrier OSB with H-clips'],
-      ['Quote request','Price the material list (sheet F-6) and the truss, LVL and connector items; unit price and extension columns are left blank for the supplier. Note any substitutions.'],
-    ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:120,fontStyle:'bold'}}});
-    const idxY=lastY()+22; head('SHEET INDEX',MG+16,idxY,11);
-    const sections=[]; const mark=(t)=>sections.push([doc.internal.getNumberOfPages(),t]);
-    { const iso=snapView('iso',false), iw=TBX-MG-560, ih=iw/iso.aspect; doc.addImage(iso.url,'JPEG',MG+530,MG+62,iw,Math.min(ih,420)); doc.setFontSize(8); doc.setTextColor(90); doc.text('Framing model, isometric (layers as shown in the app)',MG+530,MG+62+Math.min(ih,420)+12); doc.setTextColor(0); }
+    TABLE({startY:DY+62,tableWidth:440,head:[['PROJECT DATA','']],body:[
+      ['Building',`${ftin(WD)} × ${ftin(BK)} overall; main ${ftin(WD)} × ${ftin(DP)}; bedroom wing ${ftin(WD-14.5)} × ${ftin(BK-DP)}`],
+      ['Area (conditioned)',`1st floor ${num(L1A)} sf · loft ${num(L2A)} sf · total ${num(L1A+L2A)} sf`],
+      ['Covered areas',`Front porch ${num(26.17*8)} sf · rear patio ${num(14.5*(BK-DP))} sf`],
+      ['Construction','Type V-B wood frame; slab on grade with thickened edges'],
+      ['Finished floor',`T/SLAB = 100'-0" (project datum). Grades on C-sheets are to this datum.`],
+      ['Heights',`1st plate ${ftin(PLATE1)} · loft floor ${ftin(SUB2)} · loft rear plate ${ftin(PLATE2B)} · ridge ~${ftin(RTC)}`],
+      ['Roof','8/12 front, 4/12 rear (loft), scissor trusses @ 24"; 3/12 rear shed and front porch; 7/12 entry gable'],
+      ['Exterior','Vertical board & batten siding, architectural shingles, metal porch roof'],
+    ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:110,fontStyle:'bold'}}});
+    let gy=lastY()+20;
+    gy=notes('GENERAL NOTES',[
+      'Work shall comply with the adopted edition of the International Residential Code (IRC) and local amendments. Where these drawings conflict with code, code governs.',
+      'Do not scale drawings. Written dimensions govern. Dimensions are to face of stud or face of concrete unless noted.',
+      'Contractor shall verify all dimensions, grades and site conditions before starting work and report discrepancies.',
+      'Foundation design assumes 1,500 psf allowable soil bearing (IRC presumptive). Verify soil and frost depth with the building official.',
+      'Trusses, LVL and connectors to be designed/confirmed by the manufacturer and engineer of record. Submit truss drawings before framing.',
+      'Grading shall slope away from the foundation a minimum of 6" in the first 10\' (IRC R401.3). Impervious surfaces min. 2% away from the building.',
+      'Provide 8" min. clearance from wood framing to finished grade (IRC R317.1). Sill plates on concrete shall be preservative-treated.',
+    ],DX,gy,440);
+    const idxY=gy+12;
 
-    // ---- F-2 / F-3 plans (vector, 3/16" = 1'-0") ----
-    const SCALE=13.5; // pt per ft at 3/16" = 1'-0"
+    // ================= C1.0 SITE PLAN =================
+    newSheet('C1.0','Site plan',`1" = ${SC.f}'-0"`);
+    clipOn(); drawContours(exZ,'ex'); drawContours(prZ,'pr'); drawBase(); clipOff();
+    // callouts
+    ptxt(`FF ${elT(0)}`,15,DP/2,{size:8,align:'center',bg:true}); ptxt('PROPOSED RESIDENCE',15,DP/2+3,{size:7,align:'center',bg:true});
+    ptxt('COVERED PORCH',15,-4.8,{size:5.5,align:'center',bg:true}); if(patio) ptxt('PATIO',7,BK-3,{size:5.5,align:'center',bg:true});
+    ptxt('CARPORT',(CR.x0+CR.x1)/2,(CR.y0+CR.y1)/2,{size:6,align:'center',bg:true});
+    if(ISL){ ptxt('PLANTED ISLAND',NL.ax,(NL.y0+NL.y1)/2,{size:6,align:'center',bg:true,angle:90}); }
+    if(WALLN&&WALLN.len) { const s=WALLN.segs.filter(q=>q.wall)[Math.floor(WALLN.segs.filter(q=>q.wall).length/2)]; if(s) ptxt('BOULDER RETAINING WALL',s.a[0]+2.5,s.a[1],{size:6,bg:true,angle:90}); }
+    if(drivePolys[0]){ const C=drivePolys[0].C, m=C[Math.floor(C.length*0.12)]; ptxt(`${ftin(state.dw.w)} DRIVE`,m[0]+1,m[1],{size:6,bg:true}); }
+    for(const u of UT) if(u.pole) ptxt('UTILITY POLE',u.P[0]+1.5,u.P[1]-1,{size:5.5,bg:true});
+    northArrow(DX+DW-30,DY+30); scaleBar(DX+10,PH-MG-60,SC.f);
+    drawTitle('Site plan',`1" = ${SC.f}'-0"`,DX+10,PH-MG-30,1);
+    { let y=DY+70; const x=DX+DW-150; head('LEGEND',x,y-12,9);
+      y=legendRow(x,y,ln([],1.0,0),'Proposed contour (index 5\')'); y=legendRow(x,y,ln([],0.45,0),'Proposed contour (1\')'); y=legendRow(x,y,ln([2.2,1.8],0.55,60),'Existing contour'); y=legendRow(x,y,ln([6,3],0.4,110),'Existing drive (scan)');
+      y=legendRow(x,y,ln([8,2,2,2],0.3,0),'Drive centerline'); y=legendRow(x,y,ln([],2.6,0),'Boulder retaining wall'); y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.6); doc.circle(a+13,b,3.2); doc.line(a+10.7,b-2.3,a+15.3,b+2.3); doc.line(a+10.7,b+2.3,a+15.3,b-2.3); },'Utility pole');
+      y=legendRow(x,y,ln([5,2,1,2],0.5,90),'(E) house to be removed'); }
+
+    // ================= C1.1 GRADING & DRAINAGE =================
+    newSheet('C1.1','Grading & drainage plan',`1" = ${SC.f}'-0"`);
+    clipOn(); drawContours(exZ,'ex'); drawContours(prZ,'pr'); drawBase({plants:false,labels:false}); clipOff();
+    const spot=(X,Y,z,lab)=>{ const [x,y]=TX(X,Y); doc.setLineWidth(0.5); doc.line(x-2.2,y-2.2,x+2.2,y+2.2); doc.line(x-2.2,y+2.2,x+2.2,y-2.2); ptxt(`${lab?lab+' ':''}${num(EL(z),2)}`,X+0.9,Y+0.5,{size:5.6,bg:true}); };
+    const arrow=(X1,Y1,X2,Y2,lab)=>{ const a=TX(X1,Y1), b=TX(X2,Y2), ang=Math.atan2(b[1]-a[1],b[0]-a[0]); doc.setLineWidth(0.6); doc.line(a[0],a[1],b[0],b[1]); doc.setFillColor(0,0,0); doc.triangle(b[0],b[1],b[0]-5*Math.cos(ang-0.4),b[1]-5*Math.sin(ang-0.4),b[0]-5*Math.cos(ang+0.4),b[1]-5*Math.sin(ang+0.4),'F'); if(lab) ptxt(lab,(X1+X2)/2,(Y1+Y2)/2,{size:5.5,bg:true,align:'center'}); };
+    // house: FF + finished grade at corners, drainage arrows off each wall
+    ptxt(`FF ${elT(0)}`,15,DP/2,{size:8,align:'center',bg:true});
+    for(const [x,y,dx,dy] of [[0,0,-1,-1],[WD,0,1,-1],[WD,BK,1,1],[0,DP,-1,1]]){ const g=prZ(x+dx*1.5,y+dy*1.5); if(g!==null) spot(x+dx*1.5,y+dy*1.5,g,'FG'); }
+    for(const [x,y,nx,ny] of [[-0.5,DP*0.5,-1,0],[WD+0.5,DP*0.35,1,0],[7,BK+0.5,0,1],[22,BK+0.5,0,1],[6,-9,0,-1],[24,-9,0,-1]]){ const g1=prZ(x+nx,y+ny), g2=prZ(x+nx*10,y+ny*10); if(g1===null||g2===null) continue; const sl=(g1-g2)/9*100; arrow(x+nx,y+ny,x+nx*9,y+ny*9,`${num(Math.max(0,sl),1)}%`); }
+    // drive: centerline spot grades and slope arrows
+    if(drivePolys[0]&&drivePolys[0].z){ const d=drivePolys[0], n=d.C.length; let acc=0, last=-99;
+      for(let i=0;i<n;i++){ if(i>0) acc+=Math.hypot(d.C[i][0]-d.C[i-1][0],d.C[i][1]-d.C[i-1][1]); if(acc-last>=25||i===n-1){ last=acc; spot(d.C[i][0],d.C[i][1],d.z[i]); } }
+      for(let i=10;i<n-10;i+=40){ const a=d.C[i], b=d.C[Math.min(n-1,i+8)], dz=d.z[Math.min(n-1,i+8)]-d.z[i], L=Math.hypot(b[0]-a[0],b[1]-a[1])||1, s=Math.abs(dz)/L*100; if(s<1) continue; const [p,q]=dz<0?[a,b]:[b,a]; arrow(p[0],p[1],q[0],q[1],`${num(s,1)}%`); } }
+    { const cz=CARPORT().zp; if(cz!=null) spot((CR.x0+CR.x1)/2,(CR.y0+CR.y1)/2,cz,'CARPORT T/SLAB'); }
+    if(WALLN){ const ws=WALLN.segs.filter(s=>s.wall); for(const k of [0.15,0.5,0.85]){ const s=ws[Math.floor(ws.length*k)]; if(!s) continue; const X=(s.a[0]+s.b[0])/2, Y=(s.a[1]+s.b[1])/2; ptxt(`TW ${num(EL(s.top-0.5+0.5),2)}`,X-7.5,Y+1.2,{size:5.6,bg:true}); ptxt(`BW ${num(EL(s.bot+0.35),2)}`,X+1.5,Y-1.2,{size:5.6,bg:true}); } }
+    northArrow(DX+DW-30,DY+30); scaleBar(DX+10,PH-MG-60,SC.f);
+    drawTitle('Grading & drainage plan',`1" = ${SC.f}'-0"`,DX+10,PH-MG-30,1);
+    { const v=dirtVolumes(); const x=DX+DW-200; let y=DY+70;
+      head('EARTHWORK (APPROX.)',x,y,9); y+=12; doc.setFontSize(7.5); doc.text(`Cut  ${num(v.cut,0)} CY`,x,y); y+=10; doc.text(`Fill ${num(v.fill,0)} CY`,x,y); y+=10; doc.text(pt(`Net ${v.fill>v.cut?'import':'export'} ${num(Math.abs(v.fill-v.cut),0)} CY`),x,y); y+=8;
+      doc.setFontSize(6.3); for(const l of doc.splitTextToSize('Volumes are from the 3D grade model before topsoil stripping, base courses and compaction; verify on site.',190)){ y+=8; doc.text(l,x,y); }
+      y+=18; head('SYMBOLS',x,y,9); y+=12;
+      y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.5); doc.line(a+10,b-2.2,a+14.4,b+2.2); doc.line(a+10,b+2.2,a+14.4,b-2.2); },'Spot elevation (to datum)');
+      y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.6); doc.line(a,b,a+22,b); doc.setFillColor(0,0,0); doc.triangle(a+26,b,a+21,b-2.5,a+21,b+2.5,'F'); },'Drainage / slope direction');
+      y=legendRow(x,y,()=>{},'FF finished floor · FG finished grade');
+      y=legendRow(x,y,()=>{},'TW / BW top / bottom of wall');
+      y+=10; notes('GRADING NOTES',[
+        'Strip topsoil and organics from building and paving areas. Place fill in 8" max. lifts compacted to 95% std. Proctor under slabs and paving, 90% in landscape areas.',
+        'Finished grade shall fall 6" min. in the first 10\' from the foundation; swales 2% min. Keep finished grade 8" below top of slab at the walls.',
+        'Drive: 12% max. grade, vertical curves at grade breaks. 4"-6" compacted aggregate base under paving; crown or cross-slope 2% to shed water.',
+        'Boulder retaining wall: base course embedded 1/3 of its height, drain aggregate and 4" perforated drain behind, outlet to daylight. Walls over 4\' exposed height require engineering.',
+        'Stabilize disturbed areas with seed and mulch or erosion blanket. Install silt fence on the downhill side before grading.',
+      ],x,y,190,6.6); }
+
+    // ================= S1.0 FOUNDATION PLAN =================
+    newSheet('S1.0','Foundation plan','3/16" = 1\'-0"');
+    { const s=13.5, vb={x:-8,y:-(BK+3),w:44,h:BK+3+11}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+(X-vb.x)*s, oy2+(-Y-vb.y)*s];
+      const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); }, poly=(P,c=true)=>{ for(let i=0;i<P.length-(c?0:1);i++) L(P[i],P[(i+1)%P.length]); };
+      // slab edge (heavy), thickened edge inner line (hidden)
+      doc.setLineWidth(1.6); poly(FP);
+      const inset=(P,d)=>{ // simple orthogonal inset for this rectilinear footprint
+        const n=P.length, out=[]; for(let i=0;i<n;i++){ const a=P[(i-1+n)%n], b=P[i], c=P[(i+1)%n]; const e1=[b[0]-a[0],b[1]-a[1]], e2=[c[0]-b[0],c[1]-b[1]], l1=Math.hypot(...e1), l2=Math.hypot(...e2); const n1=[-e1[1]/l1,e1[0]/l1], n2=[-e2[1]/l2,e2[0]/l2]; out.push([b[0]+(n1[0]+n2[0])*d,b[1]+(n1[1]+n2[1])*d]); } return out; };
+      let area=0; for(let i=0;i<FP.length;i++){ const a=FP[i], b=FP[(i+1)%FP.length]; area+=a[0]*b[1]-b[0]*a[1]; } const sg=area>0?1:-1;
+      doc.setLineWidth(0.6); doc.setLineDashPattern([4,2.5],0); poly(inset(FP,sg*1.0)); doc.setLineDashPattern([],0);
+      // porch slab
+      doc.setLineWidth(1.1); poly([[1+11/12,-8],[WD-(1+11/12),-8],[WD-(1+11/12),0],[1+11/12,0]]); doc.setLineWidth(0.5); doc.setLineDashPattern([4,2.5],0); poly([[1+11/12+1,-7],[WD-(1+11/12)-1,-7]],false); doc.setLineDashPattern([],0);
+      // interior bearing walls -> thickened slab
+      doc.setLineWidth(0.5); doc.setLineDashPattern([4,2.5],0);
+      const IB=WALLS.filter(w=>w.lvl===0&&!w.ext&&w.bearing&&w.bearing!=='none');
+      for(const w of IB){ const a=w.from, b=w.to, c=w.at; if(w.axis==='x'){ poly([[a,c-1],[b,c-1],[b,c+1],[a,c+1]]); } else { poly([[c-1,a],[c+1,a],[c+1,b],[c-1,b]]); } }
+      doc.setLineDashPattern([],0);
+      // walls (light outline for reference)
+      doc.setLineWidth(0.35); doc.setDrawColor(120); for(const w of WALLS.filter(w=>w.lvl===0)){ const t=w.size==='2x6'?T6:T4, a=w.from, b=w.to, c=w.at; if(w.axis==='x') poly([[a,c-t/2],[b,c-t/2],[b,c+t/2],[a,c+t/2]]); else poly([[c-t/2,a],[c+t/2,a],[c+t/2,b],[c-t/2,b]]); } doc.setDrawColor(0);
+      // post pads
+      const posts=M.filter(m=>m.cat==='Posts'&&m.g&&m.g.c&&(state.layers[m.layer]?.vis!==false)); const pads=[];
+      for(const m of posts){ const [X,Y]=m.g.c; if(X<-7||X>WD+5||Y<-9.5||Y>BK+2) continue; if(pads.some(p=>Math.hypot(p[0]-X,p[1]-Y)<1)) continue; pads.push([X,Y,/Column/.test(m.label)]); }
+      for(const [X,Y,col] of pads){ const h=col?1.25:1; doc.setLineWidth(0.5); doc.setLineDashPattern([3,2],0); poly([[X-h,Y-h],[X+h,Y-h],[X+h,Y+h],[X-h,Y+h]]); doc.setLineDashPattern([],0); doc.setLineWidth(0.8); poly([[X-0.23,Y-0.23],[X+0.23,Y-0.23],[X+0.23,Y+0.23],[X-0.23,Y+0.23]]); const [px,py]=T(X+h,Y+h); doc.setFontSize(6.5); doc.text(col?'F3':'F2',px+1,py-1); }
+      // anchor bolts @ 6' o.c. on exterior walls
+      doc.setLineWidth(0.4); for(const w of WALLS.filter(w=>w.lvl===0&&w.ext)){ const L0=w.to-w.from, n=Math.max(1,Math.ceil((L0-2)/6)); for(let k=0;k<=n;k++){ const u=w.from+1+(L0-2)*k/n, X=w.axis==='x'?u:w.at, Y=w.axis==='x'?w.at:u, [px,py]=T(X,Y); doc.circle(px,py,1.6); doc.line(px-1.6,py,px+1.6,py); doc.line(px,py-1.6,px,py+1.6); } }
+      // tags
+      const tag=(t,X,Y,a='left')=>{ const [px,py]=T(X,Y); doc.setFontSize(7); doc.text(pt(t),px,py,{align:a}); };
+      tag('T/SLAB 100\'-0"',15,DP*0.45,'center'); tag('4" SLAB ON 6 MIL VAPOR RETARDER',15,DP*0.45-1.3,'center'); tag('ON 4" COMPACTED AGGREGATE',15,DP*0.45-2.4,'center');
+      tag('F1 THICKENED EDGE, TYP. (SEE 1/S1.1)',1.6,DP*0.8); tag('PORCH SLAB T/SLAB 99\'-11"',15,-4.2,'center'); tag('F2/F3 POST PADS (SEE 3/S1.1)',15,-6.2,'center');
+      if(IB.length) tag('F4 THICKENED SLAB AT BEARING WALLS (SEE 2/S1.1)',1.6,DP*0.8-1.3);
+      // dimensions
+      const dim=(a,b,off,txt,vert)=>{ doc.setLineWidth(0.35); if(!vert){ const A=T(a,off), B=T(b,off); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,(A[0]+B[0])/2,A[1]-3,{align:'center'}); }
+        else { const A=T(off,a), B=T(off,b); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,A[0]-4,(A[1]+B[1])/2,{align:'center',angle:90}); } };
+      dim(0,WD,-11,ftin(WD)); dim(0,14.5,BK+2.5,ftin(14.5)); dim(14.5,WD,BK+2.5,ftin(WD-14.5)); dim(0,DP,-3.5,ftin(DP),true); dim(0,BK,WD+3.5,ftin(BK),true); dim(-8,0,WD+3.5,"8'-0\"",true);
+      drawTitle('Foundation plan','3/16" = 1\'-0"',DX+10,PH-MG-30,1);
+      const lx=ox2+vb.w*s+24; let ly=DY+20;
+      head('FOOTING SCHEDULE',lx,ly,10);
+      doc.autoTable({startY:ly+6,theme:'grid',margin:{left:lx,right:PW-TBX+16},tableWidth:TBX-lx-16,styles:{fontSize:7,cellPadding:2.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
+        head:[['Mark','Type','Size','Reinforcing']],body:[
+          ['F1','Thickened slab edge','12" W × 18" D below T/slab (12" min. into undisturbed soil / below frost)','(2) #4 cont., 3" clr.'],
+          ['F2','Post pad (porch, patio, carport)','24" × 24" × 12"','(3) #4 E.W.'],
+          ['F3','Column pad (interior)','30" × 30" × 12"','(4) #4 E.W.'],
+          ['F4','Thickened slab at bearing wall','24" W × 12" D','(2) #4 cont.'],
+          ['SOG','Slab on grade','4" thick, 3,000 psi','6×6 W1.4 WWF or fibers'],
+        ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:28,fontStyle:'bold'}}});
+      notes('FOUNDATION NOTES',[
+        'Concrete: 3,000 psi min. at 28 days (IRC R402.2); air-entrained where exposed to weather.',
+        'Footing bottoms shall bear on undisturbed soil or compacted structural fill, below the local frost depth. Verify with the building official.',
+        '1/2" dia. anchor bolts, 7" min. embed, @ 6\'-0" o.c. max. and within 12" of plate ends; min. 2 per plate (IRC R403.1.6). 3"×3"×0.229" plate washers.',
+        'Sill plates: 2x6 preservative-treated with sill sealer. Top of slab min. 8" above finished grade at the walls.',
+        'Under-slab: 6 mil polyethylene vapor retarder, joints lapped 6" (IRC R506.2.3) over 4" compacted aggregate base.',
+        'Porch slab steps down 1" from the house slab and slopes 1/8" per ft away from the house.',
+        'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Column P2 base per beam supplier.',
+        'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
+        'Carport: separate 4" slab at its own level (see C1.1) with F2 pads at each post; isolation joint where it meets other paving.',
+      ],lx,lastY()+20,TBX-lx-16,7); }
+
+    // ================= S1.1 FOUNDATION DETAILS =================
+    newSheet('S1.1','Foundation & site details','1" = 1\'-0" U.N.O.');
+    { const cw=DW/2, ch=(DH-10)/2;
+      const box=(i,title,sc,draw)=>{ const cx=DX+(i%2)*cw, cy=DY+Math.floor(i/2)*ch; doc.setLineWidth(0.4); doc.setDrawColor(160); if(i%2===0) doc.line(cx+cw,cy,cx+cw,cy+ch); if(i<2) doc.line(cx,cy+ch,cx+cw,cy+ch); doc.setDrawColor(0); draw(cx,cy,cw,ch); drawTitle(title,sc,cx+12,cy+ch-14,i+1); };
+      const lead=(x1,y1,x2,y2,t)=>{ doc.setLineWidth(0.35); doc.line(x1,y1,x2,y2); doc.circle(x1,y1,0.9,'F'); doc.setFontSize(6.6); const ls=doc.splitTextToSize(pt(t),150); ls.forEach((l,k)=>doc.text(l,x2+(x2>=x1?3:-3),y2+2+k*7.5,{align:x2>=x1?'left':'right'})); };
+      const hatchRect=(x,y,w,h,step=4)=>{ doc.setLineWidth(0.2); for(let k=-h;k<w;k+=step){ const x1=x+Math.max(0,k), y1=y+Math.max(0,-k), x2=x+Math.min(w,k+h), y2=y+Math.min(h,h-(k+h-Math.min(w,k+h))); doc.line(x1,y1+0,x2,y2); } };
+      const gravel=(x,y,w,h)=>{ doc.setLineWidth(0.3); for(let gx=x+2;gx<x+w-1;gx+=5) for(let gy=y+2;gy<y+h-1;gy+=4){ doc.circle(gx+((gy/4)%2)*2,gy,0.9); } };
+      const earth=(pts)=>{ doc.setLineWidth(0.9); for(let i=0;i<pts.length-1;i++) doc.line(...pts[i],...pts[i+1]); doc.setLineWidth(0.3); for(let i=0;i<pts.length-1;i++){ const [a,b]=[pts[i],pts[i+1]], L=Math.hypot(b[0]-a[0],b[1]-a[1]); for(let t=4;t<L;t+=9){ const x=a[0]+(b[0]-a[0])*t/L, y=a[1]+(b[1]-a[1])*t/L; doc.line(x,y,x-4,y+5); doc.line(x+3,y,x-1,y+5); } } };
+      // 1: thickened edge at exterior wall (1"=1')
+      box(0,'Thickened slab edge at exterior wall','1" = 1\'-0"',(cx,cy)=>{ const s=72, x0=cx+cw*0.5, y0=cy+ch*0.42; // x0 = outside face of slab, y0 = top of slab
+        const X=f=>x0+f*s, Y=f=>y0-f*s; doc.setLineWidth(1.1);
+        // slab + thickened edge
+        doc.setFillColor(235,235,235); doc.lines([[2.5*s,0],[0,4/12*s],[-(2.5-1.0-0.5)*s,0],[-0.5*s,1.1667*s],[-1.0*s,0],[0,-1.5*s]].map(v=>v),X(0),Y(0),[1,1],'FD',true);
+        gravel(X(1.5),Y(-4/12),1.0*s,4/12*s); doc.setLineWidth(0.6); doc.setLineDashPattern([5,2],0); doc.line(X(1.0),Y(-4/12),X(2.5),Y(-4/12)); doc.setLineDashPattern([],0);
+        doc.setFillColor(0,0,0); doc.circle(X(0.33),Y(-1.25),2.2,'F'); doc.circle(X(0.75),Y(-1.25),2.2,'F');
+        // sill + stud + sheathing
+        doc.setLineWidth(0.8); doc.rect(X(0),Y(1.5/12),5.5/12*s,1.5/12*s); doc.rect(X(0.08),Y(1.5/12+1.8),5.25/12*s,1.8*s); doc.line(X(-0.04),Y(0),X(-0.04),Y(2.0)); doc.line(X(-0.1),Y(0.1),X(-0.1),Y(2.0));
+        doc.setLineWidth(0.5); doc.line(X(0.23),Y(0.1),X(0.23),Y(-0.58)); doc.line(X(0.18),Y(-0.58),X(0.28),Y(-0.58));
+        // grade: 8" below slab at wall, falling away
+        earth([[X(-2.6),Y(-0.67-0.13)],[X(-0.0),Y(-0.67)]]);
+        lead(X(0.2),Y(1.0),X(1.4),Y(1.9),'2x6 STUD WALL, 7/16" OSB, WRB, BOARD & BATTEN SIDING');
+        lead(X(0.2),Y(0.06),X(1.4),Y(0.9),'2x6 PT SILL PLATE ON SILL SEALER');
+        lead(X(0.23),Y(-0.4),X(1.4),Y(0.2),'1/2" A.B. @ 6\'-0" O.C., 7" EMBED, 3x3 PLATE WASHER');
+        lead(X(1.8),Y(-0.17),X(2.7),Y(-0.6),'4" CONC. SLAB, 6 MIL VAPOR RETARDER');
+        lead(X(1.9),Y(-0.45),X(2.7),Y(-1.1),'4" COMPACTED AGGREGATE BASE');
+        lead(X(0.55),Y(-1.25),X(1.5),Y(-1.75),'(2) #4 CONT., 3" CLR. (F1)');
+        lead(X(-0.6),Y(-0.72),X(-1.7),Y(-1.4),'FINISHED GRADE 8" MIN. BELOW T/SLAB, SLOPE 6" IN 10\' AWAY');
+        doc.setFontSize(6.6); doc.text('12"',X(0.5),Y(-1.62),{align:'center'}); doc.text('18"',X(-0.25),Y(-0.75),{align:'center',angle:90}); doc.text('T/SLAB 100\'-0"',X(-0.6),Y(0.06),{align:'right'}); });
+      // 2: interior bearing wall thickened slab
+      box(1,'Thickened slab at interior bearing wall','1" = 1\'-0"',(cx,cy)=>{ const s=72, x0=cx+cw*0.5, y0=cy+ch*0.4, X=f=>x0+f*s, Y=f=>y0-f*s;
+        doc.setLineWidth(1.1); doc.setFillColor(235,235,235); doc.lines([[3.2*s,0],[0,4/12*s],[-0.6*s,0],[-0.33*s,(1-4/12)*s],[-1.34*s,0],[-0.33*s,-(1-4/12)*s],[-0.6*s,0],[0,-4/12*s]],X(-1.6),Y(0),[1,1],'FD',true);
+        gravel(X(-2.4),Y(-4/12),1.6*s,4/12*s); gravel(X(0.9),Y(-4/12),1.4*s,4/12*s);
+        doc.setFillColor(0,0,0); doc.circle(X(-0.35),Y(-0.75),2.2,'F'); doc.circle(X(0.35),Y(-0.75),2.2,'F');
+        doc.setLineWidth(0.8); doc.rect(X(-3.5/24),Y(1.5/12),3.5/12*s,1.5/12*s); doc.rect(X(-3.5/24),Y(1.5/12+1.6),3.5/12*s,1.6*s);
+        lead(X(0.1),Y(1.0),X(0.9),Y(1.5),'2x4 BEARING WALL');
+        lead(X(0.1),Y(0.06),X(0.9),Y(0.8),'2x4 PT BOTTOM PLATE, PAF OR 1/2" A.B. @ 6\'-0" O.C.');
+        lead(X(0.35),Y(-0.75),X(1.2),Y(-1.2),'(2) #4 CONT. (F4)');
+        lead(X(-1.9),Y(-0.17),X(-2.4),Y(0.6),'4" SLAB, VAPOR RETARDER, AGG. BASE');
+        doc.setFontSize(6.6); doc.text('24"',X(0),Y(-1.13),{align:'center'}); doc.text('12"',X(-1.0),Y(-0.6),{align:'center',angle:90}); });
+      // 3: post pad footing
+      box(2,'Post pad footing (porch, patio, carport)','1" = 1\'-0"',(cx,cy)=>{ const s=60, x0=cx+cw*0.45, y0=cy+ch*0.38, X=f=>x0+f*s, Y=f=>y0-f*s;
+        doc.setLineWidth(1.1); doc.setFillColor(235,235,235); doc.rect(X(-1),Y(0),2*s,1*s,'FD'); doc.rect(X(-2.6),Y(0),1.6*s,4/12*s); doc.rect(X(1),Y(0),1.6*s,4/12*s);
+        doc.setFillColor(0,0,0); for(const f of [-0.6,0,0.6]) doc.circle(X(f),Y(-0.75),2,'F');
+        doc.setLineWidth(0.8); doc.rect(X(-0.23),Y(2.2),0.46*s,2.1*s); doc.rect(X(-0.3),Y(0.12),0.6*s,0.12*s); doc.line(X(0),Y(0),X(0),Y(-0.5));
+        earth([[X(-2.8),Y(-0.02)],[X(-2.6),Y(0)]]);
+        lead(X(0.15),Y(1.5),X(1),Y(1.9),'6x6 PT POST');
+        lead(X(0.3),Y(0.06),X(1),Y(1.0),'SIMPSON ABU66Z POST BASE (OR EQ.), 1" STANDOFF');
+        lead(X(0.6),Y(-0.75),X(1.3),Y(-1.25),'(3) #4 E.W., 3" CLR.');
+        lead(X(0.9),Y(-0.85),X(1.6),Y(-1.5),'24" x 24" x 12" PAD (F2); 30" x 30" AT COLUMN P2 (F3)');
+        doc.setFontSize(6.6); doc.text('2\'-0"',X(0),Y(-1.15),{align:'center'}); });
+      // 4: boulder retaining wall
+      box(3,'Boulder retaining wall','1/2" = 1\'-0"',(cx,cy)=>{ const s=30, x0=cx+cw*0.38, y0=cy+ch*0.7, X=f=>x0+f*s, Y=f=>y0-f*s, H=WALLN&&WALLN.hmax?Math.min(5,WALLN.hmax):3.5;
+        earth([[X(-4),Y(0)],[X(0),Y(0)]]); earth([[X(1.6),Y(H)],[X(6.5),Y(H)]]);
+        doc.setLineWidth(0.8); let y=0, k=0; while(y<H-0.1){ const sz=k===0?2.4:Math.min(2.0,H-y+0.2), x=0.2+k*0.45; doc.ellipse(X(x+sz*0.55),Y(y+sz*0.45-(k===0?0.8:0)),sz*0.6*s,sz*0.45*s); y+=sz*0.85-(k===0?0.8:0); k++; }
+        gravel(X(2.0),Y(H-0.3),1.3*s,(H-0.1)*s); doc.setLineWidth(0.6); doc.circle(X(2.6),Y(0.35),0.25*s); doc.setLineDashPattern([4,2],0); doc.line(X(1.9),Y(H-0.3),X(1.9),Y(-0.3)); doc.setLineDashPattern([],0);
+        lead(X(0.9),Y(H*0.6),X(-0.6),Y(H+1.4),'2\'-3\' LANDSCAPE BOULDERS, BATTERED 1:6 INTO SLOPE, LARGEST IN BASE COURSE');
+        lead(X(0.9),Y(-0.3),X(-0.8),Y(-1.6),'BASE COURSE EMBEDDED 1/3 OF ITS HEIGHT ON 6" COMPACTED AGGREGATE');
+        lead(X(2.6),Y(0.35),X(4.6),Y(-0.8),'4" PERF. DRAIN IN FILTER SOCK, OUTLET TO DAYLIGHT');
+        lead(X(2.7),Y(H*0.6),X(4.6),Y(H*0.45),'12" DRAIN AGGREGATE');
+        lead(X(1.9),Y(H*0.3),X(4.6),Y(H*0.15),'NON-WOVEN FILTER FABRIC');
+        lead(X(3.5),Y(H+0.05),X(4.6),Y(H+1.0),'UPPER DRIVE / TERRACE (TW)');
+        doc.setFontSize(6.6); doc.text(pt(`EXPOSED HT. UP TO ${ftin(H)}`),X(-3.8),Y(H*0.5)); }); }
+
+    // ================= A1.0 / A1.1 FLOOR PLANS =================
+    const SCALE=13.5;
     const holder=document.createElement('div'); holder.style.cssText='position:fixed;left:-10000px;top:0;width:10px;height:10px;overflow:hidden'; document.body.appendChild(holder);
     for(const lvl of [1,2]){
-      newSheet(lvl===1?'1st floor plan':'2nd floor plan'); mark(lvl===1?'1st floor plan':'2nd floor plan');
+      newSheet(lvl===1?'A1.0':'A1.1',lvl===1?'1st floor plan':'2nd floor (loft) plan','3/16" = 1\'-0"');
       const {inner}=renderPlan({print:true,lvl});
       const vb = lvl===1 ? {x:-5.2,y:-(BK+4.2),w:40.4,h:BK+4.2+12.6} : {x:-5.2,y:-(DP+4.2),w:40.4,h:DP+4.2+3.4};
       const el=document.createElementNS('http://www.w3.org/2000/svg','svg'); el.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); el.setAttribute('width',vb.w*SCALE); el.setAttribute('height',vb.h*SCALE); el.innerHTML=inner; holder.appendChild(el);
-      const w=vb.w*SCALE, h=vb.h*SCALE, x=MG+16, yy=MG+12+Math.max(0,(PH-2*MG-24-h)/2);
+      const w=vb.w*SCALE, h=vb.h*SCALE, x=DX, yy=MG+12+Math.max(0,(PH-2*MG-50-h)/2);
       await window.svg2pdf.svg2pdf(el,doc,{x,y:yy,width:w,height:h}); el.remove();
-      const lx=x+w+30; let ly=MG+40; head(lvl===1?'1ST FLOOR PLAN':'2ND FLOOR PLAN',lx,ly,16); ly+=14; doc.setFontSize(9); doc.text('SCALE: 3/16" = 1\'-0" (on 11×17)',lx,ly); ly+=24;
+      drawTitle(lvl===1?'1st floor plan':'2nd floor (loft) plan','3/16" = 1\'-0"',DX+10,PH-MG-30,1);
+      const lx=x+w+30; let ly=MG+40;
       head('LEGEND',lx,ly,10); ly+=12; doc.setFontSize(8);
       const sw=(c,txt)=>{ doc.setFillColor(...c); doc.rect(lx,ly-7,22,8,'F'); doc.text(pt(txt),lx+30,ly); ly+=14; };
       sw([61,61,61],'Stud core (2x6 exterior, 2x4 interior)'); sw([185,185,185],'1/2" drywall'); sw([138,138,138],'7/16" OSB sheathing');
-      ly+=6; for(const ln of doc.splitTextToSize(pt('W# / D# tags refer to the window & door schedule (F-4). Exterior strings run to opening centerlines and face of stud. Room sizes and blue interior strings are to finished faces (1/2" drywall). Grey "dwg" values are the original plan labels, red where they differ by more than 1/2".'),TBX-lx-16)){ doc.text(ln,lx,ly); ly+=11; }
+      ly+=6; for(const l of doc.splitTextToSize(pt('W# / D# tags refer to the window & door schedule (A4.0). Exterior strings run to opening centerlines and face of stud. Room sizes and interior strings are to finished faces (1/2" drywall).'),TBX-lx-16)){ doc.text(l,lx,ly); ly+=10; }
       ly+=10; head('ROOM SIZES (FINISHED)',lx,ly,10); ly+=6;
-      const rows=ROOMS.filter(r=>r.lvl===lvl).map(r=>{ const b=roomBox(r,r.raw?'raw':'fin'); return [r.name,`${ftin(b.w)} × ${ftin(b.d)}`,r.label?r.label.replace(' X ',' × '):'—']; });
-      doc.autoTable({startY:ly,theme:'grid',margin:{left:lx,right:PW-TBX+16},tableWidth:TBX-lx-16,styles:{fontSize:7.4,cellPadding:2.5,lineColor:[150,150,150],lineWidth:0.4,textColor:20},headStyles:{fillColor:[45,45,45],textColor:255},head:[['Room','Built','Drawn']],body:rows.map(r=>r.map(pt))});
+      const rows=ROOMS.filter(r=>r.lvl===lvl).map(r=>{ const b=roomBox(r,r.raw?'raw':'fin'); return [r.name,`${ftin(b.w)} × ${ftin(b.d)}`]; });
+      doc.autoTable({startY:ly,theme:'grid',margin:{left:lx,right:PW-TBX+16},tableWidth:TBX-lx-16,styles:{fontSize:7.4,cellPadding:2.5,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},head:[['Room','Size']],body:rows.map(r=>r.map(pt))});
     }
     holder.remove();
 
-    // ---- F-4 window & door schedule ----
-    newSheet('Window & door schedule'); mark('Window & door schedule');
-    head('WINDOW SCHEDULE',MG+16,MG+34);
-    table('Window & door schedule',{startY:MG+42,head:[['Mark','Qty','Size','Type','Unit W × H','Rough opening W × H','Head ht.','Header','Locations']],
+    // ================= A2.0 EXTERIOR ELEVATIONS =================
+    newSheet('A2.0','Exterior elevations','NTS (proportional)');
+    { const views=[['front','Front elevation (east)'],['right','Right elevation (north)'],['back','Rear elevation (west)'],['left','Left elevation (south)']];
+      const cw=(DW-16)/2, chh=(DH-40)/2;
+      for(let i=0;i<views.length;i++){ const [v,t]=views[i], sn=snapView(v,true), g=await grayURL(sn.url), cx=DX+(i%2)*(cw+16), cy=DY+Math.floor(i/2)*(chh+28); let iw=cw, ih=cw/sn.aspect; if(ih>chh-24){ ih=chh-24; iw=ih*sn.aspect; }
+        doc.addImage(g,'JPEG',cx,cy,iw,ih); drawTitle(t,'NTS',cx,cy+ih+16,i+1); } }
+    setFinish(finWas);
+
+    // ================= A3.0 BUILDING SECTION =================
+    newSheet('A3.0','Building section','3/16" = 1\'-0"');
+    { const s=13.5, Xc=22, y0=-13, y1=BK+5, zMin=-4, ox3=DX+30, base=DY+30+(RTC+4)*s+Math.max(0,((DH-70)-(RTC+8)*s)/2), T=(Y,Z)=>[ox3+(Y-y0)*s, base-Z*s];
+      const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); };
+      const R=(Ya,Yb,Za,Zb,fill)=>{ const A=T(Ya,Zb), B=T(Yb,Za); if(fill!=null){ doc.setFillColor(fill,fill,fill); doc.rect(A[0],A[1],B[0]-A[0],B[1]-A[1],'FD'); } else doc.rect(A[0],A[1],B[0]-A[0],B[1]-A[1]); };
+      // grade
+      const G=[]; for(let Y=y0;Y<=y1;Y+=0.5){ const z=prZ(Xc,Y); if(z!==null) G.push([Y,z]); } doc.setLineWidth(1.2); for(let i=0;i<G.length-1;i++) if(!(G[i][0]>-0.01&&G[i][0]<BK)) L(G[i],G[i+1]);
+      // slab + footings
+      doc.setLineWidth(0.8); R(-8,0,-0.42,-0.08,225); R(0,BK,-0.33,0,200); R(-0.0,1.0,-1.5,-0.33,200); R(BK-1,BK,-1.5,-0.33,200);
+      // walls
+      R(0,T6,0,PLATE1,90); R(DP-T6,DP,0,PLATE1,90); R(BK-T6,BK,0,shedSeat(BK),90);
+      // loft floor + loft walls
+      R(0,DP,PLATE1,SUB2,150); R(0,T6,SUB2,PLATE2F,90); R(DP-T6,DP,SUB2,PLATE2B,90);
+      // main roof (top chord) + scissor ceiling
+      doc.setLineWidth(1.4); const yR=[-OH,YR,DP+OH]; L([yR[0],tc(yR[0])+0.3],[YR,RTC+0.3]); L([YR,RTC+0.3],[yR[2],tc(yR[2])+0.3]);
+      doc.setLineWidth(0.6); L([T6,bc(T6)],[YR,RBC]); L([YR,RBC],[DP-T6,bc(DP-T6)]);
+      // faux 8/12 rake beyond (dashed)
+      doc.setLineDashPattern([4,2],0); doc.setLineWidth(0.5); L([YR,RTC+0.3],[DP+OH,RTC-(DP+OH-YR)*PF_+0.3]); doc.setLineDashPattern([],0);
+      // rear shed over bedroom
+      doc.setLineWidth(1.2); L([DP,shedSeat(DP)+0.5],[BK+OH,shedSeat(BK+OH)+0.5]); doc.setLineWidth(0.5); L([DP,PLATE1],[BK-T6,PLATE1]);
+      // front porch
+      doc.setLineWidth(1.2); L([0,porchSeat(0)+0.5],[-9,porchSeat(-9)+0.5]); doc.setLineWidth(0.8); R(-7.75-0.23,-7.75+0.23,-0.08,porchSeat(-7.75)-0.6,null);
+      // room labels
+      const lab=(t,Y,Z,sz=8)=>{ const [x,y]=T(Y,Z); doc.setFontSize(sz); doc.text(pt(t),x,y,{align:'center'}); };
+      lab('LIVING / KITCHEN',DP/2,PLATE1/2); lab('BEDROOM',(DP+BK)/2,PLATE1/2); lab('LOFT',DP/2+2,SUB2+3); lab('PORCH',-4,3); lab('VAULTED SCISSOR TRUSSES @ 24" O.C.',YR,RBC-1.6,7);
+      lab('8/12',YR/2-1,tc(YR/2)+1.4,7.5); lab('4/12',(YR+DP)/2+1,tc((YR+DP)/2)+1.2,7.5); lab('3/12',(DP+BK)/2,shedSeat((DP+BK)/2)+1.4,7.5); lab('3/12',-5,porchSeat(-5)+1.4,7.5);
+      // level markers
+      let lastLY=1e9; const lvl2=(t,Z)=>{ let [x,y]=T(y1+0.5,Z); const yl=Math.min(y,lastLY-22); lastLY=yl; doc.setLineWidth(0.4); doc.setLineDashPattern([6,2,1,2],0); const [x0]=T(y0,Z); doc.line(x0,y,x,y); doc.setLineDashPattern([],0); doc.circle(x+5,y,4); doc.line(x+1,y,x+9,y); doc.line(x+5,y-4,x+5,y+4); doc.setFontSize(7.5); doc.text(pt(t),x+12,yl-2); doc.text(pt(`${num(EL(Z),2)}'`),x+12,yl+7); };
+      lvl2('T/SLAB',0); lvl2('T/PLATE 1ST',PLATE1); lvl2('T/LOFT SUBFLOOR',SUB2); lvl2('T/PLATE LOFT (REAR)',PLATE2B); lvl2('RIDGE',RTC+0.3);
+      drawTitle(`Building section at ${ftin(Xc)} from left wall`,'3/16" = 1\'-0"',DX+10,PH-MG-30,1);
+      notes('SECTION NOTES',[
+        'Grade line is the proposed finished grade from the 3D model at this cut.',
+        'Main roof: asymmetrical scissor trusses, 8/12 front / 4/12 rear, vaulted loft ceiling. Faux 8/12 rake on the rear half of each gable end shown dashed beyond.',
+        'Insulation (typ.): R-21 2x6 walls, R-38/49 at roof, R-10 slab edge where required by climate zone (IRC N1102).',
+        'Loft floor framing per S-sheets / floor truss supplier.',
+      ],DX+DW-330,PH-MG-150,320,7); }
+
+    // ================= A4.0 SCHEDULES =================
+    newSheet('A4.0','Window & door schedules','None');
+    head('WINDOW SCHEDULE',DX,DY+18);
+    TABLE({startY:DY+26,head:[['Mark','Qty','Size','Type','Unit W × H','Rough opening W × H','Head ht.','Header','Locations']],
       body:sch.W.map(e=>[e.mark,String(e.qty*e.units)+(e.units>1?` (${e.qty} RO)`:''),e.code,e.type,e.unit,e.ro,e.head,e.hdr,[...new Set(e.locs)].join('; ')].map(pt)),columnStyles:{8:{cellWidth:220}}});
-    let yy=lastY()+26; head('DOOR SCHEDULE',MG+16,yy); 
-    table('Window & door schedule',{startY:yy+8,head:[['Mark','Qty','Size','Type','Door W × H','Rough opening W × H','Head ht.','Header','Locations']],
+    let yy=lastY()+24; head('DOOR SCHEDULE',DX,yy);
+    TABLE({startY:yy+8,head:[['Mark','Qty','Size','Type','Door W × H','Rough opening W × H','Head ht.','Header','Locations']],
       body:sch.D.map(e=>[e.mark,String(e.qty),e.code,e.kind,e.unit,e.ro,e.head,e.hdr,[...new Set(e.locs)].join('; ')].map(pt)),columnStyles:{8:{cellWidth:220}}});
-    yy=lastY()+14; doc.setFontSize(8); doc.setTextColor(70);
-    for(const ln of doc.splitTextToSize('Rough openings: windows unit + 1/2"; swing doors unit width + 2", height 82-1/2" for 6\'-8" doors; W/D barn door: cased 3068 opening, surface track needs a 2x8 flat backer above the head on the hall side. Head heights from top of slab / subfloor. Confirm unit sizes, egress, tempering and rough openings with the window and door supplier before ordering.',TBX-MG-40)){ doc.text(ln,MG+16,yy); yy+=10; }
-    doc.setTextColor(0);
+    notes('NOTES',['Rough openings: windows unit + 1/2"; swing doors unit width + 2", height 82-1/2" for 6\'-8" doors.','Egress: bedroom and loft windows to meet IRC R310 (5.7 sf net clear, 44" max. sill). Tempered glazing per IRC R308 at doors, tubs/showers and near stairs.','Head heights from top of slab / subfloor. Verify unit sizes with the window supplier.'],DX,lastY()+24,600,7.4);
 
-    // ---- F-5 3D views ----
-    newSheet('3D framing views'); mark('3D framing views');
-    { const views=[['iso',false,'Isometric'],['front',true,'Front (porch side)'],['left',true,'Left side'],['back',true,'Rear']];
-      const cw=(TBX-MG-48)/2, chh=(PH-2*MG-60)/2;
-      views.forEach(([v,o,t],i)=>{ const sn=snapView(v,o), cx=MG+16+(i%2)*(cw+16), cy=MG+20+Math.floor(i/2)*(chh+20); let iw=cw, ih=cw/sn.aspect; if(ih>chh-14){ ih=chh-14; iw=ih*sn.aspect; }
-        doc.addImage(sn.url,'JPEG',cx,cy,iw,ih); doc.setDrawColor(170); doc.rect(cx,cy,iw,ih); doc.setFontSize(9); doc.setTextColor(0); doc.text(pt(t),cx,cy+ih+12); }); }
-
-    // ---- material list ----
-    newSheet('Framing material list'); mark('Framing material list');
-    head('FRAMING MATERIAL LIST',MG+16,MG+34);
-    const all=takeoffAll(); const body=[];
-    let ln=0;
-    for(const cat of CAT_ORDER){ const ls=all.filter(l=>l.cat===cat).sort((a,b)=>a.desc.localeCompare(b.desc,'en',{numeric:true})); if(!ls.length) continue;
-      body.push([{content:cat.toUpperCase(),colSpan:7,styles:{fillColor:[225,225,225],fontStyle:'bold'}}]);
-      for(const l of ls) body.push([String(++ln),num(l.qty),l.unit,pt(l.desc),pt([...l.layers].join(', ')),'','']); }
-    table('Framing material list',{startY:MG+42,head:[['Line','Qty','Unit','Description','Used in','Unit price','Extension']],body,columnStyles:{0:{halign:'right',cellWidth:30},1:{halign:'right',cellWidth:44},2:{cellWidth:44},4:{cellWidth:210},5:{cellWidth:70},6:{cellWidth:76}}});
-    yy=lastY()+12; doc.setFontSize(8); doc.setTextColor(70); doc.text(pt(`Quantities include ${state.waste.L}% lumber cull, ${state.waste.P}% panel and ${state.waste.E}% engineered waste. Dimensional lumber is #2 SYP, cut-optimized from 8'-20' stock. Please quote by line number and note any substitutions.`),MG+16,Math.min(yy,PH-MG-24)); doc.setTextColor(0);
-
-    // ---- structural schedule ----
-    newSheet('Structural schedule'); mark('Structural schedule');
-    head('ROOF TRUSSES',MG+16,MG+34);
-    table('Structural schedule',{startY:MG+42,head:[['Mark','Qty','Type','Span','Pitch','Heel','Bearing','Spacing / overhang']],body:[
-      ['T1',String(STATS.trusses),'Asymmetrical scissor (vaulted loft)',"26'-0\" out-to-out","4/12 rear · 8/12 front",`${num(HEEL_R*12,2)}" rear · ${num(HEEL_F*12,2)}" front`,`Rear plate ${ftin(PLATE2B)} · knee plate ${ftin(PLATE2F)}`,'24" o.c. · 12" eaves; gable ends framed as raked walls with 18" ladder overhang']].map(r=>r.map(pt))});
-    const ft=new Map(); for(const m of M) if(m.cat==='Floor trusses'&&m.mode==='lfx'){ const k=ftin(m.len); ft.set(k,(ft.get(k)||0)+1); }
-    if(ft.size){ yy=lastY()+20; head('FLOOR TRUSSES',MG+16,yy); table('Structural schedule',{startY:yy+8,head:[['Qty','Length','Type','Spacing','Notes']],body:[...ft].map(([k,q])=>[String(q),k,STATS.joistName,`${STATS.joistOC}" o.c.`,'Top-flange hung from flush beam B1 where noted; strongbacks @ 10\' max; duct chase at mid-span'].map(pt))}); }
+    // ================= S2.0 FRAMING SCHEDULES =================
+    newSheet('S2.0','Framing schedules','None');
+    head('ROOF TRUSSES',DX,DY+18);
+    TABLE({startY:DY+26,head:[['Mark','Qty','Type','Span','Pitch','Heel','Bearing','Spacing']],body:[
+      ['T1',String(STATS.trusses),'Asymmetrical scissor (vaulted loft)',ftin(DP)+' out-to-out','4/12 rear · 8/12 front',`${num(HEEL_R*12,2)}" rear · ${num(HEEL_F*12,2)}" front`,`Rear plate ${ftin(PLATE2B)} · knee plate ${ftin(PLATE2F)}`,'24" o.c.'],
+    ].map(r=>r.map(pt))});
     const beams=new Map(); for(const m of M) if((m.cat==='Beam'||m.cat==='Posts')&&m.sku){ const k=m.label.split(' · ').slice(0,2).join(' · '); const e=beams.get(k)||{n:0,lf:0,len:new Set()}; e.n++; e.lf+=m.len; e.len.add(ftin(m.len)); beams.set(k,e); }
-    yy=lastY()+20; head('BEAMS, COLUMNS & POSTS',MG+16,yy);
-    table('Structural schedule',{startY:yy+8,head:[['Member','Pieces','Lengths','Total LF','Check']],body:[...beams].map(([k,e])=>{ const chk=/Porch beam/.test(k)?(STATS.porchBeam.ok?'OK (simplified)':'Verify'):/Patio beam/.test(k)?(STATS.patioBeam.ok?'OK (simplified)':'Verify'):/B1/.test(k)?'Verify with LVL software':'—'; return [pt(k),String(e.n),[...e.len].join(', '),num(e.lf,1),chk]; })});
-    const hd=new Map(); for(const o of OPEN_REC){ const nj=o.ro>6?2:1, L=ftin(o.ro+2*nj*1.5*IN), k=o.hdr.label+'|'+L; const e=hd.get(k)||{size:o.hdr.label,len:L,n:0,where:[]}; e.n++; e.where.push(o.label.split(' ')[0]); hd.set(k,e); }
-    yy=lastY()+20; head('HEADERS',MG+16,yy);
-    table('Structural schedule',{startY:yy+8,head:[['Header','Length','Qty','Openings']],body:[...hd.values()].sort((a,b)=>a.size.localeCompare(b.size)).map(e=>[e.size,e.len,String(e.n),[...new Set(e.where)].join(', ')].map(pt))});
-    yy=lastY()+20; head('CONNECTORS & FASTENERS',MG+16,yy);
-    table('Structural schedule',{startY:yy+8,head:[['Qty','Unit','Item','Purpose']],body:COST.layers.hardware.lines.map(l=>[num(l.qty),l.unit,pt(l.desc),pt(M.find(m=>m.sku===l.sku&&m.layer==='hardware')?.label||'')])});
-
-    // ---- walls, sheathing & items to verify ----
-    newSheet('Wall & sheathing schedule · items to verify'); mark('Wall & sheathing schedule · items to verify');
-    head('WALL SCHEDULE',MG+16,MG+34);
-    table('Wall & sheathing schedule',{startY:MG+42,head:[['ID','Wall','Level','Framing','Length','Plate height','Openings','Bearing','Sheathed']],body:WALLS.map(w=>[w.id,w.name,w.base>1?'2':'1',`${w.size} @ ${(w.ext&&w.size==='2x6')?state.extOC:16}" o.c.`,ftin(w.to-w.from),typeof w.top==='function'?'Raked':ftin(w.top-w.base)+' wall',String((w.openings||[]).length),w.bearing,w.sheath?'7/16" OSB':'—'].map(pt))});
-    const sheet=COST.layers.wsheath.lines.concat(COST.layers.rsheath.lines, COST.layers.floor.lines.filter(l=>l.unit==='sheets'), COST.layers.drywall.lines);
-    yy=lastY()+20; head('SHEATHING, SUBFLOOR & DRYWALL',MG+16,yy);
-    table('Wall & sheathing schedule',{startY:yy+8,head:[['Qty','Unit','Item','In package total']],body:sheet.map(l=>[num(l.qty),l.unit,pt(l.desc),(l.sku==='GWB-12'?state.layers.drywall.inc:true)?'Yes':'No'])});
+    yy=lastY()+18; head('BEAMS, COLUMNS & POSTS',DX,yy);
+    TABLE({startY:yy+8,head:[['Member','Pieces','Lengths']],body:[...beams].map(([k,e])=>[pt(k),String(e.n),[...e.len].join(', ')])});
+    const hd=new Map(); for(const o of OPEN_REC){ const nj=o.ro>6?2:1, L0=ftin(o.ro+2*nj*1.5*IN), k=o.hdr.label+'|'+L0; const e=hd.get(k)||{size:o.hdr.label,len:L0,n:0,where:[]}; e.n++; e.where.push(o.label.split(' ')[0]); hd.set(k,e); }
+    yy=lastY()+18; head('HEADERS',DX,yy);
+    TABLE({startY:yy+8,head:[['Header','Length','Qty','Openings']],body:[...hd.values()].sort((a,b)=>a.size.localeCompare(b.size)).map(e=>[e.size,e.len,String(e.n),[...new Set(e.where)].join(', ')].map(pt))});
+    yy=lastY()+18; head('WALL SCHEDULE',DX,yy);
+    TABLE({startY:yy+8,head:[['ID','Wall','Level','Framing','Length','Plate height','Bearing']],body:WALLS.map(w=>[w.id,w.name,w.base>1?'2':'1',`${w.size} @ ${(w.ext&&w.size==='2x6')?state.extOC:16}" o.c.`,ftin(w.to-w.from),typeof w.top==='function'?'Raked':ftin(w.top-w.base),w.bearing||'—'].map(pt))});
+    yy=lastY()+18; head('CONNECTORS',DX,yy);
+    TABLE({startY:yy+8,head:[['Qty','Unit','Item','Purpose']],body:COST.layers.hardware.lines.map(l=>[num(l.qty),l.unit,pt(l.desc),pt(M.find(m=>m.sku===l.sku&&m.layer==='hardware')?.label||'')])});
     const warns=buildChecks().filter(c=>c.st==='warn');
-    yy=lastY()+20; head('ITEMS TO VERIFY BEFORE QUOTING',MG+16,yy);
-    table('Wall & sheathing schedule',{startY:yy+8,head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:200}}});
+    if(warns.length){ yy=lastY()+18; head('ITEMS TO VERIFY',DX,yy); TABLE({startY:yy+8,head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:200}}}); }
 
-    // sheet index on the cover, now that the sheet numbers are known
-    { const n=doc.internal.getNumberOfPages(); const rows=[['F-1','Cover · project data & package summary']];
-      sections.forEach(([pg,t],i)=>{ const end=(i<sections.length-1?sections[i+1][0]:n+1)-1; rows.push([end>pg?`F-${pg} to F-${end}`:`F-${pg}`,pt(t)]); });
-      doc.setPage(1); doc.autoTable({startY:idxY+6,theme:'grid',tableWidth:480,margin:{left:MG+16},styles:{fontSize:7.6,cellPadding:3,lineColor:[150,150,150],lineWidth:0.4,textColor:20},headStyles:{fillColor:[45,45,45],textColor:255},head:[['Sheet','Title']],body:rows.map(r=>r.map(pt)),columnStyles:{0:{cellWidth:80}}});
+    // ================= M-0 MATERIAL TAKEOFF (reference) =================
+    newSheet('X1.0','Framing material takeoff (reference)','None');
+    head('FRAMING MATERIAL TAKEOFF - FOR REFERENCE',DX,DY+18);
+    { const all=takeoffAll(); const body=[]; let n=0;
+      for(const cat of CAT_ORDER){ const ls=all.filter(l=>l.cat===cat).sort((a,b)=>a.desc.localeCompare(b.desc,'en',{numeric:true})); if(!ls.length) continue;
+        body.push([{content:cat.toUpperCase(),colSpan:5,styles:{fontStyle:'bold'}}]);
+        for(const l of ls) body.push([String(++n),num(l.qty),l.unit,pt(l.desc),pt([...l.layers].join(', '))]); }
+      TABLE({startY:DY+26,head:[['Line','Qty','Unit','Description','Used in']],body,columnStyles:{0:{halign:'right',cellWidth:30},1:{halign:'right',cellWidth:44},2:{cellWidth:44},4:{cellWidth:230}}}); }
+
+    // sheet index on the cover
+    { const n=doc.internal.getNumberOfPages(); doc.setPage(1); head('SHEET INDEX',DX,idxY,10);
+      doc.autoTable({startY:idxY+6,theme:'grid',tableWidth:440,margin:{left:DX},styles:{fontSize:7.6,cellPadding:2.6,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},head:[['Sheet','Title']],body:SHEETS.filter(s=>!s.cont).map(s=>[s.code,pt(s.title)])});
       doc.setPage(n); }
     // ---- save ----
-    const blob=doc.output('blob'), filename=`Bastine-House-LBM-quote-set-${new Date().toISOString().slice(0,10)}.pdf`;
+    const blob=doc.output('blob'), filename=`Bastine-House-plan-set-${new Date().toISOString().slice(0,10)}.pdf`;
     msg.textContent=`${doc.internal.getNumberOfPages()} sheets ready…`;
     const dl = window.claude?.use ? await Promise.race([window.claude.use('downloads'), new Promise(r=>setTimeout(()=>r(null),4000))]).catch(()=>null) : null;
     if(dl){ try{ await dl.save({filename,data:blob}); msg.textContent=`Saved ${filename}`; }
             catch(e){ msg.textContent = e?.code==='declined' ? 'Save cancelled.' : e?.code==='rate_limited' ? 'A save prompt is already open.' : 'Saving isn\'t available in this view.'; } }
     else { doc.save(filename); msg.textContent=`Downloaded ${filename}`; }
+    window.__lastPdf=blob;
   } catch(e){ console.error(e); msg.textContent=(e&&e.message)?e.message:'Export failed.'; }
-  finally{ btn.disabled=false; if(state.view!=='3d') renderPlan(); }
+  finally{ if(!!state.finish!==finWas) setFinish(finWas); btn.disabled=false; if(state.view!=='3d') renderPlan(); }
 }
+
 document.getElementById('b-pdf').addEventListener('click',exportPdfSet);
 
 // ---- AR: USDZ for AR Quick Look (ARKit) on iPhone/iPad; real-world scale (model is in feet → meters) ----
@@ -3327,7 +3607,7 @@ applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildSc
 { let w2=null; try{ w2=localStorage.getItem('bastine.wallgone'); localStorage.setItem('bastine.wallgone','1'); }catch(e){} if(!w2){ state.wall.vis=false; state.wall.tool='none'; applyWall(true); } }
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 { let f=null; try{ f=localStorage.getItem('bastine.pn2'); localStorage.setItem('bastine.pn2','1'); if(!f){ localStorage.removeItem('bastine.lygrade.pN'); if(state.dw.edits) delete state.dw.edits.pN; } }catch(e){} if(!f){ try{ dwApplyLayout('pN'); dwBuild(); buildSitePlan(); }catch(e){ console.error(e); } } }
-window.__app={applySite,dwShift,STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
+window.__app={applySite,exportPdfSet,dwShift,STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
 </body>
