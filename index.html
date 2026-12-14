@@ -240,6 +240,17 @@ tfoot td{font-weight:600;border-bottom:0}
   .dock .vb{padding:5px 8px}
 }
 @media (prefers-reduced-motion:reduce){.chev{transition:none}}
+#fbdlg{border:1px solid var(--line-2);background:var(--panel);color:var(--fg);border-radius:10px;padding:0;width:min(460px,calc(100vw - 32px));font-family:var(--body)}
+#fbdlg::backdrop{background:rgba(0,0,0,.55)}
+#fbdlg form{display:flex;flex-direction:column;gap:10px;padding:16px}
+#fbdlg h3{margin:0;font-family:var(--display);font-size:20px;letter-spacing:.02em}
+#fbdlg p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.45}
+#fbdlg textarea{min-height:120px;resize:vertical;background:var(--panel-2);color:var(--fg);border:1px solid var(--line-2);border-radius:8px;padding:9px;font:inherit;font-size:14px}
+#fbdlg .chips{display:flex;flex-wrap:wrap;gap:6px}
+#fbdlg .chips button{background:var(--panel-2);color:var(--fg);border:1px solid var(--line-2);border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+#fbdlg .chips button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#fbdlg .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+#fbdlg .row span{margin-right:auto;color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
@@ -254,7 +265,7 @@ tfoot td{font-weight:600;border-bottom:0}
       </div>
     </div>
     <div class="kpis">
-      <div class="pdfbox"><div style="display:flex;gap:6px"><button class="btn" id="b-ar" title="Open the 3D framing model in AR on iPhone/iPad (AR Quick Look), or download it as USDZ">View in AR</button><button class="btn pri" id="b-pdf" title="Architectural plan set for black &amp; white printing: site and grading plans with contours, foundation plan and details, floor plans, elevations, section, schedules">Export PDF set</button></div><span id="pdf-msg" role="status" aria-live="polite"></span></div>
+      <div class="pdfbox"><div style="display:flex;gap:6px"><button class="btn" id="b-ar" title="Open the 3D framing model in AR on iPhone/iPad (AR Quick Look), or download it as USDZ">View in AR</button><button class="btn pri" id="b-pdf" title="Architectural plan set for black &amp; white printing: site and grading plans with contours, foundation plan and details, floor plans, elevations, section, schedules">Export PDF set</button><button class="btn" id="b-fb" title="Send feedback or a change request on this model">Feedback</button></div><span id="pdf-msg" role="status" aria-live="polite"></span></div>
       <div class="kpi"><span>Material</span><b id="k-mat">–</b></div>
       <div class="kpi"><span>Lumber</span><b id="k-bf">–</b></div>
       <div class="kpi"><span>Per sq ft</span><b id="k-psf">–</b></div>
@@ -344,6 +355,13 @@ tfoot td{font-weight:600;border-bottom:0}
   </main>
 </div>
 
+<dialog id="fbdlg"><form method="dialog" id="fbform">
+  <h3>Feedback</h3>
+  <p id="fbinfo">Describe a change or a problem. It's saved to a feedback list with this model, and Claude reads the list the next time you ask in the chat.</p>
+  <div class="chips" id="fbcat"><button type="button" data-c="Site & grading" aria-pressed="false">Site &amp; grading</button><button type="button" data-c="Drive & carport" aria-pressed="false">Drive &amp; carport</button><button type="button" data-c="House & framing" aria-pressed="false">House &amp; framing</button><button type="button" data-c="Finished look" aria-pressed="false">Finished look</button><button type="button" data-c="Plan set / PDF" aria-pressed="false">Plan set / PDF</button><button type="button" data-c="Other" aria-pressed="true">Other</button></div>
+  <textarea id="fbtext" maxlength="4000" placeholder="e.g. Make the carport 2' wider and slide it toward the house" required></textarea>
+  <div class="row"><span id="fbmsg" role="status" aria-live="polite"></span><button type="button" class="btn" id="fbcancel">Cancel</button><button type="submit" class="btn pri" id="fbsend">Send</button></div>
+</form></dialog>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -2603,6 +2621,21 @@ async function exportPdfSet(){
 }
 
 document.getElementById('b-pdf').addEventListener('click',exportPdfSet);
+// ---- feedback: saved to the artifact's shared db (collection "feedback"); Claude reads it on request ----
+{ const dlg=document.getElementById('fbdlg'), txt=document.getElementById('fbtext'), msg=document.getElementById('fbmsg'), send=document.getElementById('fbsend'), fbBtn=document.getElementById('b-fb'); let cat='Other', dbP=null, userP=null;
+  const getDb=()=>{ if(!window.claude?.use) return Promise.resolve(null); if(!dbP) dbP=window.claude.use('db').catch(()=>null); return dbP; };
+  const getUser=()=>{ if(!window.claude?.use) return Promise.resolve(null); if(!userP) userP=window.claude.use('user').catch(()=>null); return userP; };
+  document.getElementById('fbcat').addEventListener('click',e=>{ const b=e.target.closest('button[data-c]'); if(!b) return; cat=b.dataset.c; for(const x of e.currentTarget.children) x.setAttribute('aria-pressed',x===b); });
+  document.getElementById('fbcancel').addEventListener('click',()=>dlg.close());
+  fbBtn.addEventListener('click',async()=>{ msg.textContent=''; send.disabled=false; if(typeof dlg.showModal==='function') dlg.showModal(); else dlg.setAttribute('open',''); txt.focus();
+    const db=await getDb(); if(!db){ msg.textContent='Feedback can only be sent from the Claude page for this model.'; send.disabled=true; return; } const u=await getUser(); let w=null; try{ w=u?await u.can('data.write'):null; }catch(_){} if(w===false){ msg.textContent='You have view-only access, so feedback can\'t be saved.'; send.disabled=true; } });
+  document.getElementById('fbform').addEventListener('submit',async e=>{ e.preventDefault(); const t=txt.value.trim(); if(!t){ txt.focus(); return; }
+    send.disabled=true; msg.textContent='Sending…';
+    try{ const db=await getDb(); if(!db) throw {code:'unavailable'}; const u=await getUser(); let uid=null; try{ uid=u?await u.id():null; }catch(_){}
+      await db.collection('feedback').add({text:t.slice(0,4000),category:cat,status:'new',createdAt:new Date().toISOString(),by:uid,
+        context:{layout:state.dw?.layout||null,view:state.view||null,finished:!!state.finish,mirror:!!state.mirror,wrap:state.wrap||null}});
+      txt.value=''; msg.textContent='Sent. Thanks!'; setTimeout(()=>{ if(dlg.open) dlg.close(); },900); }
+    catch(err){ const c=err?.code; msg.textContent=c==='not_granted'||c==='revoked'?'You have view-only access, so feedback can\'t be saved.':c==='unavailable'?'Feedback can only be sent from the Claude page for this model.':'Couldn\'t send. Try again.'; send.disabled=false; } }); }
 
 // ---- AR: USDZ for AR Quick Look (ARKit) on iPhone/iPad; real-world scale (model is in feet → meters) ----
 async function buildUSDZ(){
