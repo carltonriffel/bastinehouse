@@ -2257,7 +2257,12 @@ async function exportPdfSet(){
     // ---------- plan-space helpers for site / grading sheets ----------
     const P2=(x,y)=>siteToPlan(x,y);
     const D=dwHas()?dwDesign():null;
-    const drivePolys=[]; if(D){ const C=D.C.map(c=>P2(c.x,c.y)); drivePolys.push({C,w:state.dw.w,z:D.z.map(z=>z+S.z)}); for(const sg of dwSegs()) if(sg) drivePolys.push({C:sg.C.map(c=>P2(c.x,c.y)),w:sg.w,z:sg.z?sg.z.map(z=>z+S.z):null}); }
+    // the drive as it sits on the grade as set (same as the 3D view): centerline elevations from the graded ground (dwSurfZ), loop and paver turnarounds included
+    const drivePolys=[]; if(D){ const dz=(P,Z)=>P.map((c,i)=>dwSurfZ(c.x,c.y,Z[i])+S.z); drivePolys.push({C:D.C.map(c=>P2(c.x,c.y)),w:state.dw.w,z:dz(D.C,D.z),main:true});
+      if(D.loop) drivePolys.push({C:[...D.loop.P,D.loop.P[0]].map(c=>P2(c.x,c.y)),w:state.dw.w,z:dz([...D.loop.P,D.loop.P[0]],[...D.loop.z,D.loop.z[0]])});
+      for(const sg of dwSegs()) if(sg) drivePolys.push({C:sg.C.map(c=>P2(c.x,c.y)),w:sg.w,z:dz(sg.C,sg.z),pav:sg.mat==='pavers'}); }
+    for(const d of drivePolys){ const k=d.C.map((p,i)=>i===0||Math.hypot(p[0]-d.C[i-1][0],p[1]-d.C[i-1][1])>0.05); d.C=d.C.filter((_,i)=>k[i]); d.z=d.z.filter((_,i)=>k[i]); }   // drop repeated points (they break the edge offsets)
+    let DRMAX=0; for(const d of drivePolys) for(let i=3;i<d.C.length;i++){ const L=Math.hypot(d.C[i][0]-d.C[i-3][0],d.C[i][1]-d.C[i-3][1]); if(L>0.5) DRMAX=Math.max(DRMAX,Math.abs(d.z[i]-d.z[i-3])/L*100); }
     const edge=(C,off)=>C.map((p,i)=>{ const a=C[Math.max(0,i-1)], b=C[Math.min(C.length-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1; return [p[0]-dy/l*off,p[1]+dx/l*off]; });
     const FP=footprintSamples().poly, CR=CARPORT_RECT(), SPI=SP_ITEMS(), patio=SPI.find(i=>i.id==='patio'), hvac=SPI.find(i=>i.id==='hvac');
     const isN=state.dw.layout==='pN'&&D, ISL=isN?nlIsland():null, WALLN=isN?nlWall():null, ENT=isN?nlEntry():null, STN=isN?nlStones():[], PLN=isN?nlPlants():[];
@@ -2290,7 +2295,8 @@ async function exportPdfSet(){
       // scanned existing drives
       doc.setLineWidth(0.4); doc.setDrawColor(110); doc.setLineDashPattern([6,3],0); for(const dr of SCAN_DRIVES) pline(dr.pts.map(p=>P2(p[0],p[1])),true); doc.setLineDashPattern([],0); doc.setDrawColor(0);
       // drive
-      doc.setLineWidth(0.9); for(const d of drivePolys){ const hw=d.w/2; pline(edge(d.C,hw)); pline(edge(d.C,-hw)); doc.setLineWidth(0.3); doc.setLineDashPattern([8,2,2,2],0); pline(d.C); doc.setLineDashPattern([],0); doc.setLineWidth(0.9); }
+      doc.setLineWidth(0.9); for(const d of drivePolys){ const hw=d.w/2; if(d.pav){ const L=edge(d.C,hw), R=edge(d.C,-hw); pfill([...L,...R.slice().reverse()],232); doc.setLineWidth(0.25); for(let i=0;i<d.C.length;i+=2) pline([L[i],R[i]]); for(let q=-hw+2;q<hw;q+=2) pline(edge(d.C,q)); doc.setLineWidth(0.9); pline([...L,...R.slice().reverse()],true); continue; }
+        pline(edge(d.C,hw)); pline(edge(d.C,-hw)); doc.setLineWidth(0.3); doc.setLineDashPattern([8,2,2,2],0); pline(d.C); doc.setLineDashPattern([],0); doc.setLineWidth(0.9); }
       if(D) for(const P of D.pads) pline(P.map(p=>P2(p[0],p[1])),true);
       // island + boulder wall
       if(ISL){ doc.setLineWidth(0.7); pline(ISL,true); }
@@ -2352,13 +2358,14 @@ async function exportPdfSet(){
     ptxt('CARPORT',(CR.x0+CR.x1)/2,(CR.y0+CR.y1)/2,{size:6,align:'center',bg:true});
     if(ISL){ ptxt('PLANTED ISLAND',NL.ax,(NL.y0+NL.y1)/2,{size:6,align:'center',bg:true,angle:90}); }
     if(WALLN&&WALLN.len) { const s=WALLN.segs.filter(q=>q.wall)[Math.floor(WALLN.segs.filter(q=>q.wall).length/2)]; if(s) ptxt('BOULDER RETAINING WALL',s.a[0]+2.5,s.a[1],{size:6,bg:true,angle:90}); }
-    if(drivePolys[0]){ const C=drivePolys[0].C, m=C[Math.floor(C.length*0.12)]; ptxt(`${ftin(state.dw.w)} DRIVE`,m[0]+1,m[1],{size:6,bg:true}); }
+    if(drivePolys[0]){ const C=drivePolys[0].C, m=C[Math.floor(C.length*0.12)]; ptxt(`${ftin(state.dw.w)} ${state.dw.exist?'(E) DRIVE':'GRAVEL DRIVE'}`,m[0]+1,m[1],{size:6,bg:true}); }
+    for(const d of drivePolys) if(d.pav){ const m=d.C[Math.floor(d.C.length/2)]; ptxt('PAVER TURNAROUND',m[0],m[1],{size:5.5,align:'center',bg:true}); }
     for(const u of UT) if(u.pole) ptxt('UTILITY POLE',u.P[0]+1.5,u.P[1]-1,{size:5.5,bg:true});
     northArrow(DX+DW-30,DY+30); scaleBar(DX+10,PH-MG-60,SC.f);
     drawTitle('Site plan',`1" = ${SC.f}'-0"`,DX+10,PH-MG-30,1);
     { let y=DY+70; const x=DX+DW-150; head('LEGEND',x,y-12,9);
       y=legendRow(x,y,ln([],1.0,0),'Proposed contour (index 5\')'); y=legendRow(x,y,ln([],0.45,0),'Proposed contour (1\')'); y=legendRow(x,y,ln([2.2,1.8],0.55,60),'Existing contour'); y=legendRow(x,y,ln([6,3],0.4,110),'Existing drive (scan)');
-      y=legendRow(x,y,ln([8,2,2,2],0.3,0),'Drive centerline'); y=legendRow(x,y,ln([],2.6,0),'Boulder retaining wall'); y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.6); doc.circle(a+13,b,3.2); doc.line(a+10.7,b-2.3,a+15.3,b+2.3); doc.line(a+10.7,b+2.3,a+15.3,b-2.3); },'Utility pole');
+      y=legendRow(x,y,ln([8,2,2,2],0.3,0),'Drive centerline'); if(drivePolys.some(d=>d.pav)) y=legendRow(x,y,(a,b)=>{ doc.setFillColor(232,232,232); doc.setLineWidth(0.4); doc.rect(a+4,b-3,18,6,'FD'); doc.line(a+10,b-3,a+10,b+3); doc.line(a+16,b-3,a+16,b+3); },'Pavers'); y=legendRow(x,y,ln([],2.6,0),'Boulder retaining wall'); y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.6); doc.circle(a+13,b,3.2); doc.line(a+10.7,b-2.3,a+15.3,b+2.3); doc.line(a+10.7,b+2.3,a+15.3,b-2.3); },'Utility pole');
       y=legendRow(x,y,ln([5,2,1,2],0.5,90),'(E) house to be removed'); }
 
     // ================= C1.1 GRADING & DRAINAGE =================
@@ -2374,6 +2381,7 @@ async function exportPdfSet(){
     if(drivePolys[0]&&drivePolys[0].z){ const d=drivePolys[0], n=d.C.length; let acc=0, last=-99;
       for(let i=0;i<n;i++){ if(i>0) acc+=Math.hypot(d.C[i][0]-d.C[i-1][0],d.C[i][1]-d.C[i-1][1]); if(acc-last>=25||i===n-1){ last=acc; spot(d.C[i][0],d.C[i][1],d.z[i]); } }
       for(let i=10;i<n-10;i+=40){ const a=d.C[i], b=d.C[Math.min(n-1,i+8)], dz=d.z[Math.min(n-1,i+8)]-d.z[i], L=Math.hypot(b[0]-a[0],b[1]-a[1])||1, s=Math.abs(dz)/L*100; if(s<1) continue; const [p,q]=dz<0?[a,b]:[b,a]; arrow(p[0],p[1],q[0],q[1],`${num(s,1)}%`); } }
+    for(const d of drivePolys.slice(1)){ const m=Math.floor(d.C.length/2); spot(d.C[m][0],d.C[m][1],d.z[m],d.pav?'PAVERS':''); }
     { const cz=CARPORT().zp; if(cz!=null) spot((CR.x0+CR.x1)/2,(CR.y0+CR.y1)/2,cz,'CARPORT T/SLAB'); }
     if(WALLN){ const ws=WALLN.segs.filter(s=>s.wall); for(const k of [0.15,0.5,0.85]){ const s=ws[Math.floor(ws.length*k)]; if(!s) continue; const X=(s.a[0]+s.b[0])/2, Y=(s.a[1]+s.b[1])/2; ptxt(`TW ${num(EL(s.top-0.5+0.5),2)}`,X-7.5,Y+1.2,{size:5.6,bg:true}); ptxt(`BW ${num(EL(s.bot+0.35),2)}`,X+1.5,Y-1.2,{size:5.6,bg:true}); } }
     northArrow(DX+DW-30,DY+30); scaleBar(DX+10,PH-MG-60,SC.f);
@@ -2389,7 +2397,8 @@ async function exportPdfSet(){
       y+=10; notes('GRADING NOTES',[
         'Strip topsoil and organics from building and paving areas. Place fill in 8" max. lifts compacted to 95% std. Proctor under slabs and paving, 90% in landscape areas.',
         'Finished grade shall fall 6" min. in the first 10\' from the foundation; swales 2% min. Keep finished grade 8" below top of slab at the walls.',
-        'Drive: 12% max. grade, vertical curves at grade breaks. 4"-6" compacted aggregate base under paving; crown or cross-slope 2% to shed water.',
+        `Drive: ${num(DRMAX,1)}% max. grade as graded${DRMAX>state.dw.maxS+0.5?` (over the ${state.dw.maxS}% limit)`:` (${state.dw.maxS}% limit)`}, vertical curves at grade breaks. 4"-6" compacted aggregate base under paving and pavers; crown or cross-slope 2% to shed water.`,
+        ...(EXCAV.on?[`Existing contours show the site as dug out: ground within ${EXCAV.R}' of the old house walls lowered to the old slab grade (${num(EL(oldGrade()+S.z),2)}). Earthwork is measured from there.`]:[]),
         'Boulder retaining wall: base course embedded 1/3 of its height, drain aggregate and 4" perforated drain behind, outlet to daylight. Walls over 4\' exposed height require engineering.',
         'Stabilize disturbed areas with seed and mulch or erosion blanket. Install silt fence on the downhill side before grading.',
       ],x,y,190,6.6); }
