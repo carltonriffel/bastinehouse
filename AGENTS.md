@@ -49,6 +49,7 @@ External code is loaded from CDNs at pinned versions: three.js `0.160.0` (jsdeli
   - **2 Lower**: the existing second drive stays open; the carport sits beside it on the low pull-off to the east at the drive's grade, with a 20'×18' paver turnaround; stepped walk up to the porch.
   - **3 South**: main drive up onto the pad, carport on its south side opening onto the drive (rotated), paver turnaround across the drive next to the house.
   - **4 North**: steady-grade gravel ramp (`even:true`) off the second drive to a paver turnaround in front of a carport on the north side of the house (slab −2').
+- The drive is **draped on the grade as set** (`dwSurfZ`): the 3D surface, max-slope tile and car check follow the graded ground, so sculpting moves the drive with it. The design profile (`dwDesign`) still drives Regrade/auto-grade; under the carport the slab level is used.
 - `Move drive` / `Follow house` controls: the drive is stored in survey coordinates and re-mapped when the house moves; the N loop has a plan offset `state.dw.nlOff`.
 - Roof: 8/12 front / 4/12 rear (loft) scissor trusses, 18" overhangs (`OH`), ladder-framed rakes, **faux 8/12 rakes** on the rear half of each gable end (`genFauxRakes`). Rear shed and front porch 3/12; entry gable 7/12 dying into the porch roof (`ENTRY_GP`).
 - Finished view (`state.finish`): white board & batten, grey architectural shingles, light metal porch roof, wood porch deck, white corbels, grey rear patio. Dimensions are hidden while Finished is on.
