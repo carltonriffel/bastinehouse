@@ -1627,7 +1627,7 @@ const siteGroup=new THREE.Group(); siteGroup.name='site'; scene.add(siteGroup);
   const c1=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#d8e6c8',transparent:true,opacity:0.45})), c5=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#f2f7ea',transparent:true,opacity:0.9}));
   siteGroup.add(c1); siteGroup.add(c5);
   const pm=new THREE.InstancedMesh(new THREE.ConeGeometry(0.12,0.35,6),new THREE.MeshStandardMaterial({color:'#e8b04a'}),SURVEY.length), m4=new THREE.Matrix4();
-  SURVEY.forEach((p,i)=>{ m4.makeTranslation(p[0],p[2]+0.18,-p[1]); pm.setMatrixAt(i,m4); }); siteGroup.add(pm);
+  SURVEY.forEach((p,i)=>{ m4.makeTranslation(p[0],p[2]+0.18,-p[1]); pm.setMatrixAt(i,m4); }); pm.name='gradePoints'; siteGroup.add(pm);
   const rl=new THREE.BufferGeometry().setFromPoints(SURVEY_REF.map(p=>new THREE.Vector3(p[0],p[2]+0.08,-p[1]))); siteGroup.add(new THREE.Line(rl,new THREE.LineBasicMaterial({color:'#ff6b5a'})));
   { const oh=new THREE.Group(); oh.name='oldHouse';
     oh.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(OLDHOUSE.map(p=>new THREE.Vector3(p[0],p[2]+0.05,-p[1]))),new THREE.LineBasicMaterial({color:'#5ad1e6'})));
@@ -1638,7 +1638,7 @@ const siteGroup=new THREE.Group(); siteGroup.name='site'; scene.add(siteGroup);
   const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:48},(_,i)=>new THREE.Vector3(Math.cos(i/48*Math.PI*2),0,Math.sin(i/48*Math.PI*2)))),new THREE.LineBasicMaterial({color:'#ffd27a',depthTest:false,transparent:true}));
   ring.visible=false; ring.renderOrder=10; siteGroup.add(ring);
   const arrow=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineBasicMaterial({color:'#ffd27a',depthTest:false})); arrow.visible=false; arrow.renderOrder=10; siteGroup.add(arrow);
-  siteGroup.userData={oldHouse:siteGroup.userData_old,surf,smat,c1,c5,ring,arrow,zmin:Math.min(...zs),zmax:Math.max(...zs)};
+  siteGroup.userData={oldHouse:siteGroup.userData_old,surf,smat,c1,c5,pm,ring,arrow,zmin:Math.min(...zs),zmax:Math.max(...zs)};
 }
 function siteColors(){ const {surf,zmin,zmax}=siteGroup.userData, col=surf.geometry.attributes.color, {h0,d,m,N}=GRID, S=state.site, cf=S.view==='cutfill', K=S.contrast||1;
   // elevation ramp centred on the grade under the house; contrast narrows the band so small differences take more of the color range
@@ -1651,7 +1651,7 @@ function siteColors(){ const {surf,zmin,zmax}=siteGroup.userData, col=surf.geome
     if(cf){ const v=d[k]; if(Math.abs(v)<0.01) c.copy(zero); else c.copy(zero).lerp(v>0?fill:cut,Math.min(1,0.25+0.75*Math.pow(Math.abs(v)/full,0.7))); }
     else rc(0.5+(h0[k]+d[k]-zc)/span);
     col.array[k*3]=c.r; col.array[k*3+1]=c.g; col.array[k*3+2]=c.b; }
-  col.needsUpdate=true; const {c1,c5}=siteGroup.userData; c1.visible=c5.visible=S.cont!==false; }
+  col.needsUpdate=true; const {c1,c5,pm}=siteGroup.userData; c1.visible=c5.visible=S.cont!==false; if(pm) pm.visible=S.pts!==false; }
 function buildScanExtras(){ const g=siteGroup.userData.extras||(()=>{ const x=new THREE.Group(); x.name='scanExtras'; siteGroup.add(x); siteGroup.userData.extras=x; return x; })();
   while(g.children.length){ const c=g.children.pop(); c.geometry?.dispose(); }
   const S=state.site, {x0,y0,cs,nx,ny}=GRID, H=(x,y)=>{ const z=gridZ(x,y); return z===null?null:z; };
@@ -3423,7 +3423,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&dwDrawing){ state.site.tool
 function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', ft=v=>`${v}`;
   const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade (15° snaps)'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth'],['drive','Drive','Click on the grade to lay out a driveway path']];
   const bSite=`
-    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Old retaining wall','#ff9a3c','Existing wall on the left side: being removed')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="drv"',S.drv!==false,'Drives','#b9b3a4','Existing main and side drives from the scan')}${UI.chip('data-sact="util"',S.util!==false,'Utilities','#d36bff','Utility locations traced in the scan')}${UI.chip('data-dwset="vis:t"',state.dw.vis,'New drive','#ffd27a','Driveway you draw')}${UI.chip('data-sact="land"',state.sp.land!==false,'Front landscape','#5f9a63','Beds, island planting and trees that go with the loop drive')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
+    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Old retaining wall','#ff9a3c','Existing wall on the left side: being removed')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="pts"',S.pts!==false,'Grade points','#e8b04a','Survey shots from the ground scan (orange markers)')}${UI.chip('data-sact="drv"',S.drv!==false,'Drives','#b9b3a4','Existing main and side drives from the scan')}${UI.chip('data-sact="util"',S.util!==false,'Utilities','#d36bff','Utility locations traced in the scan')}${UI.chip('data-dwset="vis:t"',state.dw.vis,'New drive','#ffd27a','Driveway you draw')}${UI.chip('data-sact="land"',state.sp.land!==false,'Front landscape','#5f9a63','Beds, island planting and trees that go with the loop drive')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
     ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
     <div class="sub">House on site</div>
     ${UI.row('House faces',UI.seg('data-sact',[['W','N'],['N','E'],['E','S'],['S','W']].map(([sv,cp])=>['align-'+sv,cp+(cp==='E'?' ✓':''),'Center on the old house, front facing '+{N:'north',E:'east',S:'south',W:'west'}[cp]]),'align-'+S.front),'Centers the new house on the old footprint. The house faces east: main drive on the left (south), second drive on the right (north)')}
@@ -3580,6 +3580,7 @@ $('#tab-layers').addEventListener('click',e=>{
   else if(a.startsWith('align-')) alignOld(a.slice(6));
   else if(a==='oldhouse') S.old=!(S.old!==false);
   else if(a==='cont') S.cont=!(S.cont!==false);
+  else if(a==='pts') S.pts=!(S.pts!==false);
   else if(a==='drv') S.drv=!(S.drv!==false);
   else if(a==='util') S.util=!(S.util!==false);
   else if(a==='sp'){ state.sp.vis=!(state.sp.vis!==false); spSave(); }
