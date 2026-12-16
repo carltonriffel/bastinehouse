@@ -2430,7 +2430,7 @@ async function exportPdfSet(){
     const fitScale=(w,h)=>{ for(const f of [8,10,16,20,30,40,50,60]){ const s=72/f; if(w*s<=DW-10&&h*s<=DH-60) return {f,s}; } return {f:80,s:72/80}; };
     const SC=fitScale(bb[2]-bb[0],bb[3]-bb[1]);
     const ox=DX+(DW-(bb[2]-bb[0])*SC.s)/2, oy=DY+24;
-    const TX=(X,Y)=>[ox+(X-bb[0])*SC.s, oy+(bb[3]-Y)*SC.s];
+    const TX=(X,Y)=>[ox+(state.mirror?bb[2]-X:X-bb[0])*SC.s, oy+(bb[3]-Y)*SC.s];   // mirrored plan: drawn as built (house flipped, site true)
     const pline=(pts,close)=>{ for(let i=0;i<pts.length-(close?0:1);i++){ const a=TX(...pts[i]), b=TX(...pts[(i+1)%pts.length]); doc.line(a[0],a[1],b[0],b[1]); } };
     const pfill=(pts,gray)=>{ const T=pts.map(p=>TX(...p)); doc.setFillColor(gray,gray,gray); const segs=T.slice(1).map((p,i)=>[p[0]-T[i][0],p[1]-T[i][1]]); doc.lines(segs,T[0][0],T[0][1],[1,1],'FD',true); };
     const ptxt=(t,X,Y,o={})=>{ const [x,y]=TX(X,Y); doc.setFontSize(o.size||6.5); if(o.bg){ const w=doc.getTextWidth(pt(t)); doc.setFillColor(255,255,255); doc.rect(x-(o.align==='center'?w/2:0)-1.5,y-(o.size||6.5)*0.8,w+3,(o.size||6.5)*1.05,'F'); } doc.text(pt(t),x,y,{align:o.align||'left',angle:o.angle||0}); };
@@ -2440,7 +2440,7 @@ async function exportPdfSet(){
     const LV=[]; for(let L=Math.ceil(EL(zr[0]-3)); L<=Math.floor(EL(zr[1]+3)); L++) LV.push(L-100);
     const drawContours=(f,style)=>{ const segs=contourSegs(f,bb[0],bb[2],bb[1],bb[3],1,LV); const byL=new Map();
       for(const [L,a,b] of segs){ const idx=Math.round(EL(L))%5===0; if(style==='ex'){ doc.setLineDashPattern([2.2,1.8],0); doc.setLineWidth(idx?0.55:0.3); doc.setDrawColor(idx?60:120); } else { doc.setLineDashPattern([],0); doc.setLineWidth(idx?1.0:0.45); doc.setDrawColor(0); }
-        const A=TX(...a), B=TX(...b); doc.line(A[0],A[1],B[0],B[1]); if(idx){ if(!byL.has(L)) byL.set(L,[]); byL.get(L).push([(a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(b[1]-a[1],b[0]-a[0])]); } }
+        const A=TX(...a), B=TX(...b); doc.line(A[0],A[1],B[0],B[1]); if(idx){ if(!byL.has(L)) byL.set(L,[]); byL.get(L).push([(a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(A[1]-B[1],B[0]-A[0])]); } }
       doc.setLineDashPattern([],0); doc.setDrawColor(0);
       for(const [L,ms] of byL){ const pick=[]; for(const m of ms){ if(pick.every(p=>Math.hypot(p[0]-m[0],p[1]-m[1])>45)) pick.push(m); if(pick.length>=3) break; }
         for(const [x,y,a] of pick){ let ang=-a*180/Math.PI; if(ang>90) ang-=180; if(ang<-90) ang+=180; ptxt(String(Math.round(EL(L))),x,y,{size:style==='ex'?5.5:6.5,bg:true,align:'center',angle:ang}); } } };
@@ -2561,7 +2561,7 @@ async function exportPdfSet(){
 
     // ================= S1.0 FOUNDATION PLAN =================
     newSheet('S1.0','Foundation plan','3/16" = 1\'-0"');
-    { const s=13.5, vb={x:-8,y:-(BK+3),w:44,h:BK+3+11}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+(X-vb.x)*s, oy2+(-Y-vb.y)*s];
+    { const s=13.5, vb={x:-8,y:-(BK+3),w:44,h:BK+3+11}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+((state.mirror?2*vb.x+vb.w-X:X)-vb.x)*s, oy2+(-Y-vb.y)*s];   // mirrored plan: flipped left-right
       const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); }, poly=(P,c=true)=>{ for(let i=0;i<P.length-(c?0:1);i++) L(P[i],P[(i+1)%P.length]); };
       // slab edge (heavy), thickened edge inner line (hidden)
       doc.setLineWidth(1.6); poly(FP);
@@ -2585,7 +2585,7 @@ async function exportPdfSet(){
       // anchor bolts @ 6' o.c. on exterior walls
       doc.setLineWidth(0.4); for(const w of WALLS.filter(w=>w.lvl===0&&w.ext)){ const L0=w.to-w.from, n=Math.max(1,Math.ceil((L0-2)/6)); for(let k=0;k<=n;k++){ const u=w.from+1+(L0-2)*k/n, X=w.axis==='x'?u:w.at, Y=w.axis==='x'?w.at:u, [px,py]=T(X,Y); doc.circle(px,py,1.6); doc.line(px-1.6,py,px+1.6,py); doc.line(px,py-1.6,px,py+1.6); } }
       // tags
-      const tag=(t,X,Y,a='left')=>{ const [px,py]=T(X,Y); doc.setFontSize(7); doc.text(pt(t),px,py,{align:a}); };
+      const tag=(t,X,Y,a='left')=>{ const [px,py]=T(X,Y); if(state.mirror) a=a==='left'?'right':a==='right'?'left':a; doc.setFontSize(7); doc.text(pt(t),px,py,{align:a}); };
       tag('T/SLAB 100\'-0"',15,DP*0.45,'center'); tag('4" SLAB ON 6 MIL VAPOR RETARDER',15,DP*0.45-1.3,'center'); tag('ON 4" COMPACTED AGGREGATE',15,DP*0.45-2.4,'center');
       tag('F1 THICKENED EDGE, TYP. (SEE 1/S1.1)',1.6,DP*0.8); tag('PORCH SLAB T/SLAB 99\'-11"',15,-4.2,'center'); tag('F2/F3 POST PADS (SEE 3/S1.1)',15,-6.2,'center');
       if(IB.length) tag('F4 THICKENED SLAB AT BEARING WALLS (SEE 2/S1.1)',1.6,DP*0.8-1.3);
