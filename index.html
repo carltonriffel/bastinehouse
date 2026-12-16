@@ -240,6 +240,12 @@ tfoot td{font-weight:600;border-bottom:0}
   .dock .vb{padding:5px 8px}
 }
 @media (prefers-reduced-motion:reduce){.chev{transition:none}}
+#tab-layers .issues{background:rgba(255,125,92,.08);border:1px solid rgba(255,125,92,.35);border-radius:8px;padding:8px 10px;font-size:12px}
+#tab-layers .issues span{display:block;font:600 10.5px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--warn);margin-bottom:4px}
+#tab-layers .issues ul{margin:0;padding-left:16px;color:var(--fg)} #tab-layers .issues li{margin:2px 0}
+#tab-layers .hint.ok{color:var(--ok)}
+#site-card{display:flex;flex-direction:column;gap:12px}
+.seg.wrap{flex-wrap:wrap} .seg.wrap button{flex:1 0 30%}
 #fbdlg{border:1px solid var(--line-2);background:var(--panel);color:var(--fg);border-radius:10px;padding:0;width:min(460px,calc(100vw - 32px));font-family:var(--body)}
 #fbdlg::backdrop{background:rgba(0,0,0,.55)}
 #fbdlg form{display:flex;flex-direction:column;gap:10px;padding:16px}
@@ -3186,16 +3192,11 @@ function dwReadout(){ const el=document.getElementById('dw-read'); if(!el) retur
     ${!D.feasible?`<p class="hint" style="color:var(--warn)">Reaching the ${D.loop?'loop':'parking end'} needs ${num(D.need,1)}% average. ${D.loop?'Start the path farther out, raise the max slope, or move the loop (Fit loop to grade).':'Raise the max slope, lengthen the path, or change the parking level.'}</p>`:''}
     ${D.loop&&D.loop.nulls?`<p class="hint" style="color:var(--warn)">About ${Math.round(D.loop.nulls*D.loop.ds)}' of the loop runs past the scanned ground, so grade there is estimated and can't be graded here.</p>`:''}
     ${sc?`<p class="hint" style="color:var(--warn)">The car's ${sc.front?'front bumper':sc.rear?'rear bumper':'belly'} hits ${num(sc.h*12,0)}" at ${ftin(sc.s)} along the drive: the grade break there is too sharp. Lower the max slope or smooth the path.</p>`:''}
-    ${state.dw.layout!=='custom'?`<p class="hint"><b>${DW_LAYOUTS[state.dw.layout].name}${state.dw.lyEdited?' (edited)':''}.</b> ${DW_LAYOUTS[state.dw.layout].note}${state.dw.moved?' The house was put back on the old footprint facing east.':''}</p>`:''}
-    <div class="tw"><table><tbody>
-      ${(()=>{ const st=dwSteps(); return !st?'':st.dir==='north'?`<tr><td>Stepped walk to the carport</td><td class="n">${st.n} risers @ 7" over ${ftin(st.len)}</td></tr>`:`<tr><td>Porch steps</td><td class="n">${st.n} risers @ ${num(st.r*12,2)}" · ${ftin(st.n>1?(st.n-1)*st.T:0)} run</td></tr>`; })()}
-      ${(()=>{ const C=CARPORT(); if(C.zp==null) return ''; const FP=footprintSamples().poly, hit=[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1],[C.cx,C.cy]].some(([x,y])=>spInPoly(FP,x,y)); const D2=dwDesign(), ut=dwUtil().filter(u=>u.cp); return `<tr><td>Carport slab</td><td class="n ${hit||D2?.cpLow?'warn':''}">${hit?'overlaps the house':(C.zp>=0?'+':'−')+ftin(Math.abs(C.zp))}${D2?.cpLow?` · ${ftin(Math.abs(D2.cpLow))} ${D2.cpLow>0?'below':'above'} house grade (drive can't reach)`:''}</td></tr>${ut.map(u=>`<tr><td>Utility U${u.i+1}</td><td class="n warn">under the carport</td></tr>`).join('')}`; })()}
-      ${lw?`<tr><td>Front walk ${ftin(lw.len)}</td><td class="n ${lw.rise<0?'warn':''}">${lw.rise>=0?'rises ':'falls '}${ftin(Math.abs(lw.rise))}${lw.steps?` · ${lw.steps} step${lw.steps>1?'s':''}`:''}</td></tr>`:''}
-      ${dwSegs().map((sg,i)=>sg?`<tr><td>${sg.mat==='pavers'?'Paver turnaround':'Segment '+(i+2)} (${ftin(sg.w)} wide)</td><td class="n">${ftin(sg.L)} · max ${num(sg.maxS,1)}%${sg.tie[0]||sg.tie[1]?' · tied in':''}</td></tr>`:'').join('')}
-      <tr><td>Start (tie-in)</td><td class="n">${rel(D.z0)}</td></tr><tr><td>${dw.turn==='none'?'Parking end':dw.turn==='loop'?'Loop at the junction':'Turnaround / parking'}</td><td class="n">${rel(D.zp)}${state.dw.pz===null&&D.nearHouse?' (8" below slab)':''}</td></tr>
-      ${ut.map(u=>`<tr><td>${u.pole?'Utility pole':'Utility'} U${u.i+1}</td><td class="n ${u.clr<(u.pole?3:1)?'warn':''}">${u.clr<0?'inside drive':ftin(u.clr)+' clear'}</td></tr>`).join('')}
-    </tbody></table></div>
-    <p class="hint">${turn} Elevations vs. the house slab. Grading builds the finished surface: excavate another 4–6" for base and paving.</p>`;
+    ${state.dw.moved?'<p class="hint">The house was put back on the old footprint facing east.</p>':''}
+    ${(()=>{ const C=CARPORT(), iss=[]; if(C.zp!=null){ const FP=footprintSamples().poly; if([[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1],[C.cx,C.cy]].some(([x,y])=>spInPoly(FP,x,y))) iss.push('Carport overlaps the house'); if(D.cpLow) iss.push(`Drive can't reach the carport level (${ftin(Math.abs(D.cpLow))} off)`); }
+      for(const u of dwUtil()){ const nm=(u.pole?'Utility pole':'Utility')+' U'+(u.i+1); if(u.cp) iss.push(nm+' is under the carport'); else if(u.clr<0) iss.push(nm+' is inside the drive'); else if(u.clr<(u.pole?3:1)) iss.push(`${nm} only ${ftin(u.clr)} from the drive`); }
+      if(lw&&lw.rise<0) iss.push(`Front walk falls ${ftin(Math.abs(lw.rise))} toward the house`);
+      return iss.length?`<div class="issues"><span>Check</span><ul>${iss.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:`<p class="hint ok">✓ Utilities and poles clear of the drive and carport</p>`; })()}`;
   const cs=document.getElementById('dw-carst'); if(cs) dwCarUpdate(); }
 // front walk from the porch steps straight out to the near edge of the loop
 function dwWalk(D){ D=D||dwDesign(); if(!D?.loop) return null; const g=dwLoopPlan(), Y1=g.cy+g.B+g.hw, len=-8-Y1, [x,y]=toLocal(DOOR_X,Y1); let bi=0,bd=1e9; D.loop.P.forEach((p,i)=>{ const d=Math.hypot(p.x-x,p.y-y); if(d<bd){ bd=d; bi=i; } });
@@ -3421,7 +3422,7 @@ function dwTick(t){ if(!dwPlay) return; const D=dwDesign(); if(!D){ dwPlay=null;
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&dwDrawing){ state.site.tool='none'; applySite(true); dwBuild(); redrawSite(); } });
 function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', ft=v=>`${v}`;
   const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade (15° snaps)'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth'],['drive','Drive','Click on the grade to lay out a driveway path']];
-  const body=`
+  const bSite=`
     <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Old retaining wall','#ff9a3c','Existing wall on the left side: being removed')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="drv"',S.drv!==false,'Drives','#b9b3a4','Existing main and side drives from the scan')}${UI.chip('data-sact="util"',S.util!==false,'Utilities','#d36bff','Utility locations traced in the scan')}${UI.chip('data-dwset="vis:t"',state.dw.vis,'New drive','#ffd27a','Driveway you draw')}${UI.chip('data-sact="land"',state.sp.land!==false,'Front landscape','#5f9a63','Beds, island planting and trees that go with the loop drive')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
     ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
     <div class="sub">House on site</div>
@@ -3447,21 +3448,23 @@ ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch"
     <div class="sub">Auto grade</div>
     <div class="acts"><button class="btn" data-dwact="slope" title="Pad grade under the house and porch, 6&quot; fall in the first 10' (IRC R401.3), then 3:1 fill or cut back to the existing grade">Slope away from house</button><button class="btn" data-dwact="gdrive"${dwHas()?'':' disabled'} title="Cut/fill the grade to the driveway profile and turnaround, 3:1 side slopes">Grade driveway</button></div>
     <div class="acts"><button class="btn" data-dwact="auto" title="Start from the surveyed ground: slope away from the house, then grade the driveway">Auto grade site</button><button class="btn" data-sact="undo"${dirtUndo.length?'':' disabled'}>Undo</button><button class="btn" data-sact="cleardirt">Reset grade</button></div>
-    <div id="site-read"></div>
-    <div class="sub">Driveway</div>
-    ${UI.row('Layout',UI.seg('data-dwlay',[['pN','1 Loop',DW_LAYOUTS.pN.note],['d2','2 Lower',DW_LAYOUTS.d2.note],['d3','3 South',DW_LAYOUTS.d3.note],['n4','4 North',DW_LAYOUTS.n4.note],['custom','Custom','Your own drawn path']],state.dw.layout||'custom'),'Pick a layout, then tap Draw and drag its points to rearrange it; your changes are kept per layout. Each layout sets the path, turnaround and carport, then grades the site to fit')}
+    <div id="site-read"></div>`;
+  const bDrive=`
+    ${UI.row('Layout',UI.seg('data-dwlay',[['pN','1 Loop',DW_LAYOUTS.pN.note],['d2','2 Lower',DW_LAYOUTS.d2.note],['d3','3 South',DW_LAYOUTS.d3.note],['n4','4 North',DW_LAYOUTS.n4.note],['custom','Custom','Your own drawn path']],state.dw.layout||'custom','wrap'),'Pick a layout, then tap Draw and drag its points to rearrange it; your changes are kept per layout. Each layout sets the path, turnaround and carport, then grades the site to fit')}
     ${state.dw.layout==='pN'?UI.row('Front entry',UI.seg('data-nlent',[['both','Both','Front walk to the porch steps and a side stair off the north end of the porch'],['front','Front walk','Stone walk from the drive to new porch steps at the front door'],['side','Side stair','Stair off the north end of the porch, straight to the drive']],state.sp.entry||'both'),'How you get from the drive to the front porch'):''}
-    ${state.dw.layout==='pN'&&STATS.nlWall?`<p class="hint">${STATS.nlWall.len>1?`Island retaining wall: ${ftin(STATS.nlWall.len)} long, up to ${ftin(STATS.nlWall.hmax)} high (landscape boulders, between the carport leg and the island).`:'Island: a planted bank (about 3:1) between the legs, no retaining wall.'} Stepping stones run from the carport to the back patio.</p>`:''}
+    ${state.dw.layout==='pN'&&STATS.nlWall&&STATS.nlWall.len>1?`<p class="hint">Island boulder wall: ${ftin(STATS.nlWall.len)} long, up to ${ftin(STATS.nlWall.hmax)} high.</p>`:''}
     ${state.dw.layout&&state.dw.layout!=='custom'?`<div class="acts"><button class="btn" data-sact="${S.tool==='drive'?'none':'drive'}" aria-pressed="${S.tool==='drive'}">${S.tool==='drive'?'Done editing':'Edit points'}</button><button class="btn" data-dwact="regrade" title="Re-run the grading for this layout">Regrade</button><button class="btn" data-dwact="resetly"${state.dw.lyEdited?'':' disabled'} title="Back to the original layout">Reset layout</button></div>${S.tool==='drive'?'<p class="hint">Drag the yellow points to rearrange the drive; it regrades when you let go. Click the ground to add a point at the end.</p>':''}`:''}
     ${dwHas()?UI.row('Move drive',`<div style="display:flex;gap:4px;flex-wrap:wrap">${[['N',1,0,'north (toward the second drive)'],['S',-1,0,'south (toward the house)'],['E',0,-1,'east (toward the front)'],['W',0,1,'west (toward the back)']].map(([t,x,y,ti])=>`<button class="btn" data-dwmove="${x},${y}" title="Move the drive and carport 1' ${ti}">${t} 1'</button>`).join('')}</div>`,'Slides the whole drive, its segments and the carport 1 ft at a time; the grade refits after a moment')+UI.row('Follow house',UI.seg('data-dwset',[['follow:1','On','When you move or rotate the house on the grade, the drive and carport move with it'],['follow:0','Off','The drive stays put on the ground when the house moves']],state.dw.follow===false?'follow:0':'follow:1'),'Keep the drive with the house when you move it on the grade'):''}
-    <div class="acts"><button class="btn" id="b-lyexp" title="Save every layout, grade edit and setting on this device to a file you can send or load on another device">Export my layouts</button><label class="btn" style="cursor:pointer">Import<input type="file" id="f-lyimp" accept=".json,application/json" hidden></label></div>
-    <div class="sub">Carport</div>
+    ${UI.row('Sample car',`<div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center"><input id="dw-car" type="range" min="0" max="1" step="0.005" value="${state.dw.car}"><button class="btn" data-dwact="play">${dwPlay?'Stop':'Drive'}</button></div>`)}
+    ${UI.row('Car status','<span id="dw-carst">–</span>')}
+    <div id="dw-read"></div>`;
+  const bCarport=`
     ${UI.row('Move',`<div class="acts"><button class="btn" data-sact="${S.tool==='carport'?'none':'carport'}" aria-pressed="${S.tool==='carport'}">${S.tool==='carport'?'Done':'Drag in 3D'}</button><button class="btn" data-dwact="cprot" title="Turn the carport 90°">Rotate 90°</button></div>`,'Drag the carport on the ground with the arrows, or use the steppers')}
     ${UI.row('Position',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${UI.stp('cp-x',cpPos().x,1,'ft')}${UI.stp('cp-y',cpPos().y,1,'ft')}</div>`,'Carport center: across the house (south − / north +) and front (−) to back (+), feet from the house corner')}
     ${UI.row('Jump to',UI.seg('data-dwset',Object.entries(CP_SLOTS).map(([k,v])=>['slot:'+k,v.name]),state.dw.cp?'':'slot:'+(CP_SLOTS[state.dw.slot]?state.dw.slot:'S')))}
     ${UI.row('Slab level',`<div style="display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px">${UI.stp('cp-z',+(cpLevel()??0).toFixed(2),0.25,'ft',state.dw.cpz==null)}${UI.seg('data-dwset',[['cpz:auto','Auto','Matches the drive it opens onto, or the ground'],['cpz:set','Set']],state.dw.cpz==null?'cpz:auto':'cpz:set')}</div>`,'Feet vs. the house slab')}
-    ${UI.row('Drive end',UI.seg('data-dwset',[['snap:0','Separate','Drive and carport placed on their own'],['snap:1','Into carport','Main drive ends with a straight run into the carport']],dwSnap()?'snap:1':'snap:0'))}
-    <div class="sub">Drive segments</div>
+    ${UI.row('Drive end',UI.seg('data-dwset',[['snap:0','Separate','Drive and carport placed on their own'],['snap:1','Into carport','Main drive ends with a straight run into the carport']],dwSnap()?'snap:1':'snap:0'))}`;
+  const bPath=`
     ${UI.row('Segment',UI.seg('data-dwset',[['act:0','Main'],...(state.dw.segs||[]).map((_,i)=>['act:'+(i+1),String(i+2)])],'act:'+(state.dw.active||0)),'New points go on the selected segment; drag any point in Draw mode to move it')}
     <div class="acts"><button class="btn" data-dwact="newseg" title="Start another drive segment (spur, wider apron, fill-in area)">New segment</button><button class="btn" data-dwact="delseg"${(state.dw.active||0)>0?'':' disabled'}>Delete segment</button></div>
     ${UI.row('Path',`<div class="acts"><button class="btn" data-sact="${S.tool==='drive'?'none':'drive'}" aria-pressed="${S.tool==='drive'}">${S.tool==='drive'?'Done':'Draw'}</button><button class="btn" data-dwact="undo"${state.dw.pts.length?'':' disabled'}>Undo point</button><button class="btn" data-dwact="clear"${state.dw.pts.length?'':' disabled'}>Clear</button></div>`,'Click on the grade from the street end to the parking end')}
@@ -3473,19 +3476,19 @@ ${UI.row('Grade rotation',`<div style="display:flex;gap:6px;align-items:stretch"
     <div class="acts"><button class="btn" data-dwact="fitloop" title="Try loop positions in front of the house and keep the one with the least cut/fill that clears the poles and drains away from the porch">Fit loop to grade</button></div>`:''}
     ${UI.row('Max slope',UI.seg('data-dwset',[8,10,12,15].map(v=>['maxS:'+v,v+'%']),'maxS:'+state.dw.maxS),'Steepest grade the profile may use')}
     ${state.dw.turn==='loop'?'':UI.row('Parking level',`<div style="display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px">${UI.stp('dw-pz',+(state.dw.pz??((dwDesign()?.zp??0)+S.z)).toFixed(2),0.25,'ft',state.dw.pz===null)}${UI.seg('data-dwset',[['pz:auto','Auto','Follow the ground'],['pz:set','Set']],state.dw.pz===null?'pz:auto':'pz:set')}</div>`,'Turnaround / parking end, feet vs. the house slab')}
-    ${UI.row('Sample car',`<div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center"><input id="dw-car" type="range" min="0" max="1" step="0.005" value="${state.dw.car}"><button class="btn" data-dwact="play">${dwPlay?'Stop':'Drive'}</button></div>`)}
-    ${UI.row('Car status','<span id="dw-carst">–</span>')}
-    <div id="dw-read"></div>
-    <details class="minidet" ${state.open.has('sp')?'open':''} data-det="sp"><summary>Site plan elevations</summary><div>
+    <div class="acts"><button class="btn" id="b-lyexp" title="Save every layout, grade edit and setting on this device to a file you can send or load on another device">Export my layouts</button><label class="btn" style="cursor:pointer">Import<input type="file" id="f-lyimp" accept=".json,application/json" hidden></label></div>`;
+  const bMore=`
+    <div class="sub">Site plan elevations</div><div style="display:flex;flex-direction:column;gap:8px">
       <div id="sp-read"></div>
       ${UI.row('Carport slab',`<div style="display:grid;grid-template-columns:1fr auto;gap:6px">${UI.stp('sp-cz',+(state.sp.cz??(STATS.spRows?.find(r=>r.it.id==='cslab')?.hi??0)).toFixed(2),0.05,'ft',state.sp.cz===null)}${UI.seg('data-sact',[['cz-auto','Auto','2" above the high corner'],['cz-set','Set']],state.sp.cz===null?'cz-auto':'cz-set')}</div>`)}
-      <div class="acts"><button class="btn" data-sact="fitsp" title="Cut/fill the grade under the driveway (flattened across its width), carport slab and patio, sloping 3:1 back to grade">Grade to fit hardscape</button></div></div></details>
-    <details class="minidet" ${state.open.has('wall')?'open':''} data-det="wall"><summary>Retaining wall placement</summary><div>
+      <div class="acts"><button class="btn" data-sact="fitsp" title="Cut/fill the grade under the driveway (flattened across its width), carport slab and patio, sloping 3:1 back to grade">Grade to fit hardscape</button></div></div>
+    <div class="sub">Old retaining wall</div><div style="display:flex;flex-direction:column;gap:8px">
       ${UI.row('3D tool',UI.seg('data-wact',[['none','Off'],['translate','Move'],['rotate','Spin']],W.tool,'tool'))}
       ${UI.row('Offset X',UI.stp('wall-x',W.x,0.25,'ft'))}${UI.row('Offset Y',UI.stp('wall-y',W.y,0.25,'ft'))}${UI.row('Rotation',UI.stp('wall-rot',W.rot,0.5,'°'))}
       ${UI.row('Height',`<div style="display:grid;grid-template-columns:1fr auto;gap:6px">${UI.stp('wall-z',W.z,0.05,'ft',W.fit)}${UI.seg('data-wact',[['fit-off','Set'],['fit-on','Fit','Sit the trace on the grade']],W.fit?'fit-on':'fit-off')}</div>`)}
-      <div id="wall-read"></div><div class="acts"><button class="btn" data-wact="reset">Reset wall</button></div></div></details>`;
-  return `<div id="site-card">${UI.sec('site','Site',body)}</div>`; }
+      <div id="wall-read"></div><div class="acts"><button class="btn" data-wact="reset">Reset wall</button></div></div>`;
+  const custom=(state.dw.layout||'custom')==='custom';
+  return `<div id="site-card">${UI.sec('site','Site & grade',bSite)}${UI.sec('drive','Driveway',bDrive)}${UI.sec('carport','Carport',bCarport)}${UI.sec('dwpath','Drive path & segments',bPath,'',custom)}${UI.sec('spmore','Site plan elevations & old wall',bMore,'',false)}</div>`; }
 // ---- panel control helpers (one look for every property) ----
 const UI={
   seg:(attr,items,cur,cls='')=>`<div class="seg ${cls}" role="group">${items.map(([v,t,tip])=>`<button type="button" ${attr}="${v}" aria-pressed="${String(v)===String(cur)}"${tip?` title="${esc(tip)}"`:''}>${t}</button>`).join('')}</div>`,
@@ -3493,7 +3496,7 @@ const UI={
   sld:(id,val,min,max,step,fmt)=>`<div class="sld"><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"><output for="${id}">${fmt(val)}</output></div>`,
   row:(label,ctl,tip)=>`<div class="prow"${tip?` title="${esc(tip)}"`:''}><span class="pl">${label}</span>${ctl}</div>`,
   chip:(attr,on,label,color,tip)=>`<button type="button" class="chip" ${attr} aria-pressed="${!!on}" style="--c:${color}"${tip?` title="${esc(tip)}"`:''}><i></i>${label}</button>`,
-  sec:(key,title,body,extra='')=>`<details class="sec" data-sec="${key}" ${state.open.has('sec:'+key)||!state.open.has('secx:'+key)?'open':''}><summary><h3>${title}</h3>${extra}<span class="chev">${CHEV}</span></summary><div class="sb">${body}</div></details>`,
+  sec:(key,title,body,extra='',dflt=true)=>`<details class="sec" data-sec="${key}" ${state.open.has('sec:'+key)||(dflt&&!state.open.has('secx:'+key))?'open':''}><summary><h3>${title}</h3>${extra}<span class="chev">${CHEV}</span></summary><div class="sb">${body}</div></details>`,
 };
 function framingSection(){
   // segmented controls drive the original <select>s (kept hidden) so every option keeps its rebuild logic
