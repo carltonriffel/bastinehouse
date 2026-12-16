@@ -887,13 +887,29 @@ function stickLen(a,b){ return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]); }
 // lookouts @ 16", 2x6 sub-fascia, plywood soffit, shingled top.
 // Faux 8/12 rake on the rear (4/12) half of each gable end, so from the side the gable reads as a symmetrical 8/12:
 // a ladder overhang hung off the gable wall below the real 4/12 rake, from the ridge down past the rear wall, with a short return onto the rear wall.
-// Owner STL truss: the faux rake is re-pitched (6/12) so its 2x4 lookouts stay inside the truss depth (above the bottom chord) and run
-// through the notched gable-truss verticals to nail to the first common truss; it ends in a boxed end where the lookouts would drop below the chord.
-function fauxGeom(){ const P=state.trussStl?6/12:PF_, zt=Y=>RTC-(Y-YR)*P;
+// Owner STL truss: the faux 8/12 ladder runs from the ridge down past the rear wall and dies into the back porch (rear shed) roof slope.
+// Lookouts near the ridge are inside the truss depth and nail to the first common truss; lower down they hang on a 2x6 ledger on the gable wall.
+const shedDeckTop = Y => shedSeat(Y)+5.5*IN+0.05;
+function fauxGeom(){ const P=PF_, zt=Y=>RTC-(Y-YR)*P;
+  if(state.trussStl){ const ye=Math.max(DP,(RTC+YR*P-SHED_SEAT-DP*REAR_P-5.5*IN)/(P-REAR_P)); return {P, zt, ye, cut:false, land:true, yw:DP, pl:'8/12'}; }
   let ye=DP+OH, cut=false; const yClear = YR + (RTC - 0.7 - (SHED_SEAT + 0.45))/P; if(yClear<DP){ ye=yClear; cut=true; }
-  if(state.trussStl){ let y=YR+0.5; while(y<DP && zt(y)-0.35 >= bc(y)+0.04) y+=0.05; if(y-0.25<ye){ ye=y-0.25; cut=true; } }
-  return {P, zt, ye, cut, yw:cut?ye:DP, pl:state.trussStl?'6/12':'8/12'}; }
-function genFauxRakes(layer,lvl){ const FG=fauxGeom(), P=FG.P, out=OH, ys=YR+0.3, RL=2, zt=FG.zt, sl=Math.hypot(1,P); let area=0, pos=[], spos=[];
+  return {P, zt, ye, cut, yw:cut?ye:DP, pl:'8/12'}; }
+function genFauxRakesLand(layer,lvl,FG){ const P=FG.P, zt=FG.zt, out=OH, ys=YR+0.3, ye=FG.ye, sl=Math.hypot(1,P), TX=trussXs(); let area=0, pos=[], spos=[];
+  const fits=y=>y<DP-T6-0.3 && zt(y)-0.35>=bc(y)+0.04; let yFit=ys; while(yFit<DP && fits(yFit)) yFit+=0.05;
+  for(const side of [-1,1]){ const xw=side<0?0:WD, xo=xw+side*out, X=f=>xw+side*f, lbl=side<0?'left':'right', xt=side<0?TX[0]-0.75*IN:TX[TX.length-1]+0.75*IN;
+    if(yFit<DP-0.3) add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'lf',len:(DP-yFit)*sl,label:`Faux 8/12 rake (${lbl}) · ledger 2x6 on the gable wall (below the trusses)`,color:COL.pt,g:{t:'stick',a:[X(0.07),yFit,zt(yFit)-0.42],b:[X(0.07),DP,zt(DP)-0.42],w:1.5*IN,d:5.5*IN}});
+    const y1=DP-0.25, n=Math.max(1,Math.round((y1-ys-0.3)/(16*IN))); for(let k=0;k<=n;k++){ const y=ys+0.3+(y1-ys-0.3)*k/n;
+      if(fits(y)){ const len=Math.abs(xo-side*0.1-xt); add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len,label:`Faux 8/12 rake (${lbl}) · ladder lookout 2x4 @ 16" (through the gable truss, nailed to the first common truss)`,color:COL.rafter,g:{t:'stick',a:[xt,y,zt(y)-0.2],b:[xo-side*0.1,y,zt(y)-0.2],w:1.5*IN,d:3.5*IN}}); }
+      else add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:out,label:`Faux 8/12 rake (${lbl}) · ladder lookout 2x4 @ 16" (on the gable-wall ledger)`,color:COL.rafter,g:{t:'stick',a:[X(0.15),y,zt(y)-0.2],b:[X(out-0.1),y,zt(y)-0.2],w:1.5*IN,d:3.5*IN}}); }
+    add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:(ye-ys)*sl,label:`Faux 8/12 rake (${lbl}) · fly rafter / rake board 2x6 (foot cut to land on the back porch roof)`,color:COL.rafter,g:{t:'stick',a:[xo,ys,zt(ys)-0.25],b:[xo,ye-0.2,zt(ye-0.2)-0.25],w:1.5*IN,d:5.5*IN}});
+    add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:Math.hypot(out,ye-DP)+0.5,label:`Faux 8/12 rake (${lbl}) · 2x4 sleeper on the porch roof deck under the foot (step flashing over)`,color:COL.pt,g:{t:'stick',a:[xw,DP+0.1,shedDeckTop(DP+0.1)+0.07],b:[xo,ye-0.1,shedDeckTop(ye-0.1)+0.07],w:1.5*IN,d:1.5*IN*0+3.5*IN}});
+    const poly=[[xw,ys],[xo,ys],[xo,ye],[xw,ye]];
+    for(const t of [[0,1,2],[0,2,3]]) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,y>=ye-1e-6?shedDeckTop(y)+0.02:zt(y)-0.7); }
+    area+=out*(ye-ys)*sl; }
+  add({layer,lvl,cat:'Rake',sku:'RSH-716',mode:'area',area,label:`Faux 8/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
+  add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`Faux 8/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
+}
+function genFauxRakes(layer,lvl){ const FG=fauxGeom(); if(FG.land) return genFauxRakesLand(layer,lvl,FG); P=FG.P, out=OH, ys=YR+0.3, RL=2, zt=FG.zt, sl=Math.hypot(1,P); let area=0, pos=[], spos=[];
   // Low loft: the 8/12 line reaches the rear shed roof before the rear wall, so the faux rake stops (boxed end) where its
   // soffit clears the shed roofing by ~4"; otherwise it runs out past the wall and returns onto the rear wall.
   const cut=FG.cut, ye=FG.ye, yw=FG.yw, TX=trussXs(), tin=state.trussStl;
@@ -1570,7 +1586,7 @@ function buildChecks(){
   push('Spans','ok','Shed & porch rafters 2x6 #2 SYP @ 24"',`Rear shed (3/12) spans ${ftin(BK-DP)}; front porch (3/12) spans 8'-0"; both under the ~13'-0" allowable (20 psf live, 10 dead). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`);
   { const ledgerTop=SHED_SEAT+plumb(5.5/12,REAR_P)+0.04, sill=Math.min(...(wallById('U1').openings||[]).map(o=>o.sill??99));
     push('Heights & roof geometry', sill-ledgerTop>=0.67?'ok':'warn','Rear shed meets the main wall',`At 3/12 the shed roof reaches ${ftin(ledgerTop)} at the main rear wall, above the 2nd floor deck (${ftin(SUB2)}), so the ledger fastens to the loft wall studs with structural screws and solid blocking. Loft window sills are at ${ftin(sill)}, leaving ${ftin(sill-ledgerTop)} for step flashing and siding.`); }
-  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a 10" knee wall (${ftin(PLATE2F)}), 6'-0" difference; 24" front heel. Studded gable-end trusses on 2x6 walls cut to the bottom chord, 18" ladder overhang; the rear faux rake is a 6/12 ladder nailed to the first common truss. STL tails are 24"; trimmed to the 18" eave.`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
+  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a 10" knee wall (${ftin(PLATE2F)}), 6'-0" difference; 24" front heel. Studded gable-end trusses on 2x6 walls cut to the bottom chord, 18" ladder overhang; the rear faux 8/12 rake is a ladder (upper lookouts nailed to the first common truss, lower ones on a gable-wall ledger) that dies into the back porch roof. STL tails are 24"; trimmed to the 18" eave.`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
   // SE best practice
   const bp=[
     ['ok','PT bottom plates on slab, sill sealer under exterior plates','Ground-contact SYP plates; sealer doubles as air seal.'],
@@ -1904,22 +1920,6 @@ function addCorbels(){ const geo=getCorbelGeo(), mat=FM.corbel||(FM.corbel=new T
       if(sx>=sy){ if(bx+sx/2-px>1.3) dirs.add('1,0'); if(px-(bx-sx/2)>1.3) dirs.add('-1,0'); } else { if(by+sy/2-py>1.3) dirs.add('0,1'); if(py-(by-sy/2)>1.3) dirs.add('0,-1'); } }
     for(const d of dirs){ const [dx,dy]=d.split(',').map(Number), c=new THREE.Mesh(geo,mat), xa=new THREE.Vector3(dx,0,-dy), ya=new THREE.Vector3(0,1,0), za=new THREE.Vector3().crossVectors(xa,ya);
       c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xa,ya,za)); c.position.copy(toV([px+dx*hw,py+dy*hw,top])); c.castShadow=true; if(p.layer==='carport'){ c.userData.fin=true; groups.carport.add(c); } else finGroup.add(c); } } }
-// Tapered Craftsman gable brackets under the main gable rakes (finished view): a 4x6 outlooker with a tapered nose, a 4x4 wall post
-// and a diagonal brace, painted to match the corbels. Three per gable end: one at the peak and one on each rake.
-let gbGeo=null;
-function getGableBracketGeo(){ if(gbGeo) return gbGeo; const L=OH-0.1, H=2.3, bd=5.5/12, pw=3.5/12, t=3.5*IN, sh=new THREE.Shape();
-  const P1=[L-0.8,-bd], P2=[pw,-H+0.35];
-  sh.moveTo(0,0); sh.lineTo(L,0); sh.lineTo(L,-0.13); sh.lineTo(L-0.5,-bd); sh.lineTo(P1[0],P1[1]); sh.lineTo(P2[0],P2[1]); sh.lineTo(pw,-H); sh.lineTo(pw*0.45,-H-0.18); sh.lineTo(0,-H-0.18); sh.lineTo(0,0);
-  const dx=P1[0]-P2[0], dy=P1[1]-P2[1], ln=Math.hypot(dx,dy), nx=-dy/ln, ny=dx/ln, d=0.27;           // inner edge of the brace, offset toward the corner
-  const q=[P2[0]+nx*d,P2[1]+ny*d], r=[q[0]+dx,q[1]+dy], hit=(A,B,f)=>{ const t2=f(A,B); return [A[0]+(B[0]-A[0])*t2,A[1]+(B[1]-A[1])*t2]; };
-  const C1=hit(q,r,(A,B)=>(-bd-A[1])/(B[1]-A[1])), C2=hit(q,r,(A,B)=>(pw-A[0])/(B[0]-A[0]));
-  const hole=new THREE.Path(); hole.moveTo(pw,-bd); hole.lineTo(C2[0],C2[1]); hole.lineTo(C1[0],C1[1]); hole.lineTo(pw,-bd); sh.holes.push(hole);
-  const g=new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:true,bevelThickness:0.015,bevelSize:0.015,bevelSegments:1}); g.translate(0,0,-t/2); g.computeVertexNormals(); return gbGeo=g; }
-function addGableBrackets(){ if(!LAYERS.find(l=>l.id==='trusses')||state.layers.trusses?.vis===false) return; gbGeo=null; const geo=getGableBracketGeo(), mat=FM.corbel||(FM.corbel=new THREE.MeshStandardMaterial({color:'#f3f1ec',roughness:0.6,metalness:0,side:THREE.DoubleSide}));
-  const FG=fauxGeom(), front=y=>tc(y)-plumb(4.4/12,PF_), rear=y=>FG.zt(y)-0.7, dr=Math.min(4.5,FG.ye-YR-0.9);
-  const spots=[[YR,Math.min(front(YR),rear(YR))],[YR-4.5,front(YR-4.5)]]; if(dr>1) spots.push([YR+dr,rear(YR+dr)]);
-  for(const side of [-1,1]){ const xa=new THREE.Vector3(side,0,0), ya=new THREE.Vector3(0,1,0), za=new THREE.Vector3().crossVectors(xa,ya);
-    for(const [y,z] of spots){ const c=new THREE.Mesh(geo,mat); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xa,ya,za)); c.position.copy(toV([side<0?-0.12:WD+0.12,y,z])); c.castShadow=true; finGroup.add(c); } } }
 function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(c); c.traverse(o=>{ if(o.geometry&&o.geometry!==boxGeo) o.geometry.dispose(); }); }
   for(const c of [...groups.carport.children]) if(c.userData.fin) groups.carport.remove(c);
   finGroup.visible=!!state.finish; if(!state.finish) return;
@@ -1961,12 +1961,12 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
     for(let x=x0,i=0; x<x1-0.05; x+=bw+gap,i++){ const ww=Math.min(bw,x1-x); const b=new THREE.Mesh(boxGeo,i%3===1?FM.deck2:FM.deck); b.scale.set(ww,0.09,y1-y0+0.1); b.position.copy(toV([x+ww/2,(y0+y1)/2-0.05,top-0.045])); b.receiveShadow=b.castShadow=true; finGroup.add(b); }
     for(const [cx,cy,sx,sy] of [[(x0+x1)/2,y0-0.06,x1-x0+0.2,0.12],[x0-0.06,(y0+y1)/2,0.12,y1-y0],[x1+0.06,(y0+y1)/2,0.12,y1-y0]]){ const sk=new THREE.Mesh(boxGeo,FM.trim); sk.scale.set(sx,0.75,sy); sk.position.copy(toV([cx,cy,top-0.38])); sk.castShadow=true; finGroup.add(sk); } }
   // ridge cap over the main roof (where the two main decks meet)
-  addCorbels(); addGableBrackets();
+  addCorbels();
   const mains=M.filter(m=>m.layer==='rsheath'&&m.g?.t==='stick'&&/main (rear|front) slope/.test(m.label)); if(mains.length===2){ const r=toV(mains[0].g.b), cap=new THREE.Mesh(boxGeo,(state.finStyle||'shingle')==='shingle'?FM.capS:FM.seam); cap.scale.set(mains[0].g.w+0.1,0.14,1.0); cap.position.set(r.x,r.y+0.16,r.z); cap.castShadow=true; finGroup.add(cap); }
 }
 function applyFinish(){ const on=!!state.finish; if(on) finEnv();
   for(const ms of meshes){ const m=M[ms.userData.mi]; if(!m||!['porch','shed','carport','trusses','l1ext','wrap'].includes(m.layer)) continue; if(ms.material===selMat) continue;
-    const fm=!on?null:/Fascia|fascia|rake board|Rake board|Faux 8\/12 rake soffit/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
+    const fm=!on?null:/Fascia|fascia|rake board|Rake board|Faux 8\/12 rake/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
   for(const c of groups.carport.children) if(c.userData.fin) c.visible=on; for(const id of ['wsheath','rsheath','hardware']) groups[id].visible=on?false:state.layers[id].vis; finGroup.visible=on; dimsGroup.visible=dimsOn(); labelsEl.hidden=!dimsOn(); const b=document.getElementById('b-finish'); if(b) b.setAttribute('aria-pressed',on); }
 function setFinish(on){ state.finish=on; try{ localStorage.setItem('bastine.finish',on?'1':'0'); }catch(e){} buildFinish(); applyFinish(); }
 
