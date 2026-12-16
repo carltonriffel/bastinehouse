@@ -387,13 +387,15 @@ const WD = 30, DP = 26, RIDGE_DWG = 21.8;
 // outside face of the wall, so heel height (plate → top of top chord, plumb at outside face) = top-chord plumb depth.
 const TC_D = 3.5/12, BC_D = 3.5/12;
 const plumb = (d,p) => d*Math.sqrt(1+p*p);
-const HEEL_R = plumb(TC_D,4/12), HEEL_F = plumb(TC_D,8/12);   // 3-11/16" rear, 4-3/16" front
+let HEEL_R = plumb(TC_D,4/12), HEEL_F = plumb(TC_D,8/12);     // standard: 3-11/16" rear, 4-3/16" front; raised heel adds HEEL_UP (set in applyGeometry)
+let HEEL_UP = 0.5;
 let BK, PLATE1, SUB2, PLATE2B, YR, RTC, PLATE2F, RBC, SHED_SEAT, PORCH_SEAT, AREA_L1, BUMP_PLATE, LOFT_WIN, LOFT_HEAD, GABLE_HEAD;
 const PB_ = 4/12, PF_ = 8/12;                 // rear / front main-roof pitch (A-9)
 const JOIST_D = {syp:11.25, ij:11.875, ft:12, ft16:16};
 // Resolved mode: plan strings close to the overall dims; plate heights stay as drawn and studs are cut from stock lengths.
 function applyGeometry(){
   const Rz = state.geo==='resolved';
+  HEEL_UP = state.heelUp ? 0.5 : 0; HEEL_R = plumb(TC_D,PB_) + HEEL_UP; HEEL_F = plumb(TC_D,PF_) + HEEL_UP;   // raised heel: roof planes 6" higher, plates unchanged
   BK = state.bedClear ? DP + state.bedClear + T6 + 2*DW          // bedroom set to a finished clear depth
      : (Rz ? 36 : 36 + 1/12);                                   // 10'+26' and 16'-1"+17'-9"+2'-2" both = 36'-0"
   PLATE1 = 9.0;                                                 // A-3–A-6 top of plate
@@ -578,6 +580,7 @@ const state = {
   site:(()=>{ const d={vis:true,x:null,y:0,z:0,rot:177.3,op:0.85,tool:'none',mode:'push',inc:0.5,rad:4,target:-8/12,view:'elev',front:'N',old:true,contrast:1,cont:true}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.site.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   wall:(()=>{ const d={vis:false,x:0,y:0,z:0,rot:0,fit:false,tool:'none'}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.wall.v2')||'{}'),tool:'none'}; }catch(e){ return d; } })(),
   sp:(()=>{ const d={vis:true,cz:null}; try{ return {...d,...JSON.parse(localStorage.getItem('bastine.sp')||'{}')}; }catch(e){ return d; } })(),
+  heelUp:(()=>{ try{ return localStorage.getItem('bastine.heelup')!=='0'; }catch(e){ return true; } })(),
   loftLow:(()=>{ try{ return localStorage.getItem('bastine.loftlow')!=='0'; }catch(e){ return true; } })(),
   extOC:16, joist:'ft', porchPosts:4, patioPosts:2, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
@@ -895,9 +898,11 @@ function genTrusses(){
     S([YR+0.01,bcPk+BC_D],[YR-0.01,RTC-plumb(TC_D,PF_)],'king post web');
     S([fm,wz(fm)],[fm+0.01,tb(fm)],'web'); S([fm,wz(fm)],[YR-2.4,tb(YR-2.4)],'web'); S([fm,wz(fm)],[2.4,tb(2.4)],'web');
     S([rm,wzr(rm)],[rm+0.01,tb(rm)],'web'); S([rm,wzr(rm)],[YR+2.0,tb(YR+2.0)],'web');
+    // raised heel: 2x4 end vertical at the outside face, bottom chord to top chord
+    if(HEEL_UP>0){ const yv=1.75*IN; S([DP-yv,PLATE2B+BC_D],[DP-yv+0.001,tb(DP-yv)],'raised heel end vertical, rear (2x4)'); S([yv,PLATE2F+BC_D],[yv+0.001,tb(yv)],'raised heel end vertical, front (2x4)'); }
     // galvanized connector plates (both faces) at heels and peak
     for(const side of [-1,1]){ const xo=X+side*0.07;
-      for(const [y,z,h] of [[DP-0.2,PLATE2B+0.22,0.42],[0.2,PLATE2F+0.24,0.46],[YR,(RTC+bcPk)/2,0.9]])
+      for(const [y,z,h] of [[DP-0.2,PLATE2B+(0.42+HEEL_UP)/2,0.42+HEEL_UP],[0.2,PLATE2F+(0.46+HEEL_UP)/2,0.46+HEEL_UP],[YR,(RTC+bcPk)/2,0.9]])
         add({layer,lvl,cat:'Trusses',sku:null,mode:'none',label:`${tag} · steel truss plate`,color:MET,g:{t:'box',c:[xo,y,z],s:[0.012,0.55,h]}}); }
     // H2.5A uplift ties: wrap truss to double top plate on the inside face, both bearings
     for(const [y,z] of [[yRi-0.01,PLATE2B-0.12],[yFi+0.01,PLATE2F-0.12]])
@@ -916,8 +921,9 @@ function genTrusses(){
   for(const y of [-OH, DP+OH]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:WD+2*OH,label:'Sub-fascia (main eave)',color:COL.rafter,g:{t:'box',c:[WD/2,y,tc(y)-0.24],s:[WD+2*OH,1.5*IN,5.5*IN]}});
   // vented 2x4 eave blocks, one per truss bay, on the inside edge of each bearing plate
   const bays=[[0.5,2-0.75*IN]]; for(let x=2; x<28; x+=2) bays.push([x+0.75*IN,x+2-0.75*IN]); bays.push([28+0.75*IN,WD-0.5]);
-  for(const [y,z] of [[T6-0.75*IN,PLATE2F+1.75*IN],[DP-T6+0.75*IN,PLATE2B+1.75*IN]]) for(const [x0,x1] of bays)
-    add({layer,lvl,cat:'Blocking',sku:'SYP-2x4',mode:'lf',len:x1-x0,label:'Vented 2x4 eave block between trusses (inside edge of plate)',color:COL.short,g:{t:'box',c:[(x0+x1)/2,y,z],s:[x1-x0,1.5*IN,3.5*IN]}});
+  { const bd=HEEL_UP>0?9.25:3.5, bs=HEEL_UP>0?'2x10':'2x4';
+  for(const [y,z] of [[T6-0.75*IN,PLATE2F+bd/24],[DP-T6+0.75*IN,PLATE2B+bd/24]]) for(const [x0,x1] of bays)
+    add({layer,lvl,cat:'Blocking',sku:'SYP-'+bs,mode:'lf',len:x1-x0,label:`Vented ${bs} eave block between trusses (inside edge of plate${HEEL_UP>0?', full raised-heel height':''})`,color:COL.short,g:{t:'box',c:[(x0+x1)/2,y,z],s:[x1-x0,1.5*IN,bd*IN]}}); }
   // loft partitions under the trusses: clips where walls cross trusses, flat 2x4 nailers where walls run between trusses
   let clips=0;
   for(const w of WALLS){ if(w.layer!=='l2walls'||w.ext) continue;
@@ -1430,7 +1436,7 @@ function buildChecks(){
   const fh = OPEN_REC.filter(o=>o.id==='W1');
   push('Heights & roof geometry', fh.every(o=>o.hdr.ok)?'ok':'warn','Front openings: 8\'-1 1/4" heads',`<code>${num(fh[0].avail,2)}"</code> below the double top plate, so headers max out at 2x8. Largest RO ${ftin(Math.max(...fh.map(o=>o.ro)))} vs (2) 2x8 allowable ${ftin(HDR_SPAN['roof+floor']['2x8'])}.`);
   const dr=(RTC+0.04-RIDGE_DWG)*12;
-  if(!state.loftLow) push('Heights & roof geometry','warn','Ridge label doesn\'t match pitch + plate',`Rear plate ${num(PLATE2B,2)}' + ${num(HEEL_R*12,2)}" standard heel + 4/12 over 11'-4" puts the ridge at <code>${ftin(RTC+0.04)}</code>; A-3–A-6 call <code>21.8'</code> (${num(dr,1)}" lower). No positive heel reaches 21.8', so the label is the likely error. Truss designer to confirm before ordering.`);
+  if(!state.loftLow) push('Heights & roof geometry','warn','Ridge label doesn\'t match pitch + plate',`Rear plate ${num(PLATE2B,2)}' + ${num(HEEL_R*12,2)}" heel + 4/12 over 11'-4" puts the ridge at <code>${ftin(RTC+0.04)}</code>; A-3–A-6 call <code>21.8'</code> (${num(dr,1)}" lower). No positive heel reaches 21.8', so the label is the likely error. Truss designer to confirm before ordering.`);
   push('Heights & roof geometry','info','Front loft knee wall',`8/12 from the ridge line gives a <code>${ftin(PLATE2F-SUB2)}</code> knee wall (plate at ${ftin(PLATE2F)}).`);
   const risers=Math.ceil(SUB2*12/7.75), rh=SUB2*12/risers;
   { const S=STATS.stair;
@@ -1480,7 +1486,7 @@ function buildChecks(){
   // spans
   { const inl = state.extOC===24;
     push('Truss bearing','ok','Full bearing on the double top plate',`Each truss has a level bottom-chord seat across the full 5-1/2" of the 2x6 plate at the rear wall (plate ${ftin(PLATE2B)}) and the front knee wall (plate ${ftin(PLATE2F)}); the scissor slope starts at the inside face of the wall.`);
-    push('Truss bearing','ok','Standard heels match the roof planes',`Top-chord bottom edge meets the plate at the outside face: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12) for 2x4 chords. Ridge, knee-wall height and rake-wall plates are all derived from these.`);
+    push('Truss bearing','ok',HEEL_UP>0?'Raised heels (+6")':'Standard heels match the roof planes',HEEL_UP>0?`Top chords sit 6" above a standard heel at both bearings: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12), with a 2x4 end vertical at the outside face and 2x10 vented blocking. Room for full-depth insulation over the plates; the roof and ridge rise 6".`:`Top-chord bottom edge meets the plate at the outside face: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12) for 2x4 chords. Ridge, knee-wall height and rake-wall plates are all derived from these.`);
     push('Truss bearing','ok','Uplift: H2.5A at every bearing',`${STATS.trusses*2} ties, one per truss end, on the inside face of the plate (shown in steel grey). Vented 2x4 blocking sits on the inside edge of the plate between trusses, below the sheathing.`);
     push('Truss bearing',inl?'ok':'info',inl?'In-line framing':'Trusses vs. stud layout',inl?'Exterior studs at 24" o.c. land directly under every truss.':`Trusses are at 24" o.c. and studs at 16", so only every other truss lands over a stud. A double top plate covers this (IRC R602.3.2); switch to 24" studs for in-line framing.`);
     push('Truss bearing','ok','Dropped gable with ladder overhang',`Gable rake walls sit one lookout depth (${num(plumb(3.5,PF_),2)}" front, ${num(plumb(3.5,PB_),2)}" rear, plumb) below the roof plane. 2x4 lookouts @ 24" bear on the rake plate and run back into the first truss, 2' in.`);
@@ -2668,6 +2674,52 @@ async function exportPdfSet(){
 }
 
 document.getElementById('b-pdf').addEventListener('click',exportPdfSet);
+// ---- truss profile → DXF (R12 ASCII, inches). Origin: outside face of the front knee wall, top of its bearing plate.
+function trussDXF(){
+  const Z0=PLATE2F, P=(y,z)=>[y*12,(z-Z0)*12], ents=[], LAY=[['CHORDS',5],['WEBS',4],['HEEL',6],['BEARING',8],['PLATES',9],['ANNO',7],['DIM',3]];
+  const f=v=>(Math.round(v*10000)/10000).toString();
+  const line=(a,b,l)=>ents.push(`0\nLINE\n8\n${l}\n10\n${f(a[0])}\n20\n${f(a[1])}\n30\n0\n11\n${f(b[0])}\n21\n${f(b[1])}\n31\n0`);
+  const poly=(pts,l)=>{ for(let i=0;i<pts.length;i++) line(pts[i],pts[(i+1)%pts.length],l); };
+  const text=(p,h,s,l='ANNO',rot=0,c=false)=>ents.push(`0\nTEXT\n8\n${l}\n10\n${f(p[0])}\n20\n${f(p[1])}\n30\n0\n40\n${f(h)}\n1\n${String(s).replace(/[\r\n]/g,' ')}\n50\n${f(rot)}${c?`\n72\n1\n11\n${f(p[0])}\n21\n${f(p[1])}\n31\n0`:''}`);
+  const fi=v=>{ let a=Math.round(Math.abs(v)*16), ft=Math.floor(a/192); a-=ft*192; const wi=Math.floor(a/16); let n=a%16, d=16; while(n&&n%2===0){ n/=2; d/=2; } return (v<0?'-':'')+`${ft}'-${wi}${n?` ${n}/${d}`:''}"`; };
+  let n=0;
+  for(const m of M){ if(!m.g||!(m.label||'').startsWith('Truss T1 (')||/steel truss plate|hurricane/i.test(m.label)) continue; const g=m.g, lab=m.label;
+    const l=/heel/.test(lab)?'HEEL':/chord/.test(lab)?'CHORDS':'WEBS';
+    if(g.t==='stick'){ const a=P(g.a[1],g.a[2]), b=P(g.b[1],g.b[2]); const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1, h=g.d*12/2, nx=-dy/L*h, ny=dx/L*h;
+      poly([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],l); n++; }
+    else if(g.t==='box'){ const [, cy, cz]=g.c, [, sy, sz]=g.s; const a=P(cy-sy/2,cz-sz/2), b=P(cy+sy/2,cz+sz/2); poly([a,[b[0],a[1]],b,[a[0],b[1]]],l); n++; } }
+  // bearings: double top plate + stud stub on the front knee wall and the rear loft wall
+  for(const [y0,pz] of [[0,PLATE2F],[DP-T6,PLATE2B]]){ const a=P(y0,pz-3/12), b=P(y0+T6,pz); poly([a,[b[0],a[1]],b,[a[0],b[1]]],'BEARING'); line([a[0],a[1]-1.5],[b[0],a[1]-1.5],'BEARING'); line([a[0],a[1]],[a[0],a[1]-18],'BEARING'); line([b[0],a[1]],[b[0],a[1]-18],'BEARING'); }
+  // pitch, labels, dimensions
+  const pk=P(YR,RTC), fe=P(-OH,tc(-OH)), re=P(DP+OH,tc(DP+OH)), fb=P(0,PLATE2F), rb=P(DP,PLATE2B), H=4;
+  text(P(YR/2-1.5,tc(YR/2)+1.1),H,'8/12','ANNO',Math.atan(PF_)*180/Math.PI); text(P((YR+DP)/2+0.5,tc((YR+DP)/2)+0.9),H,'4/12','ANNO',-Math.atan(PB_)*180/Math.PI);
+  const dimH=(x0,x1,y,s)=>{ line([x0,y],[x1,y],'DIM'); line([x0,y-3],[x0,y+3],'DIM'); line([x1,y-3],[x1,y+3],'DIM'); text([(x0+x1)/2,y+2],3.5,s,'DIM',0,true); };
+  const dimV=(x,y0,y1,s,left=false)=>{ line([x,y0],[x,y1],'DIM'); line([x-3,y0],[x+3,y0],'DIM'); line([x-3,y1],[x+3,y1],'DIM'); text([left?x-4-s.length*3.2:x+4,(y0+y1)/2-1.5],3.5,s,'DIM'); };
+  const yb=Math.min(fb[1],rb[1])-30; dimH(fb[0],rb[0],yb,fi(rb[0]-fb[0])+' OUT-TO-OUT BEARING'); dimH(fe[0],re[0],yb-14,fi(re[0]-fe[0])+' OVERALL W/ 18" OVERHANGS');
+  dimH(fb[0],pk[0],pk[1]+14,fi(pk[0]-fb[0])); dimH(pk[0],rb[0],pk[1]+14,fi(rb[0]-pk[0]));
+  dimV(fb[0]-10,fb[1],fb[1]+HEEL_F*12,`HEEL ${fi(HEEL_F*12)}`,true); dimV(rb[0]+10,rb[1],rb[1]+HEEL_R*12,`HEEL ${fi(HEEL_R*12)}`);
+  dimV(pk[0]+8,fb[1],pk[1],`PEAK ${fi(pk[1]-fb[1])} ABOVE FRONT BRG`); dimV(rb[0]+40,fb[1],rb[1],`REAR BRG ${fi(rb[1]-fb[1])} ABOVE FRONT BRG`);
+  const tx=fe[0], ty=yb-40;
+  [`BASTINE HOUSE - TRUSS T1 (${STATS.trusses} REQ'D @ 24" O.C.)`,`ASYMMETRICAL SCISSOR, 8/12 FRONT / 4/12 REAR, 2x4 CHORDS & WEBS`,
+   `${HEEL_UP>0?'RAISED HEEL +6" (2x4 END VERTICALS)':'STANDARD HEEL'} - HEELS ${fi(HEEL_F*12)} FRONT, ${fi(HEEL_R*12)} REAR (PLUMB AT OUTSIDE FACE)`,
+   `BEARINGS: FRONT KNEE WALL PLATE ${fi(PLATE2F*12)}, REAR LOFT WALL PLATE ${fi(PLATE2B*12)} ABOVE 1ST FLOOR SLAB (2x6 WALLS, 5-1/2" SEAT)`,
+   `SCISSOR BOTTOM-CHORD PEAK ${fi((RBC-Z0)*12)} ABOVE FRONT BRG. UNITS: INCHES. ORIGIN: OUTSIDE FACE / TOP OF FRONT BEARING PLATE.`,
+   'PRELIMINARY PROFILE FOR COORDINATION. FINAL WEBBING, PLATES AND LOADS BY THE TRUSS MANUFACTURER.'].forEach((s,i)=>text([tx,ty-i*7],i?4:5.5,s));
+  const hdr=`0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n1\n9\n$MEASUREMENT\n70\n0\n0\nENDSEC`;
+  const tab=`0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n${LAY.length}\n`+LAY.map(([nm,c])=>`0\nLAYER\n2\n${nm}\n70\n0\n62\n${c}\n6\nCONTINUOUS`).join('\n')+`\n0\nENDTAB\n0\nENDSEC`;
+  return {dxf:[hdr,tab,'0\nSECTION\n2\nENTITIES',...ents,'0\nENDSEC\n0\nEOF'].join('\n')+'\n', n};
+}
+async function exportTrussDXF(){ const msg=document.getElementById('pdf-msg');
+  const {dxf,n}=trussDXF(); if(!n){ msg.textContent='No truss found to export.'; return; }
+  const filename=`Bastine-House-truss-T1-${HEEL_UP>0?'raised-heel':'standard-heel'}.dxf`, blob=new Blob([dxf],{type:'application/dxf'}); window.__lastDxf=dxf;
+  const dl = window.claude?.use ? await Promise.race([window.claude.use('downloads'), new Promise(r=>setTimeout(()=>r(null),4000))]).catch(()=>null) : null;
+  if(dl){ try{ await dl.save({filename,data:blob}); msg.textContent=`Saved ${filename}`; }
+    catch(e){ if(e?.code==='declined'){ msg.textContent='Save cancelled.'; return; }
+      try{ const { zipSync, strToU8 } = await import('three/addons/libs/fflate.module.js'); await dl.save({filename:filename.replace(/\.dxf$/,'-dxf.zip'),data:new Blob([zipSync({[filename]:strToU8(dxf)})])}); msg.textContent='Saved the DXF (zipped).'; }
+      catch(e2){ msg.textContent = e2?.code==='declined' ? 'Save cancelled.' : 'Saving isn\'t available in this view.'; } } }
+  else { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; document.body.appendChild(a); a.click(); a.remove(); msg.textContent=`Downloaded ${filename}`; } }
+document.addEventListener('click',e=>{ if(e.target?.id==='b-dxf'){ e.preventDefault(); exportTrussDXF(); } });
+
 // ---- feedback: saved to the artifact's shared db (collection "feedback"); Claude reads it on request ----
 { const dlg=document.getElementById('fbdlg'), txt=document.getElementById('fbtext'), msg=document.getElementById('fbmsg'), send=document.getElementById('fbsend'), fbBtn=document.getElementById('b-fb'); let cat='Other', dbP=null, userP=null;
   const getDb=()=>{ if(!window.claude?.use) return Promise.resolve(null); if(!dbP) dbP=window.claude.use('db').catch(()=>null); return dbP; };
@@ -3510,6 +3562,7 @@ function framingSection(){
     ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
     ${UI.row('Bedroom',o('o-bd',[['11',"11'"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
+    ${UI.row('Truss heel',`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px">${o('o-heel',[['1','Raised +6"','Raised heel: top chords 6" higher at both bearings, with a 2x4 end vertical and taller vented blocking. Plates stay put; the roof and ridge rise 6"'],['0','Standard','Top-chord bottom edge at the outside top corner of the plate']],state.heelUp?'1':'0')}<button class="btn" id="b-dxf" title="Download the truss profile (T1) as a DXF drawing in inches: chords, webs, heels, bearings and key dimensions. Opens in AutoCAD, DraftSight, LibreCAD, etc.; save as DWG from there">Export DXF</button></div>`)}
     ${UI.row('Loft rear wall',o('o-loft',[['1','6\'-1" (72" clear)','Rear loft wall 6\'-1" above the subfloor so the ceiling starts at 72". Front 8/12 unchanged; ridge drops and moves forward, rear stays 4/12'],['0','8\'-3" as drawn','Rear loft plate at 18\'-3 5/8" as on A-3–A-6']],state.loftLow?'1':'0'))}
     ${UI.row('Rear porch',o('o-wrap',[['0','Standard'],['1','Carport off patio','Carport wrapping the corner off the covered patio: same pitch and height, clean hip at the corner']],state.wrap?'1':'0'))}
     ${state.wrap?UI.row('Carport end',o('o-wend',[['shed','Shed end'],['hip','Hip end']],state.wrapEnd==='hip'?'hip':'shed')):''}
@@ -3630,6 +3683,7 @@ $('#tab-layers').addEventListener('change',e=>{
   if(id==='o-bd'){ state.bedClear=+e.target.value; rebuild(); return; }
   if(id==='o-tp'){ state.patioPosts=+e.target.value; rebuild(); return; }
   if(id==='o-wend'||id==='o-wlen'){ if(id==='o-wend') state.wrapEnd=e.target.value; else state.wrapLen=e.target.value==='win'?'win':+e.target.value; try{ localStorage.setItem('bastine.wrapopt',JSON.stringify({end:state.wrapEnd,len:state.wrapLen})); }catch(e2){} if(typeof dwMemo!=='undefined') dwMemo=null; rebuild(); try{ dwBuild(); buildSitePlan(); redrawSite(); }catch(e2){} return; }
+  if(id==='o-heel'){ state.heelUp=e.target.value==='1'; try{ localStorage.setItem('bastine.heelup',state.heelUp?'1':'0'); }catch(e2){} rebuild(); return; }
   if(id==='o-loft'){ state.loftLow=e.target.value==='1'; try{ localStorage.setItem('bastine.loftlow',state.loftLow?'1':'0'); }catch(e2){} rebuild(); return; }
   if(id==='o-wrap'){ state.wrap=e.target.value==='1'; try{ localStorage.setItem('bastine.wrap',state.wrap?'1':'0'); }catch(e2){} if(typeof dwMemo!=='undefined') dwMemo=null; rebuild(); try{ dwBuild(); buildSitePlan(); redrawSite(); }catch(e2){} return; }
   if(id==='o-s'){ state.snap=e.target.value==='1'; rebuild(); return; }
@@ -3720,7 +3774,7 @@ applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildSc
 { let s2=null; try{ s2=localStorage.getItem('bastine.seat2'); localStorage.setItem('bastine.seat2','1'); }catch(e){} if(!s2){ seatHouse(); redrawSite(); } } dwBuild(); if(state.wall.fit) wallFitZ(); applyWall(false); buildSitePlan(); requestAnimationFrame(loop);
 { let f=null; try{ f=localStorage.getItem('bastine.pn3'); localStorage.setItem('bastine.pn3','1'); if(!f){ localStorage.removeItem('bastine.lygrade.pN'); if(state.dw.edits) delete state.dw.edits.pN; } }catch(e){} if(!f){ try{ dwApplyLayout('pN'); dwBuild(); buildSitePlan(); }catch(e){ console.error(e); } } }
 { let f=null; try{ f=localStorage.getItem('bastine.lay6'); localStorage.setItem('bastine.lay6','1'); if(!f){ for(const k of ['pN','p1','p2','p3','d2','d3','n4']) localStorage.removeItem('bastine.lygrade.'+k); if(state.dw.edits) for(const k of ['pN','p1','p2','p3','d2','d3','n4']) delete state.dw.edits[k]; state.dw.nlOff=[0,0]; } }catch(e){} if(!f&&state.dw.layout!=='custom'){ const l=state.dw.layout; try{ dwApplyLayout(DW_LAYOUTS[l]?l:'pN'); dwBuild(); buildSitePlan(); }catch(e){ console.error(e); } } }   // driveway options v3 + excavated pad: re-apply the current layout on the new ground
-window.__app={dirtRefresh,dwGravel,dwSegs,dwUtil,EXCAV,excavApply,applySite,exportPdfSet,dwShift,STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
+window.__app={trussDXF,dirtRefresh,dwGravel,dwSegs,dwUtil,EXCAV,excavApply,applySite,exportPdfSet,dwShift,STATS:()=>STATS,SP_ITEMS:()=>SP_ITEMS(),spGroup:()=>sitePlanGroup,buildUSDZ,dwDesign,toLocal,siteToPlan,h0Z,gridZ,CARPORT,SCAN_DRIVES,GRID,dwSteps:()=>dwSteps(),car:()=>dwCarObj,drainCheck,gradeAt,state,COST:()=>COST,M:()=>M,cam:()=>cam,controls,setView,renderer,THREE,setOrtho};
 </script>
 
 </body>
