@@ -1647,7 +1647,7 @@ function fndPrism(poly,holes,z0,z1){ const sh=new THREE.Shape(poly.map(([x,y])=>
 function fndInset(P,d){ const n=P.length, out=[]; for(let i=0;i<n;i++){ const a=P[(i-1+n)%n], b=P[i], c=P[(i+1)%n], e1=[b[0]-a[0],b[1]-a[1]], e2=[c[0]-b[0],c[1]-b[1]], l1=Math.hypot(...e1)||1, l2=Math.hypot(...e2)||1;
   out.push([b[0]+(-e1[1]/l1-e2[1]/l2)*d, b[1]+(e1[0]/l1+e2[0]/l2)*d]); } return out; }   // CCW polygon, orthogonal corners
 function fndPads(){ const pads=[];
-  for(const m of (M||[])){ if(m.cat!=='Posts'||!m.g||!m.g.c||m.layer==='carport') continue; if(state.layers?.[m.layer]&&!state.layers[m.layer].vis) continue; const [X,Y]=m.g.c, col=/Column/.test(m.label);
+  for(const m of (M||[])){ if(m.cat!=='Posts'||!m.g||!m.g.c||m.layer==='carport'||m.layer==='porch') continue; /* porch posts bear on the porch slab */ if(state.layers?.[m.layer]&&!state.layers[m.layer].vis) continue; const [X,Y]=m.g.c, col=/Column/.test(m.label);
     if(pads.some(p=>Math.hypot(p.X-X,p.Y-Y)<1)) continue; pads.push({X,Y,col,h:col?1.25:1,top:col?-FND.slab:FND.patTop-FND.patT}); } return pads; }
 function fndQuantities(){ const FP=footprintSamples().poly, A=P=>{ let a=0; for(let i=0;i<P.length;i++){ const p=P[i], q=P[(i+1)%P.length]; a+=p[0]*q[1]-q[0]*p[1]; } return Math.abs(a)/2; };
   const IB=WALLS.filter(w=>w.lvl===0&&!w.ext&&w.bearing&&w.bearing!=='none'), pat=SP_ITEMS().find(i=>i.id==='patio');
@@ -2581,7 +2581,7 @@ async function exportPdfSet(){
       // walls (light outline for reference)
       doc.setLineWidth(0.35); doc.setDrawColor(120); for(const w of WALLS.filter(w=>w.lvl===0)){ const t=w.size==='2x6'?T6:T4, a=w.from, b=w.to, c=w.at; if(w.axis==='x') poly([[a,c-t/2],[b,c-t/2],[b,c+t/2],[a,c+t/2]]); else poly([[c-t/2,a],[c+t/2,a],[c+t/2,b],[c-t/2,b]]); } doc.setDrawColor(0);
       // post pads
-      const posts=M.filter(m=>m.cat==='Posts'&&m.g&&m.g.c&&(state.layers[m.layer]?.vis!==false)); const pads=[];
+      const posts=M.filter(m=>m.cat==='Posts'&&m.g&&m.g.c&&m.layer!=='porch'&&(state.layers[m.layer]?.vis!==false)); const pads=[];
       for(const m of posts){ const [X,Y]=m.g.c; if(X<-7||X>WD+5||Y<-9.5||Y>BK+2) continue; if(pads.some(p=>Math.hypot(p[0]-X,p[1]-Y)<1)) continue; pads.push([X,Y,/Column/.test(m.label)]); }
       for(const [X,Y,col] of pads){ const h=col?1.25:1; doc.setLineWidth(0.5); doc.setLineDashPattern([3,2],0); poly([[X-h,Y-h],[X+h,Y-h],[X+h,Y+h],[X-h,Y+h]]); doc.setLineDashPattern([],0); doc.setLineWidth(0.8); poly([[X-0.23,Y-0.23],[X+0.23,Y-0.23],[X+0.23,Y+0.23],[X-0.23,Y+0.23]]); const [px,py]=T(X+h,Y+h); doc.setFontSize(6.5); doc.text(col?'F3':'F2',px+1,py-1); }
       // anchor bolts @ 6' o.c. on exterior walls
@@ -2589,7 +2589,7 @@ async function exportPdfSet(){
       // tags
       const tag=(t,X,Y,a='left')=>{ const [px,py]=T(X,Y); if(state.mirror) a=a==='left'?'right':a==='right'?'left':a; doc.setFontSize(7); doc.text(pt(t),px,py,{align:a}); };
       tag('T/SLAB 100\'-0"',15,DP*0.45,'center'); tag('4" SLAB ON 6 MIL VAPOR RETARDER',15,DP*0.45-1.3,'center'); tag('ON 4" COMPACTED AGGREGATE',15,DP*0.45-2.4,'center');
-      tag('F1 THICKENED EDGE, TYP. (SEE 1/S1.1)',1.6,DP*0.8); tag('PORCH SLAB T/SLAB 99\'-11"',15,-4.2,'center'); tag('F2/F3 POST PADS (SEE 3/S1.1)',15,-6.2,'center');
+      tag('F1 THICKENED EDGE, TYP. (SEE 1/S1.1)',1.6,DP*0.8); tag('PORCH SLAB T/SLAB 99\'-11"',15,-4.2,'center'); tag('PORCH POSTS ON ABU66Z BASES CAST IN THE PORCH SLAB',15,-6.2,'center');
       if(IB.length) tag('F4 THICKENED SLAB AT BEARING WALLS (SEE 2/S1.1)',1.6,DP*0.8-1.3);
       // dimensions
       const dim=(a,b,off,txt,vert)=>{ doc.setLineWidth(0.35); if(!vert){ const A=T(a,off), B=T(b,off); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,(A[0]+B[0])/2,A[1]-3,{align:'center'}); }
@@ -2601,7 +2601,7 @@ async function exportPdfSet(){
       doc.autoTable({startY:ly+6,theme:'grid',margin:{left:lx,right:PW-TBX+16},tableWidth:TBX-lx-16,styles:{fontSize:7,cellPadding:2.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
         head:[['Mark','Type','Size','Reinforcing']],body:[
           ['F1','Thickened slab edge','12" W × 18" D below T/slab (12" min. into undisturbed soil / below frost)','(2) #4 cont., 3" clr.'],
-          ['F2','Post pad (porch, patio, carport)','24" × 24" × 12"','(3) #4 E.W.'],
+          ['F2','Post pad (patio, carport)','24" × 24" × 12"','(3) #4 E.W.'],
           ['F3','Column pad (interior)','30" × 30" × 12"','(4) #4 E.W.'],
           ['F4','Thickened slab at bearing wall','24" W × 12" D','(2) #4 cont.'],
           ['SOG','Slab on grade','4" thick, 3,000 psi','6×6 W1.4 WWF or fibers'],
@@ -2614,7 +2614,7 @@ async function exportPdfSet(){
         'Sill plates: 2x6 preservative-treated with sill sealer. Top of slab min. 8" above finished grade at the walls.',
         'Under-slab: 6 mil polyethylene vapor retarder, joints lapped 6" (IRC R506.2.3) over 4" compacted aggregate base.',
         'Front porch and rear patio slabs: 6" thick, top 1" below the house slab, sloped 1/8" per ft away from the house.',
-        'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Column P2 base per beam supplier.',
+        'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Front porch posts bear on the 6" porch slab (no separate pads); engineer to confirm. Column P2 base per beam supplier.',
         'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
         'Carport: separate 4" slab at its own level (see C1.1) with F2 pads at each post; isolation joint where it meets other paving.',
       ],lx,lastY()+20,TBX-lx-16,7); }
@@ -2659,7 +2659,7 @@ async function exportPdfSet(){
         lead(X(-1.9),Y(-0.17),X(-2.4),Y(0.6),'4" SLAB, VAPOR RETARDER, AGG. BASE');
         doc.setFontSize(6.6); doc.text('24"',X(0),Y(-1.13),{align:'center'}); doc.text('12"',X(-1.0),Y(-0.6),{align:'center',angle:90}); });
       // 3: post pad footing
-      box(2,'Post pad footing (porch, patio, carport)','1" = 1\'-0"',(cx,cy)=>{ const s=60, x0=cx+cw*0.45, y0=cy+ch*0.38, X=f=>x0+f*s, Y=f=>y0-f*s;
+      box(2,'Post pad footing (patio, carport)','1" = 1\'-0"',(cx,cy)=>{ const s=60, x0=cx+cw*0.45, y0=cy+ch*0.38, X=f=>x0+f*s, Y=f=>y0-f*s;
         doc.setLineWidth(1.1); doc.setFillColor(235,235,235); doc.rect(X(-1),Y(0),2*s,1*s,'FD'); doc.rect(X(-2.6),Y(0),1.6*s,4/12*s); doc.rect(X(1),Y(0),1.6*s,4/12*s);
         doc.setFillColor(0,0,0); for(const f of [-0.6,0,0.6]) doc.circle(X(f),Y(-0.75),2,'F');
         doc.setLineWidth(0.8); doc.rect(X(-0.23),Y(2.2),0.46*s,2.1*s); doc.rect(X(-0.3),Y(0.12),0.6*s,0.12*s); doc.line(X(0),Y(0),X(0),Y(-0.5));
