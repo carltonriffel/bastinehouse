@@ -2188,7 +2188,8 @@ function renderPlan(opts={}){
     { const D=dwDesign(); if(D&&state.dw.vis){ const hw=state.dw.w/2, L=D.C.map(c=>siteToPlan(c.x-c.ty*hw,c.y+c.tx*hw)), Rr=D.C.map(c=>siteToPlan(c.x+c.ty*hw,c.y-c.tx*hw)).reverse(); poly([...L,...Rr],'#bdb8ad55',`stroke="#e8e2d0" stroke-width="0.06"`);
       for(const P of D.pads) poly(P.map(p=>siteToPlan(p[0],p[1])),'#bdb8ad55',`stroke="#e8e2d0" stroke-width="0.06"`);
       for(const sg of dwSegs()){ if(!sg) continue; const h2=sg.w/2, L2=sg.C.map(c=>siteToPlan(c.x-c.ty*h2,c.y+c.tx*h2)), R2=sg.C.map(c=>siteToPlan(c.x+c.ty*h2,c.y-c.tx*h2)).reverse(); poly([...L2,...R2],'#bdb8ad55',`stroke="#e8e2d0" stroke-width="0.06"`); }
-      { const st=dwSteps(); if(st&&st.dir==='north'){ for(const t of st.treads) rect(...t.r,'none',`stroke="${C.txt}" stroke-width="0.04"`); for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab(st.lx,-8.6,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } else if(st){ for(let i=0;i<st.n;i++){ const y=-8-i*st.T; line([st.x0,y],[st.x1,y],C.txt,0.04); } line([st.x0,-8],[st.x0,st.ybot],C.txt,0.04); line([st.x1,-8],[st.x1,st.ybot],C.txt,0.04); for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab((st.x0+st.x1)/2,st.ybot-0.8,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } }
+      { const st=dwSteps(); if(st&&st.dir==='north'){ for(const t of st.treads) rect(...t.r,'none',`stroke="${C.txt}" stroke-width="0.04"`); for(const [a,b,c,d] of st.walks) rect(a,b,c,d,'#ad615255',`stroke="#ad6152" stroke-width="0.04"`); lab(st.lx,-8.6,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } else if(st){ for(let i=0;i<st.n;i++){ const y=-8-i*st.T; line([st.x0,y],[st.x1,y],C.txt,0.04); } line([st.x0,-8],[st.x0,st.ybot],C.txt,0.04); line([st.x1,-8],[st.x1,st.ybot],C.txt,0.04); lab((st.x0+st.x1)/2,st.ybot-0.8,`${st.n} RISERS DN`,0.4,C.txt,{prio:3,drop:true}); } }
+      for(const [k,P] of spPaths().entries()){ poly(nlStrip(P.pts,P.w+0.3,true),'#8a817433',`stroke="#8a8174" stroke-width="0.04"`); for(const f of spFlagstones(P.pts,P.w,k*977+13)) poly(f.poly,'#b3aa9b88',`stroke="#8a8174" stroke-width="0.025"`); }
       if(D.loop){ const g=dwLoopPlan(), ring=(dA)=>dwEll(g,dA,dA,96).map(p=>`${p[0].toFixed(2)},${(-p[1]).toFixed(2)}`).join(' L'); o.push(`<path d="M${ring(g.hw)} Z M${ring(-g.hw)} Z" fill="#bdb8ad55" fill-rule="evenodd" stroke="#e8e2d0" stroke-width="0.06"/>`); lab(g.cx,g.cy+g.B*0.35,'LOOP ISLAND',0.5,C.mut,{prio:4,drop:true}); } const m=D.C[Math.floor(D.C.length/2)], [mx,my]=siteToPlan(m.x,m.y); lab(mx,my,`NEW DRIVE ${ftin(D.L)}`,0.55,C.txt,{prio:3,drop:true}); } }
     lab(10,BK+4,'PATIO',0.5,C.txt,{prio:3,drop:true}); if(!dwLoopOn()) lab(4,-16,'WALK',0.4,C.mut,{prio:4,drop:true}); }
   if(lvl===1){ const vx=IX.I1+IH+0.3, vy=RF()-0.2, xo=VENT_X(), dv=`stroke-dasharray="0.22 0.12"`;
@@ -2459,6 +2460,7 @@ async function exportPdfSet(){
       if(WALLN) for(const s of WALLN.segs){ if(!s.wall) continue; const a=TX(...s.a), b=TX(...s.b); doc.setLineWidth(2.6); doc.line(a[0],a[1],b[0],b[1]); doc.setLineWidth(0.5); doc.setFillColor(255,255,255); doc.circle((a[0]+b[0])/2,(a[1]+b[1])/2,1.1,'FD'); }
       // walks, stepping stones
       if(ENT){ doc.setLineWidth(0.6); for(const k of ['front','side']) if(ENT[k]) pline(ENT[k].poly,true); }
+      for(const [k,Pw] of spPaths().entries()){ doc.setLineWidth(0.6); pline(nlStrip(Pw.pts,Pw.w+0.3,true),true); doc.setLineWidth(0.2); for(const f of spFlagstones(Pw.pts,Pw.w,k*977+13)) pline(f.poly,true); }
       doc.setLineWidth(0.4); for(const [x,y] of STN){ const [px,py]=TX(x,y); doc.rect(px-0.9*SC.s,py-0.7*SC.s,1.8*SC.s,1.4*SC.s); }
       // house (poche), porch, patio, carport, hvac
       doc.setLineWidth(1.4); pfill(FP,205);
@@ -3034,6 +3036,34 @@ function spline(pts,closed,seg=6){ const out=[], n=pts.length, g=i=>pts[closed?(
   for(let i=0;i<(closed?n:n-1);i++){ const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2); for(let k=0;k<seg;k++){ const t=k/seg,t2=t*t,t3=t2*t;
     out.push([0,1].map(d=>0.5*((2*p1[d])+(-p0[d]+p2[d])*t+(2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*t2+(-p0[d]+3*p1[d]-3*p2[d]+p3[d])*t3))); } }
   if(!closed) out.push(pts[n-1]); return out; }
+// ---------- natural flagstone walks: curved front walk (porch steps -> parking) and rear walk (carport -> back porch) ----------
+function spRand(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function spPaths(){ if(state.dw?.layout==='pN') return []; const out=[], st=typeof dwSteps==='function'&&dwHas()?dwSteps():null;
+  if(st&&st.dir==='front'&&st.walks&&st.walks.length){ const cx=(st.x0+st.x1)/2, P0=[cx,st.ybot-0.1]; let C;
+    if(st.walks.length>1){ const w=st.walks[1], right=w[0]>=st.x1-0.6, ex=right?w[2]:w[0], ey=(w[1]+w[3])/2, dx=ex-cx, sg=Math.sign(dx)||1;
+      C=[P0,[cx+sg*0.4,st.ybot-2.2],[cx+dx*0.22,ey-4.0],[cx+dx*0.55,ey-4.6],[cx+dx*0.85,ey-2.0],[ex+sg*1.5,ey]]; }
+    else { const w=st.walks[0], ey=w[1]; C=[P0,[cx+1.1,(P0[1]+ey)/2],[cx,ey]]; }
+    out.push({id:'walk_front',name:'Front walk (natural flagstone)',pts:spline(C,false,8),w:4}); }
+  const CR=CARPORT_RECT(); if(!state.wrap&&CR&&CR.x0>=WD-0.5&&CR.y1>BK-2){ const ys=Math.max(CR.y0+1.5,Math.min(CR.y1-1.5,BK+2.3));
+    const C=[[CR.x0+0.3,ys],[CR.x0-3.2,ys+1.9],[26.5,BK+4.6],[22.8,BK+3.6],[20.0,BK+2.6]];
+    out.push({id:'walk_rear',name:'Rear walk, carport to back porch (natural flagstone)',pts:spline(C,false,8),w:3.5}); }
+  return out; }
+// irregular flagstones laid along a centerline: rows across the walk, 2 or 3 stones per row, 1/2" to 1" joints
+function spFlagstones(P,w,seed){ const rnd=spRand(seed), L=[0]; for(let i=1;i<P.length;i++) L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const at=t=>{ let i=1; while(i<L.length-1&&L[i]<t) i++; const a=P[i-1], b=P[i], f=(t-L[i-1])/((L[i]-L[i-1])||1), dx=b[0]-a[0], dy=b[1]-a[1], d=Math.hypot(dx,dy)||1; return {p:[a[0]+dx*f,a[1]+dy*f],n:[-dy/d,dx/d]}; };
+  const map=(t,u)=>{ const q=at(Math.max(0,Math.min(L[L.length-1],t))); return [q.p[0]+q.n[0]*u,q.p[1]+q.n[1]*u]; };
+  const out=[], tot=L[L.length-1], J=0.07; let t=0.15;
+  while(t<tot-0.3){ const len=Math.min(1.4+rnd()*0.9,tot-t); const k=len>1.9?2:(rnd()<0.5?2:3); const cuts=[-w/2]; for(let i=1;i<k;i++) cuts.push(-w/2+w*i/k+(rnd()-0.5)*0.5); cuts.push(w/2);
+    for(let i=0;i<k;i++){ const t0=t+J+rnd()*0.08, t1=t+len-J-rnd()*0.08, u0=cuts[i]+J, u1=cuts[i+1]-J, j=()=>(rnd()-0.5)*0.22;
+      const pts=[[t0+j(),u0+Math.abs(j())],[(t0+t1)/2+j(),u0+j()*0.6],[t1-Math.abs(j()),u0+Math.abs(j())],[t1+j()*0.5,(u0+u1)/2+j()],[t1-Math.abs(j()),u1-Math.abs(j())],[(t0+t1)/2+j(),u1+j()*0.6],[t0+Math.abs(j()),u1-Math.abs(j())],[t0+j()*0.5,(u0+u1)/2+j()]];
+      out.push({poly:pts.map(([a,b])=>map(a,b)),tone:Math.floor(rnd()*4)}); }
+    t+=len; }
+  return out; }
+function spBuildFlagstones(G){ const tones=['#a89f90','#b9ae9b','#958b7c','#c2b8a6'], geos=tones.map(()=>({pos:[]}));
+  for(const [k,P] of spPaths().entries()) for(const s of spFlagstones(P.pts,P.w,k*977+13)){ const V=s.poly, c=V.reduce((a,p)=>[a[0]+p[0]/V.length,a[1]+p[1]/V.length],[0,0]), zc=spGrade(c[0],c[1],0), top=V.map(p=>spGrade(p[0],p[1],zc)+0.16), pos=geos[s.tone].pos;
+    for(let i=0;i<V.length;i++){ const j=(i+1)%V.length; pos.push(c[0],c[1],zc+0.17,V[i][0],V[i][1],top[i],V[j][0],V[j][1],top[j]); pos.push(V[i][0],V[i][1],top[i],V[i][0],V[i][1],top[i]-0.16,V[j][0],V[j][1],top[j]); pos.push(V[j][0],V[j][1],top[j],V[i][0],V[i][1],top[i]-0.16,V[j][0],V[j][1],top[j]-0.16); } }
+  geos.forEach((g,i)=>{ if(!g.pos.length) return; const a=[]; for(let q=0;q<g.pos.length;q+=3) a.push(g.pos[q]-15,g.pos[q+2],14-g.pos[q+1]); const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(a,3)); geo.computeVertexNormals();
+    const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:tones[i],roughness:0.95,side:THREE.DoubleSide})); m.receiveShadow=true; m.castShadow=true; G.add(m); }); }
 function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='function'&&dwLoopOn(), LAND=state.sp.land!==false, STEPS=(!!state.dw?.steps||state.dw?.layout==='p2')&&typeof dwHas==='function'&&dwHas();
   const patioCurve=spline([[20.3,BK],[20.8,40+dy],[19.7,42.8+dy],[17,44.7+dy],[12.6,45.4+dy],[9.1,44.9+dy],[4.7,43.1+dy],[2.1,39.5+dy],[0.5,37+dy]],false,5);
   const walkOut=spline([[-4.5,-8.2],[-4.0,-11.8],[0.4,-15],[5.6,-17.6],[10,-17.4],[12.9,-15],[13.7,-9.4],[13.7,-8.05]],false,5);
@@ -3043,6 +3073,7 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='func
     if(LAND){ lsItems.push({id:'ls_island',name:'Loop island planting',color:'#5a3d2b',kind:'drape',poly:dwEll(g,-g.hw-1.5,-g.hw-1.5,48),thick:0.1});
       if(Y1<-11) for(const [a,b] of [[1.2,DOOR_X-3.5],[DOOR_X+3.5,28.8]]) if(b-a>2) lsItems.push({id:'ls_bed',name:'Front bed',color:'#5a3d2b',kind:'drape',poly:[[a,-8.4],[b,-8.4],[b,Y1+2],[a,Y1+2]],thick:0.1}); } }
   { const st=typeof dwSteps==='function'&&dwHas()?dwSteps():null; if(st&&st.drape) for(const [a,b,c,d] of st.drape) lsItems.push({id:'st_walk',name:'Walk to the carport',color:'#ad6152',kind:'drape',poly:[[a,b],[c,b],[c,d],[a,d]],thick:0.25}); }
+  if(typeof dwHas==='function'&&dwHas()) for(const P of spPaths()) lsItems.push({id:P.id,name:P.name,color:'#8a8174',kind:'drape',poly:nlStrip(P.pts,P.w+0.3,true),thick:0.06,lift:0.02});
   return [...lsItems.filter(Boolean),
     ...(typeof dwHas==='function'&&dwHas()?[]:[{id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33}]),
     {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
@@ -3057,8 +3088,8 @@ function spPlants(){ if(state.dw?.layout==='pN') return state.sp.land===false?[]
   const ia=g.A-g.hw-4, ib=g.B-g.hw-4; if(ia>2&&ib>2){ const n=Math.round(Math.PI*(ia+ib)/4); for(let i=0;i<n;i++){ const t=i/n*Math.PI*2; out.push([g.cx+ia*Math.cos(t),g.cy+ib*Math.sin(t),i%3?0.9:1.3,cols[i%4]]); } }
   return out; }
 function spTreesClear(T){ const D=typeof dwDesign==='function'?dwDesign():null, C=CARPORT(); if(!D) return T.filter(([x,y])=>!(x>C.x0-3&&x<C.x1+3&&y>C.y0-3&&y<C.y1+3)); const hw=state.dw.w/2+3;
-  const ST=dwSteps(), SR=ST&&ST.treads?ST.treads.map(t=>t.r).concat(ST.walks||[]):[];
-  return T.filter(([X,Y])=>{ if(X>C.x0-3&&X<C.x1+3&&Y>C.y0-3&&Y<C.y1+3) return false; if(SR.some(([a,b,c,d])=>X>a-4&&X<c+4&&Y>b-4&&Y<d+4)) return false; const [x,y]=toLocal(X,Y); for(let i=0;i<D.C.length;i+=2) if(Math.hypot(D.C[i].x-x,D.C[i].y-y)<hw) return false; for(const P of D.pads) if(dwPolyD(P,x,y)<3) return false; return true; }); }
+  const ST=dwSteps(), SR=ST&&ST.treads?ST.treads.map(t=>t.r).concat(ST.walks||[]):[], PW=spPaths().flatMap(p=>p.pts);
+  return T.filter(([X,Y])=>{ if(X>C.x0-3&&X<C.x1+3&&Y>C.y0-3&&Y<C.y1+3) return false; if(SR.some(([a,b,c,d])=>X>a-4&&X<c+4&&Y>b-4&&Y<d+4)) return false; if(PW.some(q=>Math.hypot(q[0]-X,q[1]-Y)<5)) return false; const [x,y]=toLocal(X,Y); for(let i=0;i<D.C.length;i+=2) if(Math.hypot(D.C[i].x-x,D.C[i].y-y)<hw) return false; for(const P of D.pads) if(dwPolyD(P,x,y)<3) return false; return true; }); }
 function spTrees(){ if(state.dw?.layout==='pN') return state.sp.land===false?[]:nlTrees(); if(!(typeof dwLoopOn==='function'&&dwLoopOn())) return spTreesClear(SP_TREES); const g=dwLoopPlan(), inLoop=([x,y])=>((x-g.cx)/(g.A+g.hw+4))**2+((y-g.cy)/(g.B+g.hw+4))**2<1;
   const t=SP_TREES.filter(p=>!inLoop(p)&&!(p[1]<-8&&p[1]>g.cy+g.B&&p[0]>0&&p[0]<30)); if(state.sp.land!==false) t.push([g.cx,g.cy,3.6]); return spTreesClear(t); }
 const sitePlanGroup=new THREE.Group(); sitePlanGroup.name='sitePlan'; houseRoot.add(sitePlanGroup);
@@ -3096,8 +3127,9 @@ function buildSitePlan(){ const G=sitePlanGroup; for(const c of [...G.children])
     const cn=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),new THREE.MeshStandardMaterial({color:'#3e6e43',roughness:1,flatShading:true})); cn.position.copy(toV([x,y,z+6+r*0.7])); cn.castShadow=true; G.add(cn); }
   { const it=SP_ITEMS().find(i=>i.id==='hvac'), z=it.zl??0; const u=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,2.4),new THREE.MeshStandardMaterial({color:'#c9ccd0',roughness:0.6})); u.position.copy(toV(state.wrap?[32.1,11.8,z+1.3]:[-2.1,19.2,z+1.3])); G.add(u); }
   { const st=typeof dwSteps==='function'?dwSteps():null; if(st){ const sm=new THREE.MeshStandardMaterial({color:'#bdb9b0',roughness:0.85}); for(let i=1;i<=(st.dir==='north'?st.treads.length:st.n-1);i++){ const top=st.dir==='north'?st.treads[i-1].top:-0.02-i*st.r, b=st.dir==='north'?st.treads[i-1].bot:st.zp-0.3, m=new THREE.Mesh(boxGeo,sm); if(st.dir==='north'){ const [a,yy0,c,yy1]=st.treads[i-1].r; m.scale.set(c-a,top-b,yy1-yy0); m.position.copy(toV([(a+c)/2,(yy0+yy1)/2,(top+b)/2])); } else { const y0=-8-i*st.T, y1=-8-(i-1)*st.T; m.scale.set(st.x1-st.x0,top-b,y1-y0); m.position.copy(toV([(st.x0+st.x1)/2,(y0+y1)/2,(top+b)/2])); } m.castShadow=true; m.receiveShadow=true; G.add(m); }
-      const wm=new THREE.MeshStandardMaterial({color:'#ad6152',roughness:0.9}); for(const [a,b,c,d] of st.walks){ if(c-a<0.2||d-b<0.2) continue; const m=new THREE.Mesh(boxGeo,wm); m.scale.set(c-a,0.25,d-b); m.position.copy(toV([(a+c)/2,(b+d)/2,st.zp-0.1])); m.receiveShadow=true; G.add(m); } } }
+      const wm=new THREE.MeshStandardMaterial({color:'#ad6152',roughness:0.9}); for(const [a,b,c,d] of (st.dir==='front'?[]:st.walks)){ if(c-a<0.2||d-b<0.2) continue; const m=new THREE.Mesh(boxGeo,wm); m.scale.set(c-a,0.25,d-b); m.position.copy(toV([(a+c)/2,(b+d)/2,st.zp-0.1])); m.receiveShadow=true; G.add(m); } } }
   try{ nlBuild3D(G); }catch(e){ console.error(e); }
+  try{ if(dwHas()) spBuildFlagstones(G); }catch(e){ console.error(e); }
   // carport framing rides on its slab elevation
   const cs=rows.find(r=>r.it.id==='cslab'); groups.carport.position.y=cs?cs.hi:0; STATS.spRows=rows;
   spReadout(); }
