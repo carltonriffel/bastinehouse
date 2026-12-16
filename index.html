@@ -340,6 +340,7 @@ tfoot td{font-weight:600;border-bottom:0}
             <button class="vb" id="pl-fin" aria-pressed="true" title="Dimension to finished drywall faces, or to framing">Finished</button>
             <button class="vb" id="pl-dims" aria-pressed="true">Room dims</button>
             <button class="vb" id="pl-mir" aria-pressed="false" title="Flip the house plan left↔right">Mirror</button>
+            <button class="vb" id="pl-meas" aria-pressed="false" title="Tape measure (M): click two points; snaps to wall faces and corners; Shift locks to an axis; Esc cancels">Measure</button>
             <button class="vb" id="pl-fit">Fit</button>
           </div>
         </div>
@@ -471,7 +472,7 @@ function makeWalls(){ layoutInterior(); return [
    openings:[mull(6+4/12,'2052',3,H1,'(3) 2052DH mulled'),win(14+5/12,'2052',H1,'2052DH')],
    sheath:{outer:0,side:-1,from:0,to:DP,z0:0,top:SUB2}},
   {id:'W3',name:'Rear wall (main)',layer:'l1ext',lvl:0,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
-   openings:[win(6.75,'3026',H1,'3026SC sink'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
+   openings:[mull(6.75,'2030',2,H1,'(2) 2030SH mulled (sink)'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
    sheath:{outer:DP,side:1,from:0,to:14.5,z0:0,top:SUB2}},
   {id:'W4',name:'Right wall',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[12],
    openings:[win(4,'2524',H1,'2524FX stair'),win(20,'26211',H1,'26211DH bath')],
@@ -517,8 +518,8 @@ function makeWalls(){ layoutInterior(); return [
   {id:'U5',name:'Attic storage wall',layer:'l2walls',lvl:2,axis:'x',at:6.625,from:T6,to:9.208-T4/2,size:'2x4',base:SUB2,top:bc(6.625),bearing:'none',ends:[1,1],openings:[door(2.2,'2641',SUB2+51.5/12,'2641 attic')]},
   {id:'U6',name:'Storage / open-below wall',layer:'l2walls',lvl:2,axis:'y',at:9.208,from:T6,to:6.625+T4/2,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
   // loft half bath at the rear-right corner, facing the top of the stair (over the 1st-floor bath)
-  {id:'U7',name:'Loft bath front wall',layer:'l2walls',lvl:2,axis:'x',at:19.8,from:WD-3.55-T4/2,to:WD-T6,size:'2x4',base:SUB2,top:bc(19.8),bearing:'none',ends:[1,1],openings:[{...door((WD-T6+WD-3.55+T4/2)/2,'2468',SUB2+82.5/12,'2468 loft bath (swings out)'),shared:true,fixed:true,swing:-1}]},
-  {id:'U8',name:'Loft bath side wall',layer:'l2walls',lvl:2,axis:'y',at:WD-3.55,from:19.8+T4/2,to:DP-T6,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
+  {id:'U7',name:'Loft bath front wall',layer:'l2walls',lvl:2,axis:'x',at:19.8,from:WD-3.55-T4/2,to:WD-T6,size:'2x4',base:SUB2,top:bc(19.8),bearing:'none',ends:[1,1],openings:[]},
+  {id:'U8',name:'Loft bath side wall',layer:'l2walls',lvl:2,axis:'y',at:WD-3.55,from:19.8+T4/2,to:DP-T6,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[{...door(19.8+T4/2+0.22+13/12,'2464',SUB2+76.5/12,'2464 loft bath (side wall, swings out)'),shared:true,fixed:true,swing:-1}]},   // 6'-4" door: the sloped ceiling over the side wall is too low for a 6'-8" head
 ]; }
 
 /* =====================================================================
@@ -1129,7 +1130,7 @@ function genFurnish(){
     add({layer,lvl:lvl===2?2:0,cat:'Furnishings',sku:null,mode:'none',label,color,g:{t:'box',c:[(x0+x1)/2,(y0+y1)/2,zb+h/2],s:[x1-x0,y1-y0,h],op}});
     if(plan) F.push({lvl,label,x0,x1,y0,y1}); };
   const L=0.5, Rr=DP-0.5, BR=34.5/12, CT=1.5/12;
-  // kitchen: L-shaped base run, farm sink under the 3026 window, range + hood on the left wall, 24" fridge
+  // kitchen: L-shaped base run, farm sink under the (2) 2030 mulled single-hung window, range + hood on the left wall, 24" fridge
   it(1,'Blind corner base BCB48R',L,4.5,Rr-2,Rr,0,BR,CAB); it(1,'Trash pull-out 15"',4.5,5.75,Rr-2,Rr,0,BR,CAB);
   it(1,'Farm sink 24"',5.75,7.75,Rr-2.05,Rr,0.0,BR+CT,WH); it(1,'Sink bowl',5.95,7.55,Rr-1.8,Rr-0.25,BR-0.6,0.62,DARK,false);
   it(1,'Dishwasher 18"',7.75,9.25,Rr-2,Rr,0,BR,SS);
@@ -1138,7 +1139,7 @@ function genFurnish(){
   it(1,'Range 30"',L,L+2.17,21.0,23.5,0,3.0,SS); it(1,'Cooktop',L+0.2,L+2.0,21.15,23.35,3.0,0.04,DARK,false);
   it(1,'Hood 30"',L,L+1.6,21.0,23.5,5.4,0.75,SS,false); it(1,'Hood chimney',L,L+0.7,21.75,22.75,6.15,PLATE1-6.15-0.1,SS,false);
   it(1,'Refrigerator 24"',L,L+2.3,16.9,18.9,0,6.0,SS);
-  it(1,'Upper cabinets (rear wall)',L,5.1,Rr-1,Rr,4.5,2.5,CAB,false); it(1,'Upper cabinets (left wall)',L,L+1,18.9,21.0,4.5,2.5,CAB,false);
+  it(1,'Upper cabinets (rear wall)',L,4.5,Rr-1,Rr,4.5,2.5,CAB,false); it(1,'Upper cabinets (left wall)',L,L+1,18.9,21.0,4.5,2.5,CAB,false);
   it(1,'Upper cabinet over fridge',L,L+2,16.9,18.9,6.25,0.85,CAB,false);
   // laundry / pantry / linen
   const wdF=IX.I1+IH, Rf=RF();
@@ -1161,8 +1162,9 @@ function genFurnish(){
   // bedroom closet: rod + shelf
   it(1,'Closet shelf & rod',IX.I4+IH,IX.I5-IH,Rf-1.0,Rf,5.6,0.06,WOOD,false);
   // loft half bath
-  { const xr=WD-T6-DW; it(2,'Toilet (loft)',xr-0.62,xr,22.8,24.4,1.25,1.3,WH); it(2,'Toilet (loft) bowl',xr-1.95,xr-0.62,23.0,24.2,0,1.3,WH,false);
-    it(2,'Wall-hung sink (loft)',xr-1.5,xr,20.4,21.9,2.55,0.45,WH); }
+  { const xl=WD-3.55+T4/2+DW, xr=WD-T6-DW, xc=(xl+xr)/2, yb=DP-T6-DW, yf=19.8+T4/2+DW;   // toilet at the back wall, pedestal sink at the front wall
+    it(2,'Toilet (loft)',xc-0.8,xc+0.8,yb-0.62,yb,1.25,1.3,WH); it(2,'Toilet (loft) bowl',xc-0.62,xc+0.62,yb-1.95,yb-0.62,0,1.3,WH,false);
+    it(2,'Pedestal sink (loft)',xc-0.85,xc+0.85,yf,yf+1.5,2.55,0.42,WH); it(2,'Pedestal (loft)',xc-0.3,xc+0.3,yf+0.15,yf+0.85,0,2.55,WH,false); }
   // furnishings for scale
   { const xr=WD-T6-DW, yc=(DP+DW+BK-T6-DW)/2;               // queen bed, headboard on the bedroom's right wall
     it(1,'Queen bed',xr-6.67,xr,yc-2.5,yc+2.5,0,2.0,FAB); it(1,'Headboard',xr-0.25,xr,yc-2.5,yc+2.5,2.0,1.6,WOOD,false);
@@ -1994,7 +1996,7 @@ function select(mesh){ if(selected) selected.material=selected.userData.mat; sel
    <dt>Layer</dt><dd>${esc(LBYID[m.layer].name)}</dd>${m.label.includes(' · ')?`<dt>Location</dt><dd>${esc(m.label.split(' · ').slice(1).join(' · '))}</dd>`:''}</dl>`;
   box.hidden=false; document.getElementById('selx').onclick=()=>select(null); }
 addEventListener('keydown',e=>{ if(e.target.matches('input,select,textarea')) return; const k=e.key.toLowerCase();
-  if(state.view!=='3d') return;
+  if(state.view!=='3d'){ if(k==='m') pmSet(!PM.on); if(e.key==='Escape'&&PM.on){ if(PM.a){ PM.a=null; PM.hov=null; pmDraw(); } else pmSet(false); } return; }
   const map={f:'front',b:'back',l:'left',r:'right',t:'top',i:'iso'}; if(map[k]) setView(map[k]);
   if(k==='m') setMeasuring(!measuring);
   if(e.key==='Escape'){ if(measuring&&mStart){ mStart=null; hidePreview(); } else if(measuring) setMeasuring(false); else select(null); } });
@@ -2075,7 +2077,7 @@ const PC={stud:'#e9e4d8',dw:'#7fb0d6',sh:'#b8925e',dim:'#e6b062',idim:'#73a9de',
 function setMode(m){ state.view=m; { const ml=document.querySelector('#dk-toggle .dk-mlabel'); if(ml) ml.textContent={ '3d':'3D', p1:'1st floor', p2:'2nd floor' }[m]; } document.querySelectorAll('#row-mode .vb').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
   const plan=m!=='3d'; planEl.hidden=!plan; document.getElementById('row-plan').hidden=!plan; document.getElementById('row-3a').hidden=plan; document.getElementById('row-3b').hidden=plan;
   document.querySelector('.vc').hidden=plan; document.querySelector('.vhint').hidden=plan;
-  if(plan){ if(measuring) setMeasuring(false); select(null); planVB=null; renderPlan(); } }
+  if(plan){ if(measuring) setMeasuring(false); select(null); planVB=null; renderPlan(); } if(typeof pmSet==='function') pmSet(false); }
 function planFit(lvl){ if(lvl===1&&typeof dwLoopOn==='function'&&dwLoopOn()&&state.site.vis){ const g=dwLoopPlan(), x0=Math.min(-7.5,g.cx-g.A-g.hw-3), x1=Math.max(37.5,g.cx+g.A+g.hw+3), yb=g.cy-g.B-g.hw-3; return {x:x0,y:-(BK+9),w:x1-x0,h:BK+9-yb}; }
   return lvl===1 ? {x:-7.5,y:-(BK+9),w:45,h:BK+9+19} : {x:-7.5,y:-34,w:45,h:45}; }
 function renderPlan(opts={}){
@@ -2219,18 +2221,43 @@ function renderPlan(opts={}){
   if(PRINT) return {inner:`<g font-family="helvetica">${o.join('')}</g>`, vb:planFit(lvl)};
   psvg.setAttribute('viewBox',`${planVB.x} ${planVB.y} ${planVB.w} ${planVB.h}`);
   psvg.setAttribute('preserveAspectRatio','xMidYMid meet');
-  psvg.innerHTML=`<g font-family="IBM Plex Mono,ui-monospace,monospace">${o.join('')}</g>`;
+  psvg.innerHTML=`<g font-family="IBM Plex Mono,ui-monospace,monospace">${o.join('')}</g><g id="pmeas"></g>`; if(typeof pmDraw==='function') pmDraw();
   ptag.innerHTML=`<b>${lvl===1?'1st':'2nd'} floor plan · synced to the 3D model</b>${fin?'Walls drawn with 1/2" drywall (blue) and 7/16" sheathing (tan); room and interior dims to finished faces.':'Framing only; room and interior dims to stud faces.'} Exterior strings run to opening centerlines and face of stud. Grey "dwg" values are the A-${lvl} labels, orange where they disagree by more than 1/2".`;
 }
 // pan & zoom
 let pDrag=null;
 psvg.addEventListener('wheel',e=>{ e.preventDefault(); if(!planVB) return; const r=psvg.getBoundingClientRect(); const sc=Math.min(r.width/planVB.w,r.height/planVB.h);
   const ox=(r.width-planVB.w*sc)/2, oy=(r.height-planVB.h*sc)/2; const mx=planVB.x+(e.clientX-r.left-ox)/sc, my=planVB.y+(e.clientY-r.top-oy)/sc;
-  const k=Math.exp(e.deltaY*0.0015); planVB={x:mx-(mx-planVB.x)*k,y:my-(my-planVB.y)*k,w:planVB.w*k,h:planVB.h*k}; psvg.setAttribute('viewBox',`${planVB.x} ${planVB.y} ${planVB.w} ${planVB.h}`); },{passive:false});
+  const k=Math.exp(e.deltaY*0.0015); planVB={x:mx-(mx-planVB.x)*k,y:my-(my-planVB.y)*k,w:planVB.w*k,h:planVB.h*k}; psvg.setAttribute('viewBox',`${planVB.x} ${planVB.y} ${planVB.w} ${planVB.h}`); if(PM.on) pmDraw(); },{passive:false});
 psvg.addEventListener('pointerdown',e=>{ pDrag={x:e.clientX,y:e.clientY,vb:{...planVB}}; psvg.setPointerCapture(e.pointerId); psvg.classList.add('drag'); });
 psvg.addEventListener('pointermove',e=>{ if(!pDrag) return; const r=psvg.getBoundingClientRect(); const sc=Math.min(r.width/pDrag.vb.w,r.height/pDrag.vb.h);
-  planVB={...pDrag.vb,x:pDrag.vb.x-(e.clientX-pDrag.x)/sc,y:pDrag.vb.y-(e.clientY-pDrag.y)/sc}; psvg.setAttribute('viewBox',`${planVB.x} ${planVB.y} ${planVB.w} ${planVB.h}`); });
-const endDrag=()=>{ pDrag=null; psvg.classList.remove('drag'); }; psvg.addEventListener('pointerup',endDrag); psvg.addEventListener('pointercancel',endDrag);
+  planVB={...pDrag.vb,x:pDrag.vb.x-(e.clientX-pDrag.x)/sc,y:pDrag.vb.y-(e.clientY-pDrag.y)/sc}; psvg.setAttribute('viewBox',`${planVB.x} ${planVB.y} ${planVB.w} ${planVB.h}`); if(PM.on) pmDraw(); });
+const endDrag=()=>{ pDrag=null; psvg.classList.remove('drag'); }; psvg.addEventListener('pointercancel',endDrag);
+// ---- 2D tape measure: click two points; snaps to wall faces/corners (finished faces when Finished is on); Shift locks to an axis ----
+const PM={on:false,a:null,hov:null,list:[],down:null};
+function pmSet(on){ PM.on=on; PM.a=null; PM.hov=null; if(!on) PM.list=[]; const b=document.getElementById('pl-meas'); if(b) b.setAttribute('aria-pressed',on); psvg.style.cursor=on?'crosshair':''; pmDraw(); }
+function pmSvgPt(e){ const pt=psvg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(psvg.getScreenCTM().inverse()); return [q.x,q.y]; }
+function pmRects(){ const lvl=state.view==='p1'?0:2, fin=state.planFin, out=[];
+  for(const w of WALLS){ if(w.lvl!==lvl) continue; const half=(w.size==='2x6'?T6:T4)/2, outer=w.ext&&w.sheath?w.sheath.side:0; const lo=fin?(outer===-1?SHEATH_T:DW):0, hi=fin?(outer===1?SHEATH_T:DW):0;
+    const r=w.axis==='x'?[w.from,w.at-half-lo,w.to,w.at+half+hi]:[w.at-half-lo,w.from,w.at+half+hi,w.to]; if(fin) out.push(w.axis==='x'?[w.from,w.at-half,w.to,w.at+half]:[w.at-half,w.from,w.at+half,w.to]); out.push(r); }
+  return out.map(([x0,y0,x1,y1])=>{ const X=v=>state.mirror?30-v:v, a=X(x0), b=X(x1); return [Math.min(a,b),-y1,Math.max(a,b),-y0]; }); }   // in svg units (y = −plan Y)
+function pmSnap(p,shift){ let q=p.slice(); if(shift&&PM.a){ if(Math.abs(q[0]-PM.a[0])>Math.abs(q[1]-PM.a[1])) q[1]=PM.a[1]; else q[0]=PM.a[0]; }
+  const r=psvg.getBoundingClientRect(), tol=12*Math.max(planVB.w/r.width,planVB.h/r.height); let best=null, bd=tol;
+  for(const [x0,y0,x1,y1] of pmRects()){ for(const c of [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]){ const d=Math.hypot(c[0]-q[0],c[1]-q[1]); if(d<bd*1.4&&(!best||best.k!=='c'||d<bd)){ best={p:c,k:'c'}; bd=d/1.4; } } }
+  if(best) return best.p;
+  for(const [x0,y0,x1,y1] of pmRects()){ for(const [a,b] of [[[x0,y0],[x1,y0]],[[x1,y0],[x1,y1]],[[x1,y1],[x0,y1]],[[x0,y1],[x0,y0]]]){ const vx=b[0]-a[0], vy=b[1]-a[1], L2=vx*vx+vy*vy||1e-9, u=Math.max(0,Math.min(1,((q[0]-a[0])*vx+(q[1]-a[1])*vy)/L2)), c=[a[0]+u*vx,a[1]+u*vy], d=Math.hypot(c[0]-q[0],c[1]-q[1]);
+    if(d<bd){ bd=d; best={p:(shift&&PM.a)?(vx===0?[c[0],q[1]]:[q[0],c[1]]):c}; } } }
+  return best?best.p:q; }
+function pmDraw(){ const g=document.getElementById('pmeas'); if(!g) return; if(!PM.on||!planVB){ g.innerHTML=''; return; }
+  const r=psvg.getBoundingClientRect(), u=Math.max(planVB.w/r.width,planVB.h/r.height), sz=13*u, C='#53d1e8', seg=(a,b,live)=>{ const L=Math.hypot(b[0]-a[0],b[1]-a[1]), mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2, t=ftin(L), w=t.length*sz*0.62+sz*0.6;
+      return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${C}" stroke-width="${2*u}"${live?` stroke-dasharray="${6*u} ${4*u}"`:''}/>`+[a,b].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${3.5*u}" fill="${C}"/>`).join('')
+        +(L>0.01?`<rect x="${mx-w/2}" y="${my-sz*0.75}" width="${w}" height="${sz*1.5}" rx="${3*u}" fill="${live?'rgba(12,17,22,.85)':C}" stroke="${C}" stroke-width="${u}"/><text x="${mx}" y="${my}" font-size="${sz}" fill="${live?C:'#06222a'}" text-anchor="middle" dominant-baseline="central" font-weight="600">${t}</text>`:''); };
+  g.innerHTML=PM.list.map(([a,b])=>seg(a,b,false)).join('')+(PM.a?seg(PM.a,PM.hov||PM.a,true):PM.hov?`<circle cx="${PM.hov[0]}" cy="${PM.hov[1]}" r="${3.5*u}" fill="${C}"/>`:''); }
+psvg.addEventListener('pointerdown',e=>{ PM.down=[e.clientX,e.clientY]; },true);
+psvg.addEventListener('pointerup',e=>{ const dn=PM.down; PM.down=null; endDrag(); if(!PM.on||!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>4) return;
+  const p=pmSnap(pmSvgPt(e),e.shiftKey); if(!PM.a) PM.a=p; else { PM.list.push([PM.a,p]); PM.a=null; } PM.hov=p; pmDraw(); });
+psvg.addEventListener('pointermove',e=>{ if(!PM.on||pDrag&&PM.down&&Math.hypot(e.clientX-PM.down[0],e.clientY-PM.down[1])>4) return; PM.hov=pmSnap(pmSvgPt(e),e.shiftKey); pmDraw(); });
+document.getElementById('pl-meas').addEventListener('click',()=>pmSet(!PM.on));
 document.querySelectorAll('#row-mode .vb').forEach(b=>b.addEventListener('click',()=>{ setMode(b.dataset.mode); closePops(); }));
 // ---- compact dock: collapse + popovers ----
 const dockEl=document.getElementById('dock');
