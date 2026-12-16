@@ -430,7 +430,7 @@ function applyGeometry(){
   RBC = RTC - 2.0;                                              // scissor bottom-chord peak
   if(state.trussStl){                                           // owner STL truss: rear loft wall 72" above the subfloor; front seat 72" lower (on the floor deck over the front wall, no knee wall)
     PLATE2B = SUB2 + 6.0 + STL_RAISE; PLATE2F = PLATE2B - 72/12; YR = 155.9393/12; RTC = PLATE2F + 127.9595/12; RBC = PLATE2F + 97.0811/12;
-    HEEL_F = 24/12; HEEL_R = (75.9393-72)/12; HEEL_UP = 0; }   // both bearings raised 10" (10" front knee wall, 6'-10" rear wall) so the loft bath takes a 6'-8" door
+    HEEL_F = 24/12; HEEL_R = (75.9393-72)/12; HEEL_UP = 0; }   // both bearings raised 6" (6" front knee wall, 6'-6" rear wall) so the loft bath takes a 6'-4" door
   BUMP_PLATE = PLATE1;                                          // bedroom walls at 9'-0" plate: flat 9' ceiling like the rest of the 1st floor
   SHED_SEAT = BUMP_PLATE + (BK-DP)*REAR_P;                      // rear shed (bedroom + covered patio) at 3/12 rises to its ledger
   PORCH_SEAT = Rz ? SUB2 - 0.15 : 9.95;
@@ -482,7 +482,7 @@ function stlMeshPos(caps,X,x0=-1e9,x1=1e9){ const {tris,edges}=stlProfile(caps,x
   for(const t of tris){ for(const z of [0,1.5]) for(const p of (z?t:[t[0],t[2],t[1]])) pos.push(...V(p,z)); }
   for(const [a,b] of edges){ const A0=V(a,0), B0=V(b,0), A1=V(a,1.5), B1=V(b,1.5); pos.push(...A0,...B0,...B1,...A0,...B1,...A1); }
   return pos; }
-const STL_RAISE = 10/12;   // owner STL truss: both bearings raised 10" over the 72" fit
+const STL_RAISE = 6/12;   // owner STL truss: both bearings raised 6" over the 72" fit (6'-4" loft bath door)
 const ATT=()=>state.trussStl?7.75:6.625;   // attic storage wall line (moved back under the lower STL bottom chord so the 2641 door fits)
 function trussXs(){ if(!state.trussStl){ const o=[]; for(let X=2;X<=28.01;X+=2) o.push(X); return o; } const o=[]; for(let k=1;k*16/12<=WD-16/12+1e-6;k++) o.push(k*16/12); return o; }   // 16" o.c. from the left gable; last bay closes up at the right gable
 let WALLS;
@@ -544,7 +544,7 @@ function makeWalls(){ layoutInterior(); return [
   {id:'U6',name:'Storage / open-below wall',layer:'l2walls',lvl:2,axis:'y',at:9.208,from:T6,to:ATT()+T4/2,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
   // loft half bath at the rear-right corner, facing the top of the stair (over the 1st-floor bath)
   {id:'U7',name:'Loft bath front wall',layer:'l2walls',lvl:2,axis:'x',at:19.8,from:WD-3.55-T4/2,to:WD-T6,size:'2x4',base:SUB2,top:bc(19.8),bearing:'none',ends:[1,1],openings:[]},
-  {id:'U8',name:'Loft bath side wall',layer:'l2walls',lvl:2,axis:'y',at:WD-3.55,from:19.8+T4/2,to:DP-T6,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[{...(state.trussStl?door(19.8+T4/2+0.22+13/12,'2068',SUB2+H1,'2068 loft bath (side wall, swings out)'):door(19.8+T4/2+0.22+13/12,'2464',SUB2+76.5/12,'2464 loft bath (side wall, swings out)')),shared:true,fixed:true,swing:-1}]},   // 6'-4" door: the sloped ceiling over the side wall is too low for a 6'-8" head
+  {id:'U8',name:'Loft bath side wall',layer:'l2walls',lvl:2,axis:'y',at:WD-3.55,from:19.8+T4/2,to:DP-T6,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[{...(state.trussStl?door(19.8+T4/2+0.22+13/12,'2064',SUB2+H1-4/12,'2064 loft bath (side wall, swings out)'):door(19.8+T4/2+0.22+13/12,'2464',SUB2+76.5/12,'2464 loft bath (side wall, swings out)')),shared:true,fixed:true,swing:-1}]},   // 6'-4" door: the sloped ceiling over the side wall is too low for a 6'-8" head
 ]; }
 
 /* =====================================================================
@@ -1227,7 +1227,15 @@ function genFurnish(){
   // loft half bath
   { const xl=WD-3.55+T4/2+DW, xr=WD-T6-DW, xc=(xl+xr)/2, yb=DP-T6-DW, yf=19.8+T4/2+DW;   // toilet at the back wall, pedestal sink at the front wall
     it(2,'Toilet (loft)',xc-0.8,xc+0.8,yb-0.62,yb,1.25,1.3,WH); it(2,'Toilet (loft) bowl',xc-0.62,xc+0.62,yb-1.95,yb-0.62,0,1.3,WH,false);
-    it(2,'Pedestal sink (loft)',xc-0.85,xc+0.85,yf,yf+1.5,2.55,0.42,WH); it(2,'Pedestal (loft)',xc-0.3,xc+0.3,yf+0.15,yf+0.85,0,2.55,WH,false); }
+    // curved corner pedestal sink: quarter-round basin in the front corner against the outside (gable) wall, opposite the door
+    const prism=(P,z0,z1)=>{ const o=[], c=P.reduce((a,q)=>[a[0]+q[0]/P.length,a[1]+q[1]/P.length],[0,0]); for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length];
+        o.push(c[0],c[1],z1,a[0],a[1],z1,b[0],b[1],z1, c[0],c[1],z0,b[0],b[1],z0,a[0],a[1],z0, a[0],a[1],z0,b[0],b[1],z0,b[0],b[1],z1, a[0],a[1],z0,b[0],b[1],z1,a[0],a[1],z1); } return o; };
+    const cx=xr, cy=yf, Rs=1.45, arc=(r,n=18)=>{ const P=[[cx,cy]]; for(let k=0;k<=n;k++){ const t=Math.PI/2+Math.PI/2*k/n; P.push([cx+r*Math.cos(t),cy+r*Math.sin(t)]); } return P; }, z2=SUB2;
+    add({layer,lvl:2,cat:'Furnishings',sku:null,mode:'none',label:'Corner pedestal sink (loft), curved front, 17" radius',color:WH,g:{t:'mesh',pos:prism(arc(Rs),z2+2.55,z2+2.92)}});
+    add({layer,lvl:2,cat:'Furnishings',sku:null,mode:'none',label:'Corner pedestal sink bowl (loft)',color:'#cfd4d8',g:{t:'mesh',pos:prism(arc(Rs-0.35).map(([x,y])=>[x-0.06,y+0.06]),z2+2.75,z2+2.93)}});
+    { const pc=[cx-0.62,cy+0.62], P=[]; for(let k=0;k<12;k++){ const t=k/12*Math.PI*2; P.push([pc[0]+0.27*Math.cos(t),pc[1]+0.27*Math.sin(t)]); }
+      add({layer,lvl:2,cat:'Furnishings',sku:null,mode:'none',label:'Corner pedestal (loft)',color:WH,g:{t:'mesh',pos:prism(P,z2,z2+2.55)}}); }
+    F.push({lvl:2,label:'Corner pedestal sink',x0:cx-Rs,x1:cx,y0:cy,y1:cy+Rs,arc:{cx,cy,r:Rs,a0:Math.PI/2,a1:Math.PI}}); }
   // furnishings for scale
   { const xr=WD-T6-DW, yc=(DP+DW+BK-T6-DW)/2;               // queen bed, headboard on the bedroom's right wall
     it(1,'Queen bed',xr-6.67,xr,yc-2.5,yc+2.5,0,2.0,FAB); it(1,'Headboard',xr-0.25,xr,yc-2.5,yc+2.5,2.0,1.6,WOOD,false);
@@ -1343,7 +1351,7 @@ function genHardware(){
 }
 
 function buildModel(){
-  applyGeometry(); WALLS=makeWalls();   // STL truss: 10" front knee wall under the raised seat
+  applyGeometry(); WALLS=makeWalls();   // STL truss: 6" front knee wall under the raised seat
   M=[]; OPEN_REC=[]; STATS={};
   const lf={};
   for(const w of WALLS){ const L=genWall(w); lf[w.layer]=(lf[w.layer]||0)+L; }
@@ -1512,7 +1520,7 @@ function buildChecks(){
   if(RES){
     push('Heights & roof geometry','ok','1st floor plate 9\'-0"',`As drawn. 103-1/2" studs come out of 10' stock; the cut-list optimizer nests the offcuts into cripples and blocking.`);
     { const da=(SUB2-(10+1.75/12))*12; push('Heights & roof geometry',Math.abs(da)<=0.25?'fix':'info',`2nd floor subfloor ${ftin(SUB2)}`,`Plate + ${STATS.joistName} + 23/32" deck (${num(jd,2)}"). A-4 shows 10'-1 3/4"${Math.abs(da)<=0.25?' — matches.':` — ${num(Math.abs(da),1)}" ${da>0?'higher; all heights above shift up with it (stair gains a riser check).':'lower.'}`}`); }
-    push('Heights & roof geometry',(state.loftLow||state.trussStl)?'info':'ok',`Loft rear plate ${ftin(PLATE2B)}`,state.trussStl?`Owner STL truss, both bearings raised 10" over the 72" fit so the loft bath takes a 6'-8" door: rear loft wall ${ftin(PLATE2B-SUB2)} above the subfloor (${num((PLATE2B-SUB2)*12-4.5,1)}" studs). The truss sets everything else: front seat 6'-0" lower on a 10" knee wall, peak ${ftin(RTC)}, ${ftin(DP-YR)} from the rear wall.`:state.loftLow?`Low loft option: ${ftin(PLATE2B-SUB2)} above the subfloor (72" to the drywall with up to 1/2" flooring), ${num((PLATE2B-SUB2)*12-4.5,1)}" studs. Front 8/12 plane and knee wall unchanged; rear stays 4/12, so the ridge drops to ${ftin(RTC)} and sits ${ftin(DP-YR)} from the rear wall. A-3–A-6 and the truss order need revising to match.`:`As drawn; ${num((PLATE2B-SUB2)*12-4.5,1)}" studs cut from 8' stock.`);
+    push('Heights & roof geometry',(state.loftLow||state.trussStl)?'info':'ok',`Loft rear plate ${ftin(PLATE2B)}`,state.trussStl?`Owner STL truss, both bearings raised 6" over the 72" fit so the loft bath takes a 6'-4" door: rear loft wall ${ftin(PLATE2B-SUB2)} above the subfloor (${num((PLATE2B-SUB2)*12-4.5,1)}" studs). The truss sets everything else: front seat 6'-0" lower on a 6" knee wall, peak ${ftin(RTC)}, ${ftin(DP-YR)} from the rear wall.`:state.loftLow?`Low loft option: ${ftin(PLATE2B-SUB2)} above the subfloor (72" to the drywall with up to 1/2" flooring), ${num((PLATE2B-SUB2)*12-4.5,1)}" studs. Front 8/12 plane and knee wall unchanged; rear stays 4/12, so the ridge drops to ${ftin(RTC)} and sits ${ftin(DP-YR)} from the rear wall. A-3–A-6 and the truss order need revising to match.`:`As drawn; ${num((PLATE2B-SUB2)*12-4.5,1)}" studs cut from 8' stock.`);
     push('Heights & roof geometry','ok',`Bedroom ceiling ${ftin(BUMP_PLATE)} (flat)`,`Bedroom walls on a ${ftin(BUMP_PLATE)} plate with 2x6 ceiling joists @ 16", matching the rest of the 1st floor. The rear shed rises 3/12 from that plate to a ledger seat at ${ftin(SHED_SEAT)} on the main rear wall; A-4 showed the bedroom plate at 8'-1 1/4".`);
   } else {
     const drawn=(SUB2-PLATE1)*12, dd=jd-drawn;
@@ -1602,7 +1610,7 @@ function buildChecks(){
   push('Spans','ok','Shed & porch rafters 2x6 #2 SYP @ 24"',`Rear shed (3/12) spans ${ftin(BK-DP)}; front porch (3/12) spans 8'-0"; both under the ~13'-0" allowable (20 psf live, 10 dead). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`);
   { const ledgerTop=SHED_SEAT+plumb(5.5/12,REAR_P)+0.04, sill=Math.min(...(wallById('U1').openings||[]).map(o=>o.sill??99));
     push('Heights & roof geometry', sill-ledgerTop>=0.67?'ok':'warn','Rear shed meets the main wall',`At 3/12 the shed roof reaches ${ftin(ledgerTop)} at the main rear wall, above the 2nd floor deck (${ftin(SUB2)}), so the ledger fastens to the loft wall studs with structural screws and solid blocking. Loft window sills are at ${ftin(sill)}, leaving ${ftin(sill-ledgerTop)} for step flashing and siding.`); }
-  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a 10" knee wall (${ftin(PLATE2F)}), 6'-0" difference; 24" front heel. Studded gable-end trusses on 2x6 walls cut to the bottom chord, 18" ladder overhang; the rear faux 8/12 rake is a ladder (upper lookouts nailed to the first common truss, lower ones on a gable-wall ledger) that dies into the back porch roof. STL tails are 24"; trimmed to the 18" eave.`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
+  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a 6" knee wall (${ftin(PLATE2F)}), 6'-0" difference; 24" front heel. Studded gable-end trusses on 2x6 walls cut to the bottom chord, 18" ladder overhang; the rear faux 8/12 rake is a ladder (upper lookouts nailed to the first common truss, lower ones on a gable-wall ledger) that dies into the back porch roof. STL tails are 24"; trimmed to the 18" eave.`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
   // SE best practice
   const bp=[
     ['ok','PT bottom plates on slab, sill sealer under exterior plates','Ground-contact SYP plates; sealer doubles as air seal.'],
@@ -2234,7 +2242,7 @@ function renderPlan(opts={}){
       if(DIMS){ const inS=outer?-outer:1, lp=pt(op.c,inS*(half+0.4)), lp2=pt(op.c,inS*(half+0.85)), lp3=pt(op.c,-inS*(half+0.4));
         lab(lp[0],lp[1],PRINT&&op.mark?op.mark:op.label.split(' ')[0],PRINT?0.4:0.34,PRINT&&op.mark?C.txt:C.mut,{prio:5,drop:true,rot:w.axis==='y',cands:[[0,0],[lp2[0]-lp[0],lp2[1]-lp[1]],[lp3[0]-lp[0],lp3[1]-lp[1]]]}); } } }
   // fixtures & furnishings (synced to the 3D layer toggle)
-  if(state.layers.furn.vis) for(const f of (STATS.furn||[]).filter(f=>f.lvl===lvl)){ rect(f.x0,f.y0,f.x1,f.y1,(PRINT?'#f7f7f7':'rgba(143,179,201,.10)'),`stroke="${C.furn}" stroke-width="0.03"`);
+  if(state.layers.furn.vis) for(const f of (STATS.furn||[]).filter(f=>f.lvl===lvl)){ if(f.arc){ const A=f.arc, n=16, pts=[[A.cx,A.cy]]; for(let k=0;k<=n;k++){ const t=A.a0+(A.a1-A.a0)*k/n; pts.push([A.cx+A.r*Math.cos(t),A.cy+A.r*Math.sin(t)]); } o.push(`<polygon points="${pts.map(p=>`${p[0].toFixed(3)},${(-p[1]).toFixed(3)}`).join(' ')}" fill="${PRINT?'#f7f7f7':'rgba(143,179,201,.10)'}" stroke="${C.furn}" stroke-width="0.03"/>`); } else rect(f.x0,f.y0,f.x1,f.y1,(PRINT?'#f7f7f7':'rgba(143,179,201,.10)'),`stroke="${C.furn}" stroke-width="0.03"`);
     const short=f.label.replace(/ \(.*\)/,'').replace('Blind corner base ','').replace('Base cabinet ','').replace('Refrigerator','FRIDGE').replace('Dishwasher','DISH').toUpperCase();
     if((f.x1-f.x0)>0.9&&(f.y1-f.y0)>0.6){ const tall=(f.y1-f.y0)>(f.x1-f.x0)*1.4; lab((f.x0+f.x1)/2,(f.y0+f.y1)/2,short,0.28,C.furn,{prio:6,drop:true,rot:tall,cands:[[0,0],[0,0.35],[0,-0.35]]}); } }
   // rooms
@@ -3738,7 +3746,7 @@ function framingSection(){
     ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
     ${UI.row('Bedroom',o('o-bd',[['11',"11'"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
-    ${UI.row('Trusses',o('o-truss',[['1','Owner STL · 16" o.c.','Common and gable trusses from the supplied STLs, 16" o.c., raised 10" on knee walls so the loft bath takes a 6\'-8" door'],['0','Parametric · 24" o.c.','The model\'s own scissor truss (heel and loft options below)']],state.trussStl?'1':'0'))}
+    ${UI.row('Trusses',o('o-truss',[['1','Owner STL · 16" o.c.','Common and gable trusses from the supplied STLs, 16" o.c., raised 6" on knee walls so the loft bath takes a 6\'-4" door'],['0','Parametric · 24" o.c.','The model\'s own scissor truss (heel and loft options below)']],state.trussStl?'1':'0'))}
     ${state.trussStl?`<div class="prow"><span class="pl">Truss profile</span><div class="acts"><button class="btn" id="b-dxf">Export DXF</button></div></div>`:''}
     ${state.trussStl?'':UI.row('Truss heel',`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px">${o('o-heel',[['1','Raised +6"','Raised heel: top chords 6" higher at both bearings, with a 2x4 end vertical and taller vented blocking. Plates stay put; the roof and ridge rise 6"'],['0','Standard','Top-chord bottom edge at the outside top corner of the plate']],state.heelUp?'1':'0')}<button class="btn" id="b-dxf" title="Download the truss profile (T1) as a DXF drawing in inches: chords, webs, heels, bearings and key dimensions. Opens in AutoCAD, DraftSight, LibreCAD, etc.; save as DWG from there">Export DXF</button></div>`)}
     ${state.trussStl?'':UI.row('Loft rear wall',o('o-loft',[['1','6\'-1" (72" clear)','Rear loft wall 6\'-1" above the subfloor so the ceiling starts at 72". Front 8/12 unchanged; ridge drops and moves forward, rear stays 4/12'],['0','8\'-3" as drawn','Rear loft plate at 18\'-3 5/8" as on A-3–A-6']],state.loftLow?'1':'0'))}
