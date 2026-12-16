@@ -483,7 +483,7 @@ function stlMeshPos(caps,X,x0=-1e9,x1=1e9){ const {tris,edges}=stlProfile(caps,x
   for(const [a,b] of edges){ const A0=V(a,0), B0=V(b,0), A1=V(a,1.5), B1=V(b,1.5); pos.push(...A0,...B0,...B1,...A0,...B1,...A1); }
   return pos; }
 const STL_RAISE = 6/12;   // owner STL truss: both bearings raised 6" over the 72" fit (6'-4" loft bath door)
-const ATT=()=>state.trussStl?7.75:6.625;   // attic storage wall line (moved back under the lower STL bottom chord so the 2641 door fits)
+const ATT=()=>state.trussStl?YR-(36+2)/24-0.3-T4/2:6.625;   // attic storage wall line (STL: out to just short of the 3030 gable window)
 function trussXs(){ if(!state.trussStl){ const o=[]; for(let X=2;X<=28.01;X+=2) o.push(X); return o; } const o=[]; for(let k=1;k*16/12<=WD-16/12+1e-6;k++) o.push(k*16/12); return o; }   // 16" o.c. from the left gable; last bay closes up at the right gable
 let WALLS;
 function makeWalls(){ layoutInterior(); return [
@@ -540,7 +540,7 @@ function makeWalls(){ layoutInterior(); return [
    openings:[{...win(YR,'3030',GABLE_HEAD,'3030FX gable'),fixed:true}], sheath:{outer:0,side:-1,from:0,to:DP,z0:SUB2,top:tc,breaks:[YR]}},
   {id:'U4',name:'Right gable rake wall',layer:'l2walls',lvl:2,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:SUB2,top:(state.trussStl?bc:rakeTop),breaks:[YR],ext:true,bearing:'none',ends:[0,0],
    openings:[{...win(YR,'3030',GABLE_HEAD,'3030FX gable'),fixed:true}], sheath:{outer:WD,side:1,from:0,to:DP,z0:SUB2,top:tc,breaks:[YR]}},
-  {id:'U5',name:'Attic storage wall',layer:'l2walls',lvl:2,axis:'x',at:ATT(),from:T6,to:9.208-T4/2,size:'2x4',base:SUB2,top:bc(ATT()),bearing:'none',ends:[1,1],openings:[door(2.2,'2641',SUB2+51.5/12,'2641 attic')]},
+  {id:'U5',name:'Attic storage wall',layer:'l2walls',lvl:2,axis:'x',at:ATT(),from:T6,to:9.208-T4/2,size:'2x4',base:SUB2,top:bc(ATT()),bearing:'none',ends:[1,1],openings:[door(state.trussStl?(T6+9.208-T4/2)/2:2.2,'2641',SUB2+51.5/12,'2641 attic')]},
   {id:'U6',name:'Storage / open-below wall',layer:'l2walls',lvl:2,axis:'y',at:9.208,from:T6,to:ATT()+T4/2,size:'2x4',base:SUB2,top:bc,breaks:[],bearing:'none',ends:[1,1],openings:[]},
   // loft half bath at the rear-right corner, facing the top of the stair (over the 1st-floor bath)
   {id:'U7',name:'Loft bath front wall',layer:'l2walls',lvl:2,axis:'x',at:19.8,from:WD-3.55-T4/2,to:WD-T6,size:'2x4',base:SUB2,top:bc(19.8),bearing:'none',ends:[1,1],openings:[]},
