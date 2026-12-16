@@ -1502,6 +1502,7 @@ function buildChecks(){
     push('Headers',st,`${esc(o.label)} <span class="note">· ${esc(o.wall)}</span>`,`RO <code>${ftin(o.ro)}</code> · ${h.label}${h.allow?` (allow ${ftin(h.allow)}, ${o.bearing})`:''}${h.type==='lvl'?' · LVL: verify with manufacturer':''}${!h.ok?' · exceeds table — upsize or engineer':''}`); }
   // spans
   { const inl = state.extOC===24;
+    { const q=fndQuantities(); push('Foundation','info',`Monolithic slab · ${num(q.total,1)} yd³ concrete`,`House: 4" slab over ${Math.round(q.area)} sf (${num(q.slab,1)} yd³), F1 thickened edge 12" W × 18" D (${num(q.edge,1)} yd³), F4 strips under bearing walls (${num(q.ib,1)} yd³). Patios 6" thick with tops 1" below the house slab: front porch ${num(q.porch,1)} yd³, rear patio ${Math.round(q.patioA)} sf ${num(q.patio,1)} yd³. Post and column pads ${num(q.pads,1)} yd³. Add 5–10% for waste and subgrade variation.`); }
     push('Truss bearing','ok','Full bearing on the double top plate',`Each truss has a level bottom-chord seat across the full 5-1/2" of the 2x6 plate at the rear wall (plate ${ftin(PLATE2B)}) and the front knee wall (plate ${ftin(PLATE2F)}); the scissor slope starts at the inside face of the wall.`);
     push('Truss bearing','ok',HEEL_UP>0?'Raised heels (+6")':'Standard heels match the roof planes',HEEL_UP>0?`Top chords sit 6" above a standard heel at both bearings: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12), with a 2x4 end vertical at the outside face and 2x10 vented blocking. Room for full-depth insulation over the plates; the roof and ridge rise 6".`:`Top-chord bottom edge meets the plate at the outside face: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12) for 2x4 chords. Ridge, knee-wall height and rake-wall plates are all derived from these.`);
     push('Truss bearing','ok','Uplift: H2.5A at every bearing',`${STATS.trusses*2} ties, one per truss end, on the inside face of the plate (shown in steel grey). Vented 2x4 blocking sits on the inside edge of the plate between trusses, below the sheathing.`);
@@ -1577,7 +1578,33 @@ const MX=X=>state.mirror?30-X:X;   // plan X → as-built X on the ground
 function applyMirror(){ houseRoot.scale.x=state.mirror?-1:1; houseRoot.updateMatrixWorld(true); const b=document.getElementById('pl-mir'); if(b) b.setAttribute('aria-pressed',state.mirror); const v=state.mirror?'1':'0', sl=document.getElementById('o-mir'); if(sl) sl.value=v; document.querySelectorAll('[data-opt="o-mir"]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.val===v)); }
 function setMirror(v){ state.mirror=v; try{ localStorage.setItem('bastine.mirror',v?'1':'0'); }catch(e){} applyMirror(); rebuild(); siteReadout(); if(state.view!=='3d') renderPlan(); }
 const slab=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),concrete); slab.receiveShadow=true; houseRoot.add(slab);
-const pslab=new THREE.Mesh(new THREE.BoxGeometry(26+2/12,0.5,8),concrete); pslab.position.copy(toV([15,-4,-0.27])); pslab.receiveShadow=true; houseRoot.add(pslab);
+const pslab=new THREE.Mesh(new THREE.BoxGeometry(26+2/12,0.5,8),concrete); pslab.position.copy(toV([15,-4,-1/12-0.25]));   // porch slab: 6" thick, top 1" below the house slab pslab.receiveShadow=true; houseRoot.add(pslab);
+// ---- monolithic slab: 4" slab over the house footprint, F1 thickened edge 12" W x 18" D, F4 bearing-wall strips 24" W x 12" D,
+//      F2/F3 pads under posts and the interior column; patios are 6" slabs with their tops 1" below the house slab ----
+const fndGroup=new THREE.Group(); fndGroup.name='foundation'; houseRoot.add(fndGroup);
+const footMat=new THREE.MeshStandardMaterial({color:'#6f757c',roughness:1});
+const FND={slab:4/12, edgeW:1, edgeD:1.5, ibW:2, ibD:1, patTop:-1/12, patT:0.5, padT:1};
+function fndPrism(poly,holes,z0,z1){ const sh=new THREE.Shape(poly.map(([x,y])=>new THREE.Vector2(x,y))); for(const h of holes||[]) sh.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))));
+  const g=new THREE.ExtrudeGeometry(sh,{depth:z1-z0,bevelEnabled:false}); g.rotateX(-Math.PI/2); g.translate(-15,z0,14); return g; }
+function fndInset(P,d){ const n=P.length, out=[]; for(let i=0;i<n;i++){ const a=P[(i-1+n)%n], b=P[i], c=P[(i+1)%n], e1=[b[0]-a[0],b[1]-a[1]], e2=[c[0]-b[0],c[1]-b[1]], l1=Math.hypot(...e1)||1, l2=Math.hypot(...e2)||1;
+  out.push([b[0]+(-e1[1]/l1-e2[1]/l2)*d, b[1]+(e1[0]/l1+e2[0]/l2)*d]); } return out; }   // CCW polygon, orthogonal corners
+function fndPads(){ const pads=[];
+  for(const m of (M||[])){ if(m.cat!=='Posts'||!m.g||!m.g.c||m.layer==='carport') continue; if(state.layers?.[m.layer]&&!state.layers[m.layer].vis) continue; const [X,Y]=m.g.c, col=/Column/.test(m.label);
+    if(pads.some(p=>Math.hypot(p.X-X,p.Y-Y)<1)) continue; pads.push({X,Y,col,h:col?1.25:1,top:col?-FND.slab:FND.patTop-FND.patT}); } return pads; }
+function fndQuantities(){ const FP=footprintSamples().poly, A=P=>{ let a=0; for(let i=0;i<P.length;i++){ const p=P[i], q=P[(i+1)%P.length]; a+=p[0]*q[1]-q[0]*p[1]; } return Math.abs(a)/2; };
+  const IB=WALLS.filter(w=>w.lvl===0&&!w.ext&&w.bearing&&w.bearing!=='none'), pat=SP_ITEMS().find(i=>i.id==='patio');
+  const v={slab:A(FP)*FND.slab, edge:(A(FP)-A(fndInset(FP,FND.edgeW)))*(FND.edgeD-FND.slab), ib:IB.reduce((s,w)=>s+(w.to-w.from)*FND.ibW*(FND.ibD-FND.slab),0),
+    porch:(26+2/12)*8*FND.patT, patio:pat?A(pat.poly)*FND.patT:0, pads:fndPads().reduce((s,p)=>s+(2*p.h)**2*FND.padT,0)};
+  v.total=Object.values(v).reduce((a,b)=>a+b,0); for(const k in v) v[k]/=27; v.area=A(FP); v.patioA=pat?A(pat.poly):0; return v; }
+function buildFoundation(){ for(const c of [...fndGroup.children]){ c.geometry.dispose(); fndGroup.remove(c); }
+  const FP=footprintSamples().poly, inner=fndInset(FP,FND.edgeW);
+  slab.geometry.dispose(); slab.geometry=fndPrism(FP,null,-FND.slab,0); slab.scale.set(1,1,1); slab.position.set(0,0,0);
+  const add=(g,m=footMat)=>{ const me=new THREE.Mesh(g,m); me.receiveShadow=true; me.name='footing'; fndGroup.add(me); };
+  add(fndPrism(FP,[inner.slice().reverse()],-FND.edgeD,-FND.slab));                                  // F1 thickened edge
+  for(const w of WALLS.filter(w=>w.lvl===0&&!w.ext&&w.bearing&&w.bearing!=='none')){ const a=w.from, b=w.to, c=w.at, h=FND.ibW/2;   // F4 strips
+    add(fndPrism(w.axis==='x'?[[a,c-h],[b,c-h],[b,c+h],[a,c+h]]:[[c-h,a],[c+h,a],[c+h,b],[c-h,b]],null,-FND.ibD,-FND.slab)); }
+  for(const p of fndPads()) add(fndPrism([[p.X-p.h,p.Y-p.h],[p.X+p.h,p.Y-p.h],[p.X+p.h,p.Y+p.h],[p.X-p.h,p.Y+p.h]],null,p.top-FND.padT,p.top));   // F2/F3 pads
+  fndGroup.visible=state.site?.fnd!==false; }
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:'#121a21',roughness:1})); ground.rotation.x=-Math.PI/2; ground.position.y=-0.52; ground.receiveShadow=true; scene.add(ground);
 const grid=new THREE.GridHelper(160,80,'#22303c','#1a252f'); grid.position.y=-0.5; scene.add(grid);
 
@@ -1762,7 +1789,7 @@ let meshes=[];
 function buildScene(){
   for(const g of Object.values(groups)){ for(const c of [...g.children]){ c.traverse(o=>{ if(o.geometry&&o.geometry!==boxGeo) o.geometry.dispose(); }); g.remove(c); } }
   meshes=[]; selected=null; document.getElementById('sel').hidden=true;
-  slab.scale.set(WD,0.5,BK); slab.position.copy(toV([15,BK/2,-0.25]));
+  buildFoundation();
   M.forEach((m,i)=>{ const g=m.g; if(!g) return; let mesh;
     const op = g.op ?? (m.layer==='wsheath'?0.9:1);
     if(g.t==='box'){ mesh=new THREE.Mesh(boxGeo,mat(m.color,op)); mesh.position.copy(toV(g.c)); mesh.scale.set(g.s[0],g.s[2],g.s[1]); }
@@ -2493,6 +2520,7 @@ async function exportPdfSet(){
           ['F3','Column pad (interior)','30" × 30" × 12"','(4) #4 E.W.'],
           ['F4','Thickened slab at bearing wall','24" W × 12" D','(2) #4 cont.'],
           ['SOG','Slab on grade','4" thick, 3,000 psi','6×6 W1.4 WWF or fibers'],
+          ['PS','Porch / patio slab','6" thick, top 1" below T/slab','6×6 W1.4 WWF or fibers'],
         ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:28,fontStyle:'bold'}}});
       notes('FOUNDATION NOTES',[
         'Concrete: 3,000 psi min. at 28 days (IRC R402.2); air-entrained where exposed to weather.',
@@ -2500,7 +2528,7 @@ async function exportPdfSet(){
         '1/2" dia. anchor bolts, 7" min. embed, @ 6\'-0" o.c. max. and within 12" of plate ends; min. 2 per plate (IRC R403.1.6). 3"×3"×0.229" plate washers.',
         'Sill plates: 2x6 preservative-treated with sill sealer. Top of slab min. 8" above finished grade at the walls.',
         'Under-slab: 6 mil polyethylene vapor retarder, joints lapped 6" (IRC R506.2.3) over 4" compacted aggregate base.',
-        'Porch slab steps down 1" from the house slab and slopes 1/8" per ft away from the house.',
+        'Front porch and rear patio slabs: 6" thick, top 1" below the house slab, sloped 1/8" per ft away from the house.',
         'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Column P2 base per beam supplier.',
         'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
         'Carport: separate 4" slab at its own level (see C1.1) with F2 pads at each post; isolation joint where it meets other paving.',
@@ -2934,7 +2962,7 @@ function SP_ITEMS(){ const C=CARPORT(), dy=BK-37.5, LOOP=typeof dwLoopOn==='func
   return [...lsItems.filter(Boolean),
     ...(typeof dwHas==='function'&&dwHas()?[]:[{id:'drive',name:'Driveway',color:'#b9b5ad',kind:'drape',poly:[[-17,-46],[-4.5,-46],[-4.5,C.y0],[-17,C.y0]],thick:0.33}]),
     {id:'cslab',name:'Carport slab',color:'#a9a59c',kind:'carport',poly:[[C.x0,C.y0],[C.x1,C.y0],[C.x1,C.y1],[C.x0,C.y1]],thick:0.33},
-    {id:'patio',name:'Rear patio (pavers)',color:'#9a968f',kind:'level',z:-4/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.33},
+    {id:'patio',name:'Rear patio (concrete)',color:'#9a968f',kind:'level',z:-1/12,poly:[[0.45,26.55],[14.45,26.55],[14.45,BK],...patioCurve],thick:0.5},
     {id:'hvac',name:'HVAC pad',color:'#9aa0a6',kind:'pad',poly:state.wrap?[[30.6,10],[33.6,10],[33.6,13.6],[30.6,13.6]]:[[-3.6,17.4],[-0.6,17.4],[-0.6,21.0],[-3.6,21.0]],thick:0.33},
   ]; }
 const SP_PLANTS=[];   // existing sketch shrubs removed
@@ -3493,7 +3521,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape'&&dwDrawing){ state.site.tool
 function siteCard(){ const S=state.site, W=state.wall, sculpt=S.tool==='dirt', ft=v=>`${v}`;
   const tools=[['none','Off'],['translate','Move','Drag arrows in 3D to slide the grade'],['rotate','Spin','Drag the ring in 3D to rotate the grade (15° snaps)'],['dirt','Sculpt','Brush the grade: push, raise, lower, level, smooth'],['drive','Drive','Click on the grade to lay out a driveway path']];
   const bSite=`
-    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-wact="vis"',W.vis,'Old retaining wall','#ff9a3c','Existing wall on the left side: being removed')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="pts"',S.pts!==false,'Grade points','#e8b04a','Survey shots from the ground scan (orange markers)')}${UI.chip('data-sact="drv"',S.drv!==false,'Drives','#b9b3a4','Existing main and side drives from the scan')}${UI.chip('data-sact="util"',S.util!==false,'Utilities','#d36bff','Utility locations traced in the scan')}${UI.chip('data-dwset="vis:t"',state.dw.vis,'New drive','#ffd27a','Driveway you draw')}${UI.chip('data-sact="land"',state.sp.land!==false,'Front landscape','#5f9a63','Beds, island planting and trees that go with the loop drive')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
+    <div class="chips">${UI.chip('data-sact="vis"',S.vis,'Grade','#8fae6d')}${UI.chip('data-sact="fnd"',S.fnd!==false,'Footings','#6f757c','Thickened slab edges, bearing-wall strips and post pads below the slab (lower the grade opacity to see them)')}${UI.chip('data-wact="vis"',W.vis,'Old retaining wall','#ff9a3c','Existing wall on the left side: being removed')}${UI.chip('data-sact="oldhouse"',S.old!==false,'Old house','#5ad1e6')}${UI.chip('data-sact="cont"',S.cont!==false,'Contours','#d8e6c8')}${UI.chip('data-sact="pts"',S.pts!==false,'Grade points','#e8b04a','Survey shots from the ground scan (orange markers)')}${UI.chip('data-sact="drv"',S.drv!==false,'Drives','#b9b3a4','Existing main and side drives from the scan')}${UI.chip('data-sact="util"',S.util!==false,'Utilities','#d36bff','Utility locations traced in the scan')}${UI.chip('data-dwset="vis:t"',state.dw.vis,'New drive','#ffd27a','Driveway you draw')}${UI.chip('data-sact="land"',state.sp.land!==false,'Front landscape','#5f9a63','Beds, island planting and trees that go with the loop drive')}${UI.chip('data-sact="sp"',state.sp.vis!==false,'Site plan','#a35a4b','Driveway, carport, patio, walk, plantings from the site sketch')}</div>
     ${UI.row('3D tool',UI.seg('data-sact',tools,S.tool,'tool'))}
     <div class="sub">House on site</div>
     ${UI.row('House faces',UI.seg('data-sact',[['W','N'],['N','E'],['E','S'],['S','W']].map(([sv,cp])=>['align-'+sv,cp+(cp==='E'?' ✓':''),'Center on the old house, front facing '+{N:'north',E:'east',S:'south',W:'west'}[cp]]),'align-'+S.front),'Centers the new house on the old footprint. The house faces east: main drive on the left (south), second drive on the right (north)')}
@@ -3648,6 +3676,7 @@ $('#tab-layers').addEventListener('click',e=>{
   else if(a.startsWith('view-')) S.view=a.slice(5);
   else if(a.startsWith('align-')) alignOld(a.slice(6));
   else if(a==='oldhouse') S.old=!(S.old!==false);
+  else if(a==='fnd'){ S.fnd=!(S.fnd!==false); fndGroup.visible=S.fnd; }
   else if(a==='cont') S.cont=!(S.cont!==false);
   else if(a==='pts') S.pts=!(S.pts!==false);
   else if(a==='drv') S.drv=!(S.drv!==false);
