@@ -2403,14 +2403,16 @@ function contourSegs(f,x0,x1,y0,y1,step,levels){ const nx=Math.ceil((x1-x0)/step
       const pa=[X,Y],pb=[X+step,Y],pc=[X+step,Y+step],pd=[X,Y+step]; e(za,zb,pa,pb); e(zb,zc,pb,pc); e(zc,zd,pc,pd); e(zd,za,pd,pa);
       if(P.length===2) out.push([L,P[0],P[1]]); else if(P.length===4){ out.push([L,P[0],P[1]]); out.push([L,P[2],P[3]]); } } }
   return out; }
+function snapClean(dirName,ortho){ const keep=[[siteGroup,siteGroup.visible],[sitePlanGroup,sitePlanGroup.visible],[fndGroup,fndGroup.visible]]; for(const [g] of keep) g.visible=false;
+  try{ return snapView(dirName,ortho); } finally { for(const [g,v] of keep) g.visible=v; renderer.render(scene,cam); } }
 async function exportPdfSet(){
   const msg=document.getElementById('pdf-msg'), btn=document.getElementById('b-pdf');
   btn.disabled=true; msg.textContent='Loading PDF tools…';
   const finWas=!!state.finish;
   try{
     await loadPdfLibs(); msg.textContent='Building sheets…';
-    const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'landscape',unit:'pt',format:'tabloid'});
-    const PW=1224, PH=792, MG=24, TBW=176, TBX=PW-MG-TBW, today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'2-digit',day:'2-digit'});
+    const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'landscape',unit:'pt',format:[1728,2592]});   // 24" × 36" sheets
+    const PW=2592, PH=1728, MG=36, TBW=240, TBX=PW-MG-TBW, today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'2-digit',day:'2-digit'});
     const sch=scheduleData(); recalc();
     const S=state.site, EL=z=>100+z, elT=z=>num(EL(z),2)+"'", DX=MG+16, DY=MG+16, DW=TBX-MG-32, DH=PH-2*MG-32;
     const SHEETS=[]; let cur=null;
@@ -2419,15 +2421,14 @@ async function exportPdfSet(){
       let y=MG+28; doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.text('BASTINE HOUSE',TBX+12,y); y+=14;
       doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text('Single-family residence',TBX+12,y); y+=11; doc.text('1-1/2 story · slab on grade',TBX+12,y);
       y+=12; doc.line(TBX,y,PW-MG,y); y+=14; doc.setFontSize(7); doc.text('REVISIONS',TBX+12,y); y+=4;
-      for(let r=0;r<4;r++){ doc.line(TBX+12,y+12,PW-MG-12,y+12); if(r===0){ doc.setFontSize(7.5); doc.text('0',TBX+14,y+9); doc.text('Preliminary issue',TBX+30,y+9); doc.text(today,PW-MG-60,y+9); } y+=12; }
+      for(let r=0;r<4;r++){ doc.line(TBX+12,y+12,PW-MG-12,y+12); if(r===0){ doc.setFontSize(7.5); doc.text('0',TBX+14,y+9); doc.text('Issued for permit / construction',TBX+30,y+9); doc.text(today,PW-MG-60,y+9); } y+=12; }
       y+=12; doc.line(TBX,y,PW-MG,y); y+=14;
-      doc.setFont('helvetica','bold'); doc.setFontSize(9); for(const ln of doc.splitTextToSize('PRELIMINARY - NOT FOR CONSTRUCTION',TBW-24)){ doc.text(ln,TBX+12,y); y+=11; }
       doc.setFont('helvetica','normal'); doc.setFontSize(7); for(const ln of doc.splitTextToSize('Generated from the 3D model. Verify all dimensions, grades and structural members on site and with the engineer of record before building.',TBW-24)){ doc.text(ln,TBX+12,y); y+=9; }
       const by=PH-MG-176; doc.line(TBX,by,PW-MG,by); doc.setFontSize(7); doc.text('SHEET TITLE',TBX+12,by+14);
       doc.setFont('helvetica','bold'); doc.setFontSize(11.5); let ty=by+28; for(const ln of doc.splitTextToSize(title.toUpperCase(),TBW-24)){ doc.text(ln,TBX+12,ty); ty+=13; }
       doc.setFont('helvetica','normal'); const sy=PH-MG-112; doc.line(TBX,sy,PW-MG,sy); doc.setFontSize(7); doc.text('SCALE',TBX+12,sy+13); doc.text('DATE',TBX+100,sy+13); doc.setFontSize(8.5); doc.text(pt(scale||'As noted'),TBX+12,sy+25); doc.text(today,TBX+100,sy+25);
       doc.line(TBX,sy+34,PW-MG,sy+34); doc.setFontSize(7); doc.text('SHEET',TBX+12,sy+47); doc.setFont('helvetica','bold'); doc.setFontSize(34); doc.text(code,TBX+12,sy+84); doc.setFont('helvetica','normal'); };
-    const newSheet=(code,title,scale)=>{ if(SHEETS.length) doc.addPage('tabloid','landscape'); cur={code,title,scale,pg:doc.internal.getNumberOfPages()}; SHEETS.push(cur); titleBlock(code,title,scale); };
+    const newSheet=(code,title,scale)=>{ if(SHEETS.length) doc.addPage([1728,2592],'landscape'); cur={code,title,scale,pg:doc.internal.getNumberOfPages()}; SHEETS.push(cur); titleBlock(code,title,scale); };
     const head=(t,x,y,sz=12)=>{ doc.setFont('helvetica','bold'); doc.setFontSize(sz); doc.text(pt(t),x,y); doc.setFont('helvetica','normal'); };
     const drawTitle=(t,sc,x,y,num0)=>{ doc.setLineWidth(1); doc.circle(x+10,y-4,10); doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.text(String(num0||1),x+10,y-1,{align:'center'}); doc.setFontSize(11); doc.text(pt(t.toUpperCase()),x+26,y-3); doc.setLineWidth(1.4); doc.line(x+26,y+1,x+26+doc.getTextWidth(pt(t.toUpperCase())),y+1); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.text(pt('SCALE: '+sc),x+26,y+11); };
     const TABLE=o=>doc.autoTable({theme:'grid',styles:{font:'helvetica',fontSize:7.5,cellPadding:2.6,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold',lineWidth:0.8},
@@ -2451,9 +2452,9 @@ async function exportPdfSet(){
     let bb=[Infinity,Infinity,-Infinity,-Infinity]; const grow=(x,y)=>{ bb[0]=Math.min(bb[0],x); bb[1]=Math.min(bb[1],y); bb[2]=Math.max(bb[2],x); bb[3]=Math.max(bb[3],y); };
     for(const [x,y] of FP) grow(x,y); grow(0,-12); for(const d of drivePolys) for(const [x,y] of d.C) grow(x,y); for(const u of UT) grow(...u.P); if(ISL) for(const [x,y] of ISL) grow(x,y);
     bb=[bb[0]-22,bb[1]-22,bb[2]+22,bb[3]+22];
-    const fitScale=(w,h)=>{ for(const f of [8,10,16,20,30,40,50,60]){ const s=72/f; if(w*s<=DW-10&&h*s<=DH-60) return {f,s}; } return {f:80,s:72/80}; };
+    const fitScale=(w,h)=>{ for(const f of [8,10,16,20,30,40,50,60]){ const s=72/f; if(w*s<=DW-470&&h*s<=DH-60) return {f,s}; } return {f:80,s:72/80}; };
     const SC=fitScale(bb[2]-bb[0],bb[3]-bb[1]);
-    const ox=DX+(DW-(bb[2]-bb[0])*SC.s)/2, oy=DY+24;
+    const ox=DX+10+(DW-470-(bb[2]-bb[0])*SC.s)/2, oy=DY+24;
     const TX=(X,Y)=>[ox+(state.mirror?bb[2]-X:X-bb[0])*SC.s, oy+(bb[3]-Y)*SC.s];   // mirrored plan: drawn as built (house flipped, site true)
     const pline=(pts,close)=>{ for(let i=0;i<pts.length-(close?0:1);i++){ const a=TX(...pts[i]), b=TX(...pts[(i+1)%pts.length]); doc.line(a[0],a[1],b[0],b[1]); } };
     const pfill=(pts,gray)=>{ const T=pts.map(p=>TX(...p)); doc.setFillColor(gray,gray,gray); const segs=T.slice(1).map((p,i)=>[p[0]-T[i][0],p[1]-T[i][1]]); doc.lines(segs,T[0][0],T[0][1],[1,1],'FD',true); };
@@ -2506,9 +2507,11 @@ async function exportPdfSet(){
     newSheet('G0.0','Cover sheet · project data · sheet index','None');
     head('BASTINE HOUSE',DX,DY+30,30); doc.setFontSize(11); doc.text('New single-family residence · 1-1/2 story · slab on grade',DX,DY+48);
     setFinish(true); await new Promise(r=>setTimeout(r,60));
-    { const iso=snapView('iso',false), g=await grayURL(iso.url), iw=470, ih=iw/iso.aspect; doc.addImage(g,'JPEG',DX+DW-iw,DY+10,iw,Math.min(ih,330)); doc.setLineWidth(0.5); doc.rect(DX+DW-iw,DY+10,iw,Math.min(ih,330)); }
+    { const iw=1180, ihMax=(DH-80)/2, put=async(sn,y,t,n)=>{ const g=await grayURL(sn.url); let w=iw, h=w/sn.aspect; if(h>ihMax){ h=ihMax; w=h*sn.aspect; } const x=DX+DW-w; doc.addImage(g,'JPEG',x,y,w,h); doc.setLineWidth(0.5); doc.rect(x,y,w,h); drawTitle(t,'NTS',x,y+h+18,n); return y+h+40; };
+      let iy=await put(snapView('iso',false),DY+10,'Exterior view (finished)',1);
+      setFinish(false); await new Promise(r=>setTimeout(r,60)); await put(snapClean('iso',false),iy,'Framing view',2); setFinish(true); await new Promise(r=>setTimeout(r,60)); }
     const L1A=AREA_L1, L2A=STATS.floorArea;
-    TABLE({startY:DY+62,tableWidth:440,head:[['PROJECT DATA','']],body:[
+    TABLE({startY:DY+62,tableWidth:820,head:[['PROJECT DATA','']],body:[
       ['Building',`${ftin(WD)} × ${ftin(BK)} overall; main ${ftin(WD)} × ${ftin(DP)}; bedroom wing ${ftin(WD-14.5)} × ${ftin(BK-DP)}`],
       ['Area (conditioned)',`1st floor ${num(L1A)} sf · loft ${num(L2A)} sf · total ${num(L1A+L2A)} sf`],
       ['Covered areas',`Front porch ${num(26.17*8)} sf · rear patio ${num(14.5*(BK-DP))} sf`],
@@ -2527,11 +2530,11 @@ async function exportPdfSet(){
       'Trusses, LVL and connectors to be designed/confirmed by the manufacturer and engineer of record. Submit truss drawings before framing.',
       'Grading shall slope away from the foundation a minimum of 6" in the first 10\' (IRC R401.3). Impervious surfaces min. 2% away from the building.',
       'Provide 8" min. clearance from wood framing to finished grade (IRC R317.1). Sill plates on concrete shall be preservative-treated.',
-    ],DX,gy,440);
+    ],DX,gy,820);
     const idxY=gy+12;
 
     // ================= C1.0 SITE PLAN =================
-    newSheet('C1.0','Site plan',`1" = ${SC.f}'-0"`);
+    newSheet('C1.0','Site & grading plan',`1" = ${SC.f}'-0"`);
     clipOn(); drawContours(exZ,'ex'); drawContours(prZ,'pr'); drawBase(); clipOff();
     // callouts
     ptxt(`FF ${elT(0)}`,15,DP/2,{size:8,align:'center',bg:true}); ptxt('PROPOSED RESIDENCE',15,DP/2+3,{size:7,align:'center',bg:true});
@@ -2543,19 +2546,16 @@ async function exportPdfSet(){
     for(const d of drivePolys) if(d.pav){ const m=d.C[Math.floor(d.C.length/2)]; ptxt('PAVER TURNAROUND',m[0],m[1],{size:5.5,align:'center',bg:true}); }
     for(const u of UT) if(u.pole) ptxt('UTILITY POLE',u.P[0]+1.5,u.P[1]-1,{size:5.5,bg:true});
     northArrow(DX+DW-30,DY+30); scaleBar(DX+10,PH-MG-60,SC.f);
-    drawTitle('Site plan',`1" = ${SC.f}'-0"`,DX+10,PH-MG-30,1);
-    { let y=DY+70; const x=DX+DW-150; head('LEGEND',x,y-12,9);
+    drawTitle('Site & grading plan',`1" = ${SC.f}'-0"`,DX+10,PH-MG-30,1);
+    let legY=DY+70; { let y=DY+70; const x=DX+DW-440; head('LEGEND',x,y-12,9);
       y=legendRow(x,y,ln([],1.0,0),'Proposed contour (index 5\')'); y=legendRow(x,y,ln([],0.45,0),'Proposed contour (1\')'); y=legendRow(x,y,ln([2.2,1.8],0.55,60),'Existing contour'); y=legendRow(x,y,ln([6,3],0.4,110),'Existing drive (scan)');
       y=legendRow(x,y,ln([8,2,2,2],0.3,0),'Drive centerline'); if(drivePolys.some(d=>d.pav)) y=legendRow(x,y,(a,b)=>{ doc.setFillColor(232,232,232); doc.setLineWidth(0.4); doc.rect(a+4,b-3,18,6,'FD'); doc.line(a+10,b-3,a+10,b+3); doc.line(a+16,b-3,a+16,b+3); },'Pavers'); y=legendRow(x,y,ln([],2.6,0),'Boulder retaining wall'); y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.6); doc.circle(a+13,b,3.2); doc.line(a+10.7,b-2.3,a+15.3,b+2.3); doc.line(a+10.7,b+2.3,a+15.3,b-2.3); },'Utility pole');
-      y=legendRow(x,y,ln([5,2,1,2],0.5,90),'(E) house to be removed'); }
+      y=legendRow(x,y,ln([5,2,1,2],0.5,90),'(E) house to be removed'); legY=y; }
 
-    // ================= C1.1 GRADING & DRAINAGE =================
-    newSheet('C1.1','Grading & drainage plan',`1" = ${SC.f}'-0"`);
-    clipOn(); drawContours(exZ,'ex'); drawContours(prZ,'pr'); drawBase({plants:false,labels:false}); clipOff();
+    // grading & drainage annotations on the same sheet
     const spot=(X,Y,z,lab)=>{ const [x,y]=TX(X,Y); doc.setLineWidth(0.5); doc.line(x-2.2,y-2.2,x+2.2,y+2.2); doc.line(x-2.2,y+2.2,x+2.2,y-2.2); ptxt(`${lab?lab+' ':''}${num(EL(z),2)}`,X+0.9,Y+0.5,{size:5.6,bg:true}); };
     const arrow=(X1,Y1,X2,Y2,lab)=>{ const a=TX(X1,Y1), b=TX(X2,Y2), ang=Math.atan2(b[1]-a[1],b[0]-a[0]); doc.setLineWidth(0.6); doc.line(a[0],a[1],b[0],b[1]); doc.setFillColor(0,0,0); doc.triangle(b[0],b[1],b[0]-5*Math.cos(ang-0.4),b[1]-5*Math.sin(ang-0.4),b[0]-5*Math.cos(ang+0.4),b[1]-5*Math.sin(ang+0.4),'F'); if(lab) ptxt(lab,(X1+X2)/2,(Y1+Y2)/2,{size:5.5,bg:true,align:'center'}); };
-    // house: FF + finished grade at corners, drainage arrows off each wall
-    ptxt(`FF ${elT(0)}`,15,DP/2,{size:8,align:'center',bg:true});
+    // house: finished grade at corners, drainage arrows off each wall
     for(const [x,y,dx,dy] of [[0,0,-1,-1],[WD,0,1,-1],[WD,BK,1,1],[0,DP,-1,1]]){ const g=prZ(x+dx*1.5,y+dy*1.5); if(g!==null) spot(x+dx*1.5,y+dy*1.5,g,'FG'); }
     for(const [x,y,nx,ny] of [[-0.5,DP*0.5,-1,0],[WD+0.5,DP*0.35,1,0],[7,BK+0.5,0,1],[22,BK+0.5,0,1],[6,-9,0,-1],[24,-9,0,-1]]){ const g1=prZ(x+nx,y+ny), g2=prZ(x+nx*10,y+ny*10); if(g1===null||g2===null) continue; const sl=(g1-g2)/9*100; arrow(x+nx,y+ny,x+nx*9,y+ny*9,`${num(Math.max(0,sl),1)}%`); }
     // drive: centerline spot grades and slope arrows
@@ -2565,11 +2565,9 @@ async function exportPdfSet(){
     for(const d of drivePolys.slice(1)){ const m=Math.floor(d.C.length/2); spot(d.C[m][0],d.C[m][1],d.z[m],d.pav?'PAVERS':''); }
     { const cz=CARPORT().zp; if(cz!=null) spot((CR.x0+CR.x1)/2,(CR.y0+CR.y1)/2,cz,'CARPORT T/SLAB'); }
     if(WALLN){ const ws=WALLN.segs.filter(s=>s.wall); for(const k of [0.15,0.5,0.85]){ const s=ws[Math.floor(ws.length*k)]; if(!s) continue; const X=(s.a[0]+s.b[0])/2, Y=(s.a[1]+s.b[1])/2; ptxt(`TW ${num(EL(s.top-0.5+0.5),2)}`,X-7.5,Y+1.2,{size:5.6,bg:true}); ptxt(`BW ${num(EL(s.bot+0.35),2)}`,X+1.5,Y-1.2,{size:5.6,bg:true}); } }
-    northArrow(DX+DW-30,DY+30); scaleBar(DX+10,PH-MG-60,SC.f);
-    drawTitle('Grading & drainage plan',`1" = ${SC.f}'-0"`,DX+10,PH-MG-30,1);
-    { const v=dirtVolumes(); const x=DX+DW-200; let y=DY+70;
+    { const v=dirtVolumes(); const x=DX+DW-440; let y=legY+30;
       head('EARTHWORK (APPROX.)',x,y,9); y+=12; doc.setFontSize(7.5); doc.text(`Cut  ${num(v.cut,0)} CY`,x,y); y+=10; doc.text(`Fill ${num(v.fill,0)} CY`,x,y); y+=10; doc.text(pt(`Net ${v.fill>v.cut?'import':'export'} ${num(Math.abs(v.fill-v.cut),0)} CY`),x,y); y+=8;
-      doc.setFontSize(6.3); for(const l of doc.splitTextToSize('Volumes are from the 3D grade model before topsoil stripping, base courses and compaction; verify on site.',190)){ y+=8; doc.text(l,x,y); }
+      doc.setFontSize(6.3); for(const l of doc.splitTextToSize('Volumes are from the 3D grade model before topsoil stripping, base courses and compaction; verify on site.',420)){ y+=8; doc.text(l,x,y); }
       y+=18; head('SYMBOLS',x,y,9); y+=12;
       y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.5); doc.line(a+10,b-2.2,a+14.4,b+2.2); doc.line(a+10,b+2.2,a+14.4,b-2.2); },'Spot elevation (to datum)');
       y=legendRow(x,y,(a,b)=>{ doc.setLineWidth(0.6); doc.line(a,b,a+22,b); doc.setFillColor(0,0,0); doc.triangle(a+26,b,a+21,b-2.5,a+21,b+2.5,'F'); },'Drainage / slope direction');
@@ -2582,10 +2580,10 @@ async function exportPdfSet(){
         ...(EXCAV.on?[`Existing contours show the site as dug out: ground within ${EXCAV.R}' of the old house walls lowered to the old slab grade (${num(EL(oldGrade()+S.z),2)}). Earthwork is measured from there.`]:[]),
         'Boulder retaining wall: base course embedded 1/3 of its height, drain aggregate and 4" perforated drain behind, outlet to daylight. Walls over 4\' exposed height require engineering.',
         'Stabilize disturbed areas with seed and mulch or erosion blanket. Install silt fence on the downhill side before grading.',
-      ],x,y,190,6.6); }
+      ],x,y,420,7); }
 
     // ================= S1.0 FOUNDATION PLAN =================
-    newSheet('S1.0','Foundation plan','3/16" = 1\'-0"');
+    newSheet('S1.0','Foundation plan & details','3/16" = 1\'-0" plan · details as noted');
     { const s=13.5, vb={x:-8,y:-(BK+3),w:44,h:BK+3+11}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+((state.mirror?2*vb.x+vb.w-X:X)-vb.x)*s, oy2+(-Y-vb.y)*s];   // mirrored plan: flipped left-right
       const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); }, poly=(P,c=true)=>{ for(let i=0;i<P.length-(c?0:1);i++) L(P[i],P[(i+1)%P.length]); };
       // slab edge (heavy), thickened edge inner line (hidden)
@@ -2612,16 +2610,16 @@ async function exportPdfSet(){
       // tags
       const tag=(t,X,Y,a='left')=>{ const [px,py]=T(X,Y); if(state.mirror) a=a==='left'?'right':a==='right'?'left':a; doc.setFontSize(7); doc.text(pt(t),px,py,{align:a}); };
       tag('T/SLAB 100\'-0"',15,DP*0.45,'center'); tag('4" SLAB ON 6 MIL VAPOR RETARDER',15,DP*0.45-1.3,'center'); tag('ON 4" COMPACTED AGGREGATE',15,DP*0.45-2.4,'center');
-      tag('F1 THICKENED EDGE, TYP. (SEE 1/S1.1)',1.6,DP*0.8); tag('PORCH SLAB T/SLAB 99\'-11"',15,-4.2,'center'); tag('PORCH POSTS ON ABU66Z BASES CAST IN THE PORCH SLAB',15,-6.2,'center');
-      if(IB.length) tag('F4 THICKENED SLAB AT BEARING WALLS (SEE 2/S1.1)',1.6,DP*0.8-1.3);
+      tag('F1 THICKENED EDGE, TYP. (SEE 1/S1.0)',1.6,DP*0.8); tag('PORCH SLAB T/SLAB 99\'-11"',15,-4.2,'center'); tag('PORCH POSTS ON ABU66Z BASES CAST IN THE PORCH SLAB',15,-6.2,'center');
+      if(IB.length) tag('F4 THICKENED SLAB AT BEARING WALLS (SEE 2/S1.0)',1.6,DP*0.8-1.3);
       // dimensions
       const dim=(a,b,off,txt,vert)=>{ doc.setLineWidth(0.35); if(!vert){ const A=T(a,off), B=T(b,off); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,(A[0]+B[0])/2,A[1]-3,{align:'center'}); }
         else { const A=T(off,a), B=T(off,b); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,A[0]-4,(A[1]+B[1])/2,{align:'center',angle:90}); } };
       dim(0,WD,-11,ftin(WD)); dim(0,14.5,BK+2.5,ftin(14.5)); dim(14.5,WD,BK+2.5,ftin(WD-14.5)); dim(0,DP,-3.5,ftin(DP),true); dim(0,BK,WD+3.5,ftin(BK),true); dim(-8,0,WD+3.5,"8'-0\"",true);
       drawTitle('Foundation plan','3/16" = 1\'-0"',DX+10,PH-MG-30,1);
-      const lx=ox2+vb.w*s+24; let ly=DY+20;
+      const lx=ox2+vb.w*s+24, rx=DX+DW/2-16; let ly=DY+20;
       head('FOOTING SCHEDULE',lx,ly,10);
-      doc.autoTable({startY:ly+6,theme:'grid',margin:{left:lx,right:PW-TBX+16},tableWidth:TBX-lx-16,styles:{fontSize:7,cellPadding:2.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
+      doc.autoTable({startY:ly+6,theme:'grid',margin:{left:lx,right:PW-rx},tableWidth:rx-lx,styles:{fontSize:7,cellPadding:2.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
         head:[['Mark','Type','Size','Reinforcing']],body:[
           ['F1','Thickened slab edge','12" W × 18" D below T/slab (12" min. into undisturbed soil / below frost)','(2) #4 cont., 3" clr.'],
           ['F2','Post pad (patio, carport)','24" × 24" × 12"','(3) #4 E.W.'],
@@ -2639,13 +2637,12 @@ async function exportPdfSet(){
         'Front porch and rear patio slabs: 6" thick, top 1" below the house slab, sloped 1/8" per ft away from the house.',
         'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Front porch posts bear on the 6" porch slab (no separate pads); engineer to confirm. Column P2 base per beam supplier.',
         'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
-        'Carport: separate 4" slab at its own level (see C1.1) with F2 pads at each post; isolation joint where it meets other paving.',
-      ],lx,lastY()+20,TBX-lx-16,7); }
+        'Carport: separate 4" slab at its own level (see C1.0) with F2 pads at each post; isolation joint where it meets other paving.',
+      ],lx,lastY()+20,rx-lx,7); }
 
-    // ================= S1.1 FOUNDATION DETAILS =================
-    newSheet('S1.1','Foundation & site details','1" = 1\'-0" U.N.O.');
-    { const cw=DW/2, ch=(DH-10)/2;
-      const box=(i,title,sc,draw)=>{ const cx=DX+(i%2)*cw, cy=DY+Math.floor(i/2)*ch; doc.setLineWidth(0.4); doc.setDrawColor(160); if(i%2===0) doc.line(cx+cw,cy,cx+cw,cy+ch); if(i<2) doc.line(cx,cy+ch,cx+cw,cy+ch); doc.setDrawColor(0); draw(cx,cy,cw,ch); drawTitle(title,sc,cx+12,cy+ch-14,i+1); };
+    // ---- foundation & site details (same sheet, right half) ----
+    { const RX=DX+DW/2, cw=DW/4, ch=(DH-10)/2; doc.setLineWidth(0.4); doc.setDrawColor(160); doc.line(RX,DY,RX,DY+DH-10); doc.setDrawColor(0);
+      const box=(i,title,sc,draw)=>{ const cx=RX+(i%2)*cw, cy=DY+Math.floor(i/2)*ch; doc.setLineWidth(0.4); doc.setDrawColor(160); if(i%2===0) doc.line(cx+cw,cy,cx+cw,cy+ch); if(i<2) doc.line(cx,cy+ch,cx+cw,cy+ch); doc.setDrawColor(0); draw(cx,cy,cw,ch); drawTitle(title,sc,cx+12,cy+ch-14,i+1); };
       const lead=(x1,y1,x2,y2,t)=>{ doc.setLineWidth(0.35); doc.line(x1,y1,x2,y2); doc.circle(x1,y1,0.9,'F'); doc.setFontSize(6.6); const ls=doc.splitTextToSize(pt(t),150); ls.forEach((l,k)=>doc.text(l,x2+(x2>=x1?3:-3),y2+2+k*7.5,{align:x2>=x1?'left':'right'})); };
       const hatchRect=(x,y,w,h,step=4)=>{ doc.setLineWidth(0.2); for(let k=-h;k<w;k+=step){ const x1=x+Math.max(0,k), y1=y+Math.max(0,-k), x2=x+Math.min(w,k+h), y2=y+Math.min(h,h-(k+h-Math.min(w,k+h))); doc.line(x1,y1+0,x2,y2); } };
       const gravel=(x,y,w,h)=>{ doc.setLineWidth(0.3); for(let gx=x+2;gx<x+w-1;gx+=5) for(let gy=y+2;gy<y+h-1;gy+=4){ doc.circle(gx+((gy/4)%2)*2,gy,0.9); } };
@@ -2706,16 +2703,16 @@ async function exportPdfSet(){
         doc.setFontSize(6.6); doc.text(pt(`EXPOSED HT. UP TO ${ftin(H)}`),X(-3.8),Y(H*0.5)); }); }
 
     // ================= A1.0 / A1.1 FLOOR PLANS =================
-    const SCALE=13.5;
+    const SCALE=18;   // 1/4" = 1'-0"
     const holder=document.createElement('div'); holder.style.cssText='position:fixed;left:-10000px;top:0;width:10px;height:10px;overflow:hidden'; document.body.appendChild(holder);
     for(const lvl of [1,2]){
-      newSheet(lvl===1?'A1.0':'A1.1',lvl===1?'1st floor plan':'2nd floor (loft) plan','3/16" = 1\'-0"');
+      newSheet(lvl===1?'A1.0':'A1.1',lvl===1?'1st floor plan':'2nd floor (loft) plan','1/4" = 1\'-0"');
       const {inner}=renderPlan({print:true,lvl});
       const vb = lvl===1 ? {x:-5.2,y:-(BK+4.2),w:40.4,h:BK+4.2+12.6} : {x:-5.2,y:-(DP+4.2),w:40.4,h:DP+4.2+3.4};
       const el=document.createElementNS('http://www.w3.org/2000/svg','svg'); el.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); el.setAttribute('width',vb.w*SCALE); el.setAttribute('height',vb.h*SCALE); el.innerHTML=inner; holder.appendChild(el);
       const w=vb.w*SCALE, h=vb.h*SCALE, x=DX, yy=MG+12+Math.max(0,(PH-2*MG-50-h)/2);
       await window.svg2pdf.svg2pdf(el,doc,{x,y:yy,width:w,height:h}); el.remove();
-      drawTitle(lvl===1?'1st floor plan':'2nd floor (loft) plan','3/16" = 1\'-0"',DX+10,PH-MG-30,1);
+      drawTitle(lvl===1?'1st floor plan':'2nd floor (loft) plan','1/4" = 1\'-0"',DX+10,PH-MG-30,1);
       const lx=x+w+30; let ly=MG+40;
       head('LEGEND',lx,ly,10); ly+=12; doc.setFontSize(8);
       const sw=(c,txt)=>{ doc.setFillColor(...c); doc.rect(lx,ly-7,22,8,'F'); doc.text(pt(txt),lx+30,ly); ly+=14; };
@@ -2729,15 +2726,15 @@ async function exportPdfSet(){
 
     // ================= A2.0 EXTERIOR ELEVATIONS =================
     newSheet('A2.0','Exterior elevations','NTS (proportional)');
-    { const views=[['front','Front elevation (east)'],['right','Right elevation (north)'],['back','Rear elevation (west)'],['left','Left elevation (south)']];
+    { const views=[['front','Front elevation (east)',1],['right','Right elevation (north)',1],['front','Front framing elevation (east)',0],['right','Right framing elevation (north)',0]];
       const cw=(DW-16)/2, chh=(DH-40)/2;
-      for(let i=0;i<views.length;i++){ const [v,t]=views[i], sn=snapView(v,true), g=await grayURL(sn.url), cx=DX+(i%2)*(cw+16), cy=DY+Math.floor(i/2)*(chh+28); let iw=cw, ih=cw/sn.aspect; if(ih>chh-24){ ih=chh-24; iw=ih*sn.aspect; }
+      for(let i=0;i<views.length;i++){ const [v,t,fin]=views[i]; if(!!state.finish!==!!fin){ setFinish(!!fin); await new Promise(r=>setTimeout(r,60)); } const sn=snapClean(v,true), g=await grayURL(sn.url), cx=DX+(i%2)*(cw+16), cy=DY+Math.floor(i/2)*(chh+28); let iw=cw, ih=cw/sn.aspect; if(ih>chh-24){ ih=chh-24; iw=ih*sn.aspect; }
         doc.addImage(g,'JPEG',cx,cy,iw,ih); drawTitle(t,'NTS',cx,cy+ih+16,i+1); } }
     setFinish(finWas);
 
     // ================= A3.0 BUILDING SECTION =================
-    newSheet('A3.0','Building section','3/16" = 1\'-0"');
-    { const s=13.5, Xc=22, y0=-13, y1=BK+5, zMin=-4, ox3=DX+30, base=DY+30+(RTC+4)*s+Math.max(0,((DH-70)-(RTC+8)*s)/2), T=(Y,Z)=>[ox3+(Y-y0)*s, base-Z*s];
+    newSheet('A3.0','Building section','3/8" = 1\'-0"');
+    { const s=27, Xc=22, y0=-13, y1=BK+5, zMin=-4, ox3=DX+30, base=DY+30+(RTC+4)*s+Math.max(0,((DH-70)-(RTC+8)*s)/2), T=(Y,Z)=>[ox3+(Y-y0)*s, base-Z*s];
       const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); };
       const R=(Ya,Yb,Za,Zb,fill)=>{ const A=T(Ya,Zb), B=T(Yb,Za); if(fill!=null){ doc.setFillColor(fill,fill,fill); doc.rect(A[0],A[1],B[0]-A[0],B[1]-A[1],'FD'); } else doc.rect(A[0],A[1],B[0]-A[0],B[1]-A[1]); };
       // grade
@@ -2764,7 +2761,7 @@ async function exportPdfSet(){
       // level markers
       let lastLY=1e9; const lvl2=(t,Z)=>{ let [x,y]=T(y1+0.5,Z); const yl=Math.min(y,lastLY-22); lastLY=yl; doc.setLineWidth(0.4); doc.setLineDashPattern([6,2,1,2],0); const [x0]=T(y0,Z); doc.line(x0,y,x,y); doc.setLineDashPattern([],0); doc.circle(x+5,y,4); doc.line(x+1,y,x+9,y); doc.line(x+5,y-4,x+5,y+4); doc.setFontSize(7.5); doc.text(pt(t),x+12,yl-2); doc.text(pt(`${num(EL(Z),2)}'`),x+12,yl+7); };
       lvl2('T/SLAB',0); lvl2('T/PLATE 1ST',PLATE1); lvl2('T/LOFT SUBFLOOR',SUB2); lvl2('T/PLATE LOFT (REAR)',PLATE2B); lvl2('RIDGE',RTC+0.3);
-      drawTitle(`Building section at ${ftin(Xc)} from left wall`,'3/16" = 1\'-0"',DX+10,PH-MG-30,1);
+      drawTitle(`Building section at ${ftin(Xc)} from left wall`,'3/8" = 1\'-0"',DX+10,PH-MG-30,1);
       notes('SECTION NOTES',[
         'Grade line is the proposed finished grade from the 3D model at this cut.',
         'Main roof: asymmetrical scissor trusses, 8/12 front / 4/12 rear, vaulted loft ceiling. Faux 8/12 rake on the rear half of each gable end shown dashed beyond.',
@@ -2799,7 +2796,7 @@ async function exportPdfSet(){
     yy=lastY()+18; head('CONNECTORS',DX,yy);
     TABLE({startY:yy+8,head:[['Qty','Unit','Item','Purpose']],body:COST.layers.hardware.lines.map(l=>[num(l.qty),l.unit,pt(l.desc),pt(M.find(m=>m.sku===l.sku&&m.layer==='hardware')?.label||'')])});
     const warns=buildChecks().filter(c=>c.st==='warn');
-    if(warns.length){ yy=lastY()+18; head('ITEMS TO VERIFY',DX,yy); TABLE({startY:yy+8,head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:200}}}); }
+    if(warns.length){ yy=lastY()+18; head('ITEMS TO VERIFY',DX,yy); TABLE({startY:yy+8,styles:{font:'helvetica',fontSize:6.2,cellPadding:1.6,lineColor:[0,0,0],lineWidth:0.3,textColor:0},head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:260}}}); }
 
     // ================= M-0 MATERIAL TAKEOFF (reference) =================
     newSheet('X1.0','Framing material takeoff (reference)','None');
@@ -2808,11 +2805,17 @@ async function exportPdfSet(){
       for(const cat of CAT_ORDER){ const ls=all.filter(l=>l.cat===cat).sort((a,b)=>a.desc.localeCompare(b.desc,'en',{numeric:true})); if(!ls.length) continue;
         body.push([{content:cat.toUpperCase(),colSpan:5,styles:{fontStyle:'bold'}}]);
         for(const l of ls) body.push([String(++n),num(l.qty),l.unit,pt(l.desc),pt([...l.layers].join(', '))]); }
-      TABLE({startY:DY+26,head:[['Line','Qty','Unit','Description','Used in']],body,columnStyles:{0:{halign:'right',cellWidth:30},1:{halign:'right',cellWidth:44},2:{cellWidth:44},4:{cellWidth:230}}}); }
+      // two columns, split at a category heading near the middle
+      let cut=Math.ceil(body.length/2); while(cut<body.length&&!(body[cut][0]&&body[cut][0].colSpan)) cut++; if(cut>=body.length-2) cut=Math.ceil(body.length/2);
+      const colW=(TBX-16-DX-24)/2, p0=doc.internal.getNumberOfPages(), cs={0:{halign:'right',cellWidth:30},1:{halign:'right',cellWidth:44},2:{cellWidth:44},4:{cellWidth:200}}, hd=[['Line','Qty','Unit','Description','Used in']];
+      TABLE({startY:DY+26,margin:{left:DX,right:PW-(DX+colW),top:MG+30,bottom:MG+18},tableWidth:colW,head:hd,body:body.slice(0,cut),columnStyles:cs});
+      doc.setPage(p0); const curPg=cur.pg; cur={...cur,pg:p0};
+      TABLE({startY:DY+26,margin:{left:DX+colW+24,right:PW-(DX+2*colW+24),top:MG+30,bottom:MG+18},tableWidth:colW,head:hd,body:body.slice(cut),columnStyles:cs});
+      cur={...cur,pg:Math.max(curPg,doc.internal.getNumberOfPages())}; doc.setPage(doc.internal.getNumberOfPages()); }
 
     // sheet index on the cover
     { const n=doc.internal.getNumberOfPages(); doc.setPage(1); head('SHEET INDEX',DX,idxY,10);
-      doc.autoTable({startY:idxY+6,theme:'grid',tableWidth:440,margin:{left:DX},styles:{fontSize:7.6,cellPadding:2.6,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},head:[['Sheet','Title']],body:SHEETS.filter(s=>!s.cont).map(s=>[s.code,pt(s.title)])});
+      doc.autoTable({startY:idxY+6,theme:'grid',tableWidth:820,margin:{left:DX},styles:{fontSize:7.6,cellPadding:2.6,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},head:[['Sheet','Title']],body:SHEETS.filter(s=>!s.cont).map(s=>[s.code,pt(s.title)])});
       doc.setPage(n); }
     // ---- save ----
     const blob=doc.output('blob'), filename=`Bastine-House-plan-set-${new Date().toISOString().slice(0,10)}.pdf`;
@@ -2858,7 +2861,7 @@ function trussDXF(){
    `${state.trussStl?'OWNER STL PROFILE (COMPONENTMODEL 10), 18" TAILS':HEEL_UP>0?'RAISED HEEL +6" (2x4 END VERTICALS)':'STANDARD HEEL'} - HEELS ${fi(HEEL_F*12)} FRONT, ${fi(HEEL_R*12)} REAR (PLUMB AT OUTSIDE FACE)`,
    `BEARINGS: FRONT KNEE WALL PLATE ${fi(PLATE2F*12)}, REAR LOFT WALL PLATE ${fi(PLATE2B*12)} ABOVE 1ST FLOOR SLAB (2x6 WALLS, 5-1/2" SEAT)`,
    `SCISSOR BOTTOM-CHORD PEAK ${fi((RBC-Z0)*12)} ABOVE FRONT BRG. UNITS: INCHES. ORIGIN: OUTSIDE FACE / TOP OF FRONT BEARING PLATE.`,
-   'PRELIMINARY PROFILE FOR COORDINATION. FINAL WEBBING, PLATES AND LOADS BY THE TRUSS MANUFACTURER.'].forEach((s,i)=>text([tx,ty-i*7],i?4:5.5,s));
+   'PROFILE FOR COORDINATION. FINAL WEBBING, PLATES AND LOADS BY THE TRUSS MANUFACTURER.'].forEach((s,i)=>text([tx,ty-i*7],i?4:5.5,s));
   const hdr=`0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n1\n9\n$MEASUREMENT\n70\n0\n0\nENDSEC`;
   const tab=`0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n${LAY.length}\n`+LAY.map(([nm,c])=>`0\nLAYER\n2\n${nm}\n70\n0\n62\n${c}\n6\nCONTINUOUS`).join('\n')+`\n0\nENDTAB\n0\nENDSEC`;
   return {dxf:[hdr,tab,'0\nSECTION\n2\nENTITIES',...ents,'0\nENDSEC\n0\nEOF'].join('\n')+'\n', n};
