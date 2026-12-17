@@ -2627,10 +2627,28 @@ async function exportPdfSet(){
       const dim=(a,b,off,txt,vert)=>{ doc.setLineWidth(0.35); if(!vert){ const A=T(a,off), B=T(b,off); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,(A[0]+B[0])/2,A[1]-3,{align:'center'}); }
         else { const A=T(off,a), B=T(off,b); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,A[0]-4,(A[1]+B[1])/2,{align:'center',angle:90}); } };
       dim(0,WD,-11,ftin(WD)); dim(0,14.5,BK+2.5,ftin(14.5)); dim(14.5,WD,BK+2.5,ftin(WD-14.5)); dim(0,DP,-3.5,ftin(DP),true); dim(0,BK,WD+3.5,ftin(BK),true); dim(-8,0,WD+3.5,"8'-0\"",true);
+      // interior footings: locate each F4 strip and the F3 column pad from the outside faces of the exterior walls
+      for(const w of IB){ const a=w.from, b=w.to, c=w.at, mid=(a+b)/2;
+        if(w.axis==='x'){ const e=c>DP/2?DP:0; dim(Math.min(e,c),Math.max(e,c),mid,`${ftin(Math.abs(c-e))} TO CL F4`,true); dim(a,b,c-1.7,`F4 ${ftin(b-a)}`); }
+        else { const e=c>WD/2?WD:0; dim(Math.min(e,c),Math.max(e,c),mid,`${ftin(Math.abs(c-e))} TO CL F4`); dim(a,b,c+1.7,`F4 ${ftin(b-a)}`,true); } }
+      for(const [X,Y,col] of pads){ if(!col) continue; dim(X,WD,Y-2.0,`${ftin(WD-X)} TO CL F3`); dim(0,Y,X+2.0,`${ftin(Y)} TO CL F3`,true); }
+      // plumbing stub-outs (from the fixture layout): drains through the slab, located from the outside faces of the walls
+      const fx=re=>(STATS.furn||[]).find(f=>f.lvl===1&&re.test(f.label)), PB=[];
+      { const wc=fx(/^Toilet$/), lav=fx(/^Vanity/), sh=fx(/^Shower/), ks=fx(/^Farm sink/), wm=fx(/W\/D|Washer/), wh=fx(/^Water heater/);
+        if(wc) PB.push(['WC','Toilet (1st floor bath)','3" drain + 1/2" cold','Flange 12" from finished wall',(wc.x0+wc.x1)/2,wc.y1-1.0]);
+        if(wc) PB.push(['VS','Waste & vent stack (loft toilet + 1st floor)','3" stack in wall','Loft toilet is directly above WC; verify route',(wc.x0+wc.x1)/2+0.9,wc.y1+0.15]);
+        if(lav) PB.push(['LAV','Vanity sink 52"','1-1/2" drain + 1/2" H/C','At wall, centered on vanity',(lav.x0+lav.x1)/2,lav.y1+0.05]);
+        if(sh) PB.push(['SH','Shower 48" × 30"','2" drain','Center of pan (verify pan model)',(sh.x0+sh.x1)/2,(sh.y0+sh.y1)/2]);
+        if(ks) PB.push(['KS','Kitchen sink + dishwasher','2" drain + 1/2" H/C','At wall, centered on sink',(ks.x0+ks.x1)/2,ks.y1-0.05]);
+        if(wm) PB.push(['WM','Washer standpipe','2" drain + 1/2" H/C box','In wall behind stacked W/D',(wm.x0+wm.x1)/2,wm.y1-0.05]);
+        if(wh) PB.push(['WH','Water heater (40 gal electric)','3/4" cold in / hot out','Pan drain to exterior or floor drain',(wh.x0+wh.x1)/2,(wh.y0+wh.y1)/2]); }
+      const dl=X=>state.mirror?WD-X:X;   // as drawn: measured from the wall on the left of the plan
+      for(const [m,,,,X,Y] of PB){ const [px,py]=T(X,Y); doc.setLineWidth(0.7); doc.setFillColor(255,255,255); doc.circle(px,py,7,'FD'); doc.line(px-4,py,px+4,py); doc.line(px,py-4,px,py+4);
+        doc.setFontSize(6.5); doc.setFont('helvetica','bold'); doc.text(m,px+9,py-6); doc.setFont('helvetica','normal'); }
       drawTitle('Foundation plan','1/4" = 1\'-0"',DX+10,PH-MG-30,1);
-      const lx=ox2, rx=DX+DW/2-24; let ly=oy2+vb.h*s+26;
+      const lx=ox2, rx=DX+DW/2-24, mx=(lx+rx)/2; let ly=oy2+vb.h*s+26;
       head('FOOTING SCHEDULE',lx,ly,10);
-      doc.autoTable({startY:ly+6,theme:'grid',margin:{left:lx,right:PW-rx},tableWidth:rx-lx,styles:{fontSize:8.5,cellPadding:2.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
+      doc.autoTable({startY:ly+6,theme:'grid',margin:{left:lx,right:PW-(mx-12)},tableWidth:mx-12-lx,styles:{fontSize:8.5,cellPadding:2.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
         head:[['Mark','Type','Size','Reinforcing']],body:[
           ['F1','Thickened slab edge','12" W × 18" D below T/slab (12" min. into undisturbed soil / below frost)','(2) #4 cont., 3" clr.'],
           ['F2','Post pad (patio, carport)','24" × 24" × 12"','(3) #4 E.W.'],
@@ -2638,7 +2656,12 @@ async function exportPdfSet(){
           ['F4','Thickened slab at bearing wall','24" W × 12" D','(2) #4 cont.'],
           ['SOG','Slab on grade','4" thick, 3,000 psi','6×6 W1.4 WWF or fibers'],
           ['PS','Porch / patio slab','6" thick, top 1" below T/slab','6×6 W1.4 WWF or fibers'],
-        ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:28,fontStyle:'bold'}}});
+        ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:40,fontStyle:'bold'}}});
+      const fy=lastY();
+      head('PLUMBING STUB-OUTS',lx,fy+22,10);
+      doc.autoTable({startY:fy+28,theme:'grid',margin:{left:lx,right:PW-(mx-12)},tableWidth:mx-12-lx,styles:{fontSize:7.5,cellPadding:2.2,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
+        head:[['Mark','Fixture','Pipe','From left wall*','From front wall*','Note']],body:PB.map(([m,f,pp,nt,X,Y])=>[m,f,pp,ftin(dl(X)),ftin(Y),nt].map(pt)),columnStyles:{0:{cellWidth:30,fontStyle:'bold'}}});
+      doc.setFontSize(6.5); doc.text(pt('* To centerline of the stub, from the outside face of framing, left wall as drawn. Confirm fixture models and rough-in sheets before the pour.'),lx,lastY()+12,{maxWidth:mx-12-lx});
       notes('FOUNDATION NOTES',[
         'Concrete: 3,000 psi min. at 28 days (IRC R402.2); air-entrained where exposed to weather.',
         'Footing bottoms shall bear on undisturbed soil or compacted structural fill, below the local frost depth. Verify with the building official.',
@@ -2649,7 +2672,7 @@ async function exportPdfSet(){
         'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Front porch posts bear on the 6" porch slab (no separate pads); engineer to confirm. Column P2 base per beam supplier.',
         'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
         'Carport: separate 4" slab at its own level (see C1.0) with F2 pads at each post; isolation joint where it meets other paving.',
-      ],lx,lastY()+20,rx-lx,8.5); }
+      ],mx+12,ly,rx-mx-12,8.5); }
 
     // ---- foundation & site details (same sheet, right half) ----
     { const RX=DX+DW/2, cw=DW/4, ch=(DH-10)/2; doc.setLineWidth(0.4); doc.setDrawColor(160); doc.line(RX,DY,RX,DY+DH-10); doc.setDrawColor(0);
@@ -2810,6 +2833,73 @@ async function exportPdfSet(){
     const warns=buildChecks().filter(c=>c.st==='warn');
     if(warns.length){ yy=lastY()+18; head('ITEMS TO VERIFY',XR,yy); TABLE({margin:mR,startY:yy+8,styles:{font:'helvetica',fontSize:6.2,cellPadding:1.6,lineColor:[0,0,0],lineWidth:0.3,textColor:0},head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:260}}}); }
     doc.setPage(doc.internal.getNumberOfPages()); cur={...cur,pg:doc.internal.getNumberOfPages()};
+
+    // ================= S3.0 ROOF & FLOOR FRAMING PLANS =================
+    newSheet('S3.0','Roof & floor framing plans','3/8" = 1\'-0"');
+    { let tops=[]; const s=27, MXp=X=>state.mirror?WD-X:X, mk=(ox,oy,ymax)=>(X,Y)=>[ox+(MXp(X)+2)*s, oy+(ymax-Y)*s];
+      const L=(T,a,b,w=0.6,dash)=>{ const A=T(a[0],a[1]), B=T(b[0],b[1]); doc.setLineWidth(w); doc.setLineDashPattern(dash||[],0); doc.line(A[0],A[1],B[0],B[1]); doc.setLineDashPattern([],0); };
+      const RC=(T,x0,y0,x1,y1,fill,w=0.8)=>{ const A=T(x0,y1), B=T(x1,y0), x=Math.min(A[0],B[0]), y=Math.min(A[1],B[1]); doc.setLineWidth(w); if(fill!=null){ doc.setFillColor(fill,fill,fill); doc.rect(x,y,Math.abs(B[0]-A[0]),Math.abs(B[1]-A[1]),'FD'); } else doc.rect(x,y,Math.abs(B[0]-A[0]),Math.abs(B[1]-A[1])); };
+      const TX=(T,t,X,Y,o={})=>{ const [x,y]=T(X,Y); doc.setFontSize(o.size||7); if(o.bg){ const w=doc.getTextWidth(pt(t)); doc.setFillColor(255,255,255); doc.rect(x-(o.align==='center'?w/2:0)-2,y-(o.size||7)*1.35*0.85,w+4,(o.size||7)*1.35*1.1,'F'); } doc.text(pt(t),x,y,{align:o.align||'left',angle:o.angle||0}); };
+      const HD=(T,x0,x1,Y,t)=>{ const A=T(x0,Y), B=T(x1,Y); doc.setLineWidth(0.4); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]){ doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.line(P[0],P[1]-6,P[0],P[1]+6); } doc.setFontSize(6.5); doc.text(pt(t),(A[0]+B[0])/2,A[1]-4,{align:'center'}); };
+      const VD=(T,y0,y1,X,t)=>{ const A=T(X,y0), B=T(X,y1); doc.setLineWidth(0.4); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]){ doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.line(P[0]-6,P[1],P[0]+6,P[1]); } doc.setFontSize(6.5); doc.text(pt(t),A[0]-5,(A[1]+B[1])/2,{align:'center',angle:90}); };
+      const boxes=(lay,cat,rx)=>{ const g=new Map(); for(const m of M){ if(m.layer!==lay||m.cat!==cat||!m.g||m.g.t!=='box'||!rx.test(m.label||'')) continue; const k=(m.label||'').split(' · ').slice(0,2).join(' · ')+'|'+Math.round(m.g.c[0])+'|'+Math.round(m.g.c[1]); const [cx,cy]=m.g.c, [sx,sy]=m.g.s, e=g.get(k)||{label:m.label,x0:1e9,y0:1e9,x1:-1e9,y1:-1e9}; e.x0=Math.min(e.x0,cx-sx/2); e.x1=Math.max(e.x1,cx+sx/2); e.y0=Math.min(e.y0,cy-sy/2); e.y1=Math.max(e.y1,cy+sy/2); g.set(k,e); } return [...g.values()]; };
+      // ---- 2nd floor framing (loft floor) ----
+      { const ymax=DP+3, T=mk(DX+40,DY+70,ymax);
+        head('LOFT FLOOR FRAMING PLAN',DX+40,DY+40,11);
+        RC(T,0,0,WD,DP,null,1.2); RC(T,T6,T6,WD-T6,DP-T6,null,0.4);
+        tops=M.filter(m=>m.layer==='floor'&&m.cat==='Floor trusses'&&/top chord$/.test(m.label||'')&&m.g?.t==='stick');
+        for(const m of tops){ const X=m.g.a[0], dbl=/double trimmer/.test(m.label); L(T,[X,Math.min(m.g.a[1],m.g.b[1])],[X,Math.max(m.g.a[1],m.g.b[1])],dbl?1.6:0.7); }
+        for(const r of boxes('floor','Rim',/./)) RC(T,r.x0,r.y0,r.x1,r.y1,215,0.5);
+        for(const b of boxes('floor','Beam',/./)) RC(T,b.x0,b.y0,b.x1,b.y1,150,0.9);
+        for(const c of boxes('floor','Posts',/./)) RC(T,c.x0-0.05,c.y0-0.05,c.x1+0.05,c.y1+0.05,0,0.8);
+        const SG=stairGeom(), BL=STATS.b1End||WD;
+        // open areas
+        L(T,[9.208,0.4],[BL-0.2,11.6],0.3,[5,3]); L(T,[9.208,11.6],[BL-0.2,0.4],0.3,[5,3]); TX(T,'OPEN TO BELOW',(9.2+BL)/2,6.5,{align:'center',size:8,bg:true});
+        if(STATS.stairHole){ L(T,[SG.X0,12.2],[WD-0.2,SG.YT],0.3,[5,3]); L(T,[SG.X0,SG.YT],[WD-0.2,12.2],0.3,[5,3]); TX(T,'STAIR OPENING',(SG.X0+WD)/2,(12+SG.YT)/2,{align:'center',size:6.5,bg:true,angle:90}); }
+        // callouts
+        const ft=tops.length?(tops[0].label.split(' · ')[0]):'Floor trusses';
+        TX(T,`${ft.toUpperCase()} @ ${STATS.joistOC||16}" O.C., TYP.`,WD*0.62,19.5,{align:'center',size:8,bg:true});
+        TX(T,'B1: (3) 1-3/4" x 11-7/8" LVL FLUSH BEAM',BL*0.45,12.9,{align:'center',size:7.5,bg:true});
+        if(STATS.stairHole){ TX(T,'(2) 1-3/4" x 11-7/8" LVL STAIR HEADER',(SG.X0+WD)/2,SG.YT+1.0,{align:'center',size:6.5,bg:true}); TX(T,'P2: 5-1/4" PSL COLUMN',BL-0.4,10.6,{align:'right',size:6.5,bg:true}); TX(T,'DBL. TRIMMER',SG.X0-0.6,18,{align:'center',size:6,bg:true,angle:90}); }
+        TX(T,'DBL. TRIMMER',8.6,6,{align:'center',size:6,bg:true,angle:90});
+        TX(T,`${ft.toUpperCase()} @ ${STATS.joistOC||16}" O.C.`,4.3,6,{align:'center',size:6.5,bg:true,angle:90});
+        // dimensions
+        HD(T,0,WD,-1.6,ftin(WD)); HD(T,0,9.208,-0.8,ftin(9.208)+' TO TRIMMER'); if(STATS.stairHole) HD(T,0,BL,DP+1.4,ftin(BL)+' B1 (DINING WALL TO P2)');
+        VD(T,0,12,-0.8,"12'-0\" TO CL B1"); VD(T,12,DP,-0.8,ftin(DP-12)+' REAR SPAN'); if(STATS.stairHole) VD(T,12,SG.YT,WD+0.9,ftin(SG.YT-12)+' TO STAIR HDR');
+        drawTitle('Loft floor framing plan','3/8" = 1\'-0"',DX+40,DY+70+(ymax+2.5)*s,1); }
+      // ---- roof framing ----
+      { const ymax=BK+4.2, ox=DX+DW/2+20, T=mk(ox,DY+70,ymax), TXS=trussXs(), yC=BK+OH+1.0;
+        head('ROOF FRAMING PLAN',ox,DY+40,11);
+        RC(T,-OH,-OH,WD+OH,DP+OH,null,1.2); L(T,[0,0],[WD,0],0.4,[6,3]); L(T,[0,DP],[WD,DP],0.4,[6,3]); L(T,[0,0],[0,DP],0.4,[6,3]); L(T,[WD,0],[WD,DP],0.4,[6,3]);
+        for(const X of TXS) L(T,[X,-OH],[X,DP+OH],1.0);
+        L(T,[-OH,YR],[WD+OH,YR],0.6,[10,3,2,3]); TX(T,'RIDGE',WD+OH+0.3,YR,{size:6.5});
+        for(const [xf,xin] of [[-OH,TXS[0]],[WD+OH,TXS[TXS.length-1]]]) for(let y=-OH+0.6; y<DP+OH; y+=2) L(T,[xf,y],[xin,y],0.3);
+        for(const m of M){ if(!['shed','porch'].includes(m.layer)||m.cat!=='Rafters'||!m.g) continue; if(m.g.t==='stick') L(T,m.g.a,m.g.b,0.5); else if(m.g.t==='box'){ const [cx,cy]=m.g.c,[sx,sy]=m.g.s; RC(T,cx-sx/2,cy-sy/2,cx+sx/2,cy+sy/2,null,0.4); } }
+        for(const lay of ['shed','porch']){ for(const b of boxes(lay,'Beam',/./)) RC(T,b.x0,b.y0,b.x1,b.y1,150,0.8); for(const c of boxes(lay,'Posts',/./)) RC(T,c.x0,c.y0,c.x1,c.y1,0,0.6); for(const c of boxes(lay,'Ledger',/./)) RC(T,c.x0,c.y0,c.x1,c.y1,215,0.5); }
+        TX(T,`T1 OWNER-SUPPLIED SCISSOR TRUSSES @ 24" O.C. (${STATS.trusses})`,WD/2,DP*0.3,{align:'center',size:8,bg:true});
+        TX(T,'STICK-FRAMED GABLE, 2x4 LADDER @ 24"',-0.5,DP*0.62,{align:'center',size:6,bg:true,angle:90}); TX(T,'STICK-FRAMED GABLE, 2x4 LADDER @ 24"',WD+1.0,DP*0.62,{align:'center',size:6,bg:true,angle:90});
+        const pb=STATS.patioBeam, pm=STATS.porchBeam;
+        TX(T,'REAR SHED 2x6 RAFTERS @ 24" (3/12)',WD/2+4,(DP+BK)/2+0.8,{align:'center',size:7,bg:true});
+        if(pb) TX(T,`PATIO BEAM (${pb.plies}) ${pb.size}`,7,BK+1.1,{align:'center',size:6.5,bg:true});
+        TX(T,'PORCH 2x6 RAFTERS @ 24" (3/12)',WD*0.75,-4.2,{align:'center',size:7,bg:true});
+        if(pm) TX(T,`PORCH BEAM (${pm.plies}) ${pm.size}`,WD*0.3,-8.4,{align:'center',size:6.5,bg:true});
+        // dimensions: truss layout
+        HD(T,0,TXS[0],yC,ftin(TXS[0])); HD(T,TXS[0],TXS[TXS.length-1],yC,`TRUSSES: ${TXS.length-1} SPACES @ 24" = ${ftin(TXS[TXS.length-1]-TXS[0])}`); HD(T,TXS[TXS.length-1],WD,yC,ftin(WD-TXS[TXS.length-1]));
+        HD(T,-OH,WD+OH,yC+1.3,ftin(WD+2*OH)+' ROOF (18" RAKES)');
+        VD(T,-OH,YR,-OH-1.2,ftin(YR+OH)+' EAVE TO RIDGE'); VD(T,YR,DP+OH,-OH-1.2,ftin(DP+OH-YR)); VD(T,0,DP,WD+OH+1.6,ftin(DP)+' TRUSS SPAN');
+        drawTitle('Roof framing plan','3/8" = 1\'-0"',ox,DY+70+(ymax+10)*s,2);
+        // truss / beam table
+        const ty=DY+70+(DP+3+2.5)*s+70; head('FRAMING MEMBER SCHEDULE',DX+40,ty-10,10);
+        doc.autoTable({startY:ty,theme:'grid',margin:{left:DX+40,right:PW-(DX+DW/2-40)},tableWidth:DW/2-80,styles:{fontSize:9,cellPadding:2.6,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
+          head:[['Mark','Member','Qty','Size / spacing','Bearing']],body:[
+            ['T1','Roof truss (owner STL, asym. scissor)',String(STATS.trusses),`26'-0" span @ 24" o.c., 18" tails`,`Knee wall ${ftin(PLATE2F)} · rear wall ${ftin(PLATE2B)}`],
+            ['B1','Flush beam (loft floor)','1','(3) 1-3/4" x 11-7/8" LVL',`Dining wall · P2${STATS.stairHole?'':' / right wall'}`],
+            ...(STATS.stairHole?[['SH','Stair header','1','(2) 1-3/4" x 11-7/8" LVL','Hangers to double trimmer + right band'],['P2','Column','1','5-1/4" x 5-1/4" PSL','F3 pad, ABU base']]:[]),
+            ['FT','Loft floor trusses',String(tops.length),`${STATS.joistName||''} @ ${STATS.joistOC||16}" o.c.`,'Top-flange hangers to B1 · rims'],
+            ...(pb?[['PB','Patio beam','1',`(${pb.plies}) ${pb.size} #2 SYP`,'Corner post · bedroom wall']]:[]),
+            ...(pm?[['PM','Porch beam','1',`(${pm.plies}) ${pm.size} #2 SYP`,'6x6 posts']]:[]),
+          ].map(r=>r.map(pt))}); }
+    }
 
     // ================= M-0 MATERIAL TAKEOFF (reference) =================
     newSheet('X1.0','Framing material takeoff (reference)','None');
