@@ -2992,24 +2992,7 @@ async function exportPdfSet(){
         const ty=DY+70+(DP+3+2.5)*s+64; head('FRAMING MEMBER SCHEDULE',DX+40,ty-8,10);
         doc.autoTable({startY:ty,theme:'grid',margin:{left:DX+40,right:PW-(DX+DW/2-40)},tableWidth:DW/2-80,styles:{fontSize:6.4,cellPadding:1.8,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
           head:[['Mark','Member / product','Qty','Length','Spacing','Bearing / connection','Load check']],body:rows.map(r=>r.map(pt)),columnStyles:{0:{fontStyle:'bold',cellWidth:30},2:{cellWidth:34},3:{cellWidth:50},4:{cellWidth:60}}});
-        // ---- value engineering ----
-        { const pr=k=>PB[k]?.price||0, b1L=BL0-B1S0, pL=PLATE1-11.875*IN, $=v=>'$'+num(Math.round(v/5)*5);
-          const lfOf=k=>tops.filter(m=>kind(m)===k).reduce((a,m)=>a+Math.hypot(m.g.b[0]-m.g.a[0],m.g.b[1]-m.g.a[1]),0), cnt=k=>tops.filter(m=>kind(m)===k).length;
-          const sp=(span,oc)=>Math.max(1,Math.ceil(span*12/oc-1e-6)), save19=(k,span)=>{ const n=cnt(k); if(!n) return [0,0]; const n19=Math.max(0,n-(sp(span,16)-sp(span,19.2))); return [n-n19,(n-n19)*lfOf(k)/n]; };
-          const L=STATS.floorLayout, nR=cnt('FT1')+cnt('FT2B'), wR=L?L.rear/12*(nR+1):0, dR=Math.max(0,sp(wR,16)-sp(wR,19.2)), nA=cnt('FT2A'), wA=L?L.front/12*Math.max(0,nA-1):0, dA=Math.max(0,sp(wA,16)-sp(wA,19.2)), nT=dR+dA, lfT=dR*(lfOf('FT1')+lfOf('FT2B'))/Math.max(1,nR)+dA*lfOf('FT2A')/Math.max(1,nA);
-          const vrows=[
-            ['Applied','B1 shortened to the living-room span; dining trusses span left-right, kitchen-side trusses sit on wall I10','~9\' less 3-ply LVL, fewer hangers',$(9*3*pr('LVL-11.875'))],
-            ['Applied',`B1 (3) → (${STATS.b1Plies||3}) plies 1-3/4" x 11-7/8" LVL`,cB.fb?`Still passes: fb ${num(cB.fb)}/2,600 psi, L/${num(cB.rl)} live, L/${num(cB.rt)} total`:'',$(b1L*pr('LVL-11.875')*(3-(STATS.b1Plies||3)))],
-            ...(STATS.stairHole?[['Applied','P2: 5-1/4" PSL column → (3) 2x6 built-up in the stair wall',cS.cP?`${num(cS.P2)} lb of ${num(cS.cP)} lb capacity`:'',$(pL*pr('PSL-5.25')-3*pL*pr('SYP-2x6'))]]:[]),
-            ...(cH?[['Applied','SH: (2) 1-3/4" x 11-7/8" LVL → (2) 2x12 #2 SYP',`fb ${num(cH.fb)}/750 psi, L/${num(Math.min(cH.r,9999))}`,$(2*cH.L*(pr('LVL-11.875')-pr('SYP-2x12')))]]:[]),
-            ['Option',`Floor trusses at 19.2" o.c. max instead of 16" (${nT} fewer trusses)`,'Wider bays also help duct runs; ask supplier to confirm deflection (L/480 under the loft bath tile) and use 23/32" subfloor rated 24" o.c.',$(lfT*pr(PB['FT-12']?'FT-12':'FT-16')+nT*pr('HGR-T'))],
-            ['Option','Porch beam: one more post in the 12\'-5" bay','Beam drops from (2) 2x10 to (2) 2x6; cost of the added post and pad offsets part of it','small'],
-            ['Keep','Rim board, strongbacks, girder truss GT1','Required by the truss/EWP manufacturers; no cheaper equivalent','—'],
-          ];
-          const vy=lastY()+26; head('COST SAVINGS (VALUE ENGINEERING) · LOAD CHECKS 15 PSF DEAD + 40 PSF LIVE',DX+40,vy-8,10);
-          doc.autoTable({startY:vy,theme:'grid',margin:{left:DX+40,right:PW-(DX+DW/2-40)},tableWidth:DW/2-80,styles:{fontSize:6.4,cellPadding:1.8,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
-            head:[['Status','Change','Check / note','Est. savings']],body:vrows.map(r=>r.map(pt)),columnStyles:{0:{fontStyle:'bold',cellWidth:40},3:{cellWidth:56,halign:'right'}}});
-          doc.setFontSize(6); doc.text(pt('Hand checks per NDS (SYP #2, LVL Fb 2,600 psi / E 2.0M). Savings at the model price book. Confirm beams, columns and girder trusses with the EWP / truss supplier\'s sizing software or an engineer before ordering.'),DX+40,lastY()+10,{maxWidth:DW/2-80}); } }
+        doc.setFontSize(6); doc.text(pt('Hand checks per NDS (SYP #2, LVL Fb 2,600 psi / E 2.0M) at 15 psf dead + 40 psf live. Confirm beams, columns and girder trusses with the EWP / truss supplier\'s sizing software or an engineer before ordering.'),DX+40,lastY()+10,{maxWidth:DW/2-80}); }
     }
 
 
