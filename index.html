@@ -2412,6 +2412,11 @@ async function exportPdfSet(){
   try{
     await loadPdfLibs(); msg.textContent='Building sheets…';
     const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'landscape',unit:'pt',format:[1728,2592]});   // 24" × 36" sheets
+    const FS=1.35, setFS0=doc.setFontSize.bind(doc); let fsOn=true; doc.setFontSize=sz=>setFS0(fsOn?sz*FS:sz);   // all sheet text 35% larger (plans drawn from SVG keep their own sizes)
+    { const at0=doc.autoTable.bind(doc); doc.autoTable=o=>{ const st={fontSize:10,...(o.styles||{})}; o={...o,styles:{...st,fontSize:st.fontSize*FS,cellPadding:(st.cellPadding??2)*1.15}};   // tables size their own text: scale it here and pause the patch while they draw
+        if(o.headStyles&&o.headStyles.fontSize) o.headStyles={...o.headStyles,fontSize:o.headStyles.fontSize*FS};
+        const dd=o.didDrawPage; if(dd) o.didDrawPage=d=>{ const was=fsOn; fsOn=true; try{ dd(d); } finally{ fsOn=was; } };
+        fsOn=false; try{ return at0(o); } finally{ fsOn=true; } }; }
     const PW=2592, PH=1728, MG=36, TBW=240, TBX=PW-MG-TBW, today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'2-digit',day:'2-digit'});
     const sch=scheduleData(); recalc();
     const S=state.site, EL=z=>100+z, elT=z=>num(EL(z),2)+"'", DX=MG+16, DY=MG+16, DW=TBX-MG-32, DH=PH-2*MG-32;
@@ -2583,7 +2588,7 @@ async function exportPdfSet(){
       ],x,y,420,7); }
 
     // ================= S1.0 FOUNDATION PLAN =================
-    newSheet('S1.0','Foundation plan & details','3/16" = 1\'-0" plan · details as noted');
+    newSheet('S1.0','Foundation plan & details','As noted');
     { const s=13.5, vb={x:-8,y:-(BK+3),w:44,h:BK+3+11}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+((state.mirror?2*vb.x+vb.w-X:X)-vb.x)*s, oy2+(-Y-vb.y)*s];   // mirrored plan: flipped left-right
       const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); }, poly=(P,c=true)=>{ for(let i=0;i<P.length-(c?0:1);i++) L(P[i],P[(i+1)%P.length]); };
       // slab edge (heavy), thickened edge inner line (hidden)
@@ -2711,7 +2716,7 @@ async function exportPdfSet(){
       const vb = lvl===1 ? {x:-5.2,y:-(BK+4.2),w:40.4,h:BK+4.2+12.6} : {x:-5.2,y:-(DP+4.2),w:40.4,h:DP+4.2+3.4};
       const el=document.createElementNS('http://www.w3.org/2000/svg','svg'); el.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); el.setAttribute('width',vb.w*SCALE); el.setAttribute('height',vb.h*SCALE); el.innerHTML=inner; holder.appendChild(el);
       const w=vb.w*SCALE, h=vb.h*SCALE, x=DX, yy=MG+12+Math.max(0,(PH-2*MG-50-h)/2);
-      await window.svg2pdf.svg2pdf(el,doc,{x,y:yy,width:w,height:h}); el.remove();
+      fsOn=false; try{ await window.svg2pdf.svg2pdf(el,doc,{x,y:yy,width:w,height:h}); } finally{ fsOn=true; } el.remove();
       drawTitle(lvl===1?'1st floor plan':'2nd floor (loft) plan','1/4" = 1\'-0"',DX+10,PH-MG-30,1);
       const lx=x+w+30; let ly=MG+40;
       head('LEGEND',lx,ly,10); ly+=12; doc.setFontSize(8);
@@ -2781,22 +2786,24 @@ async function exportPdfSet(){
 
     // ================= S2.0 FRAMING SCHEDULES =================
     newSheet('S2.0','Framing schedules','None');
+    const cW=(TBX-16-DX-24)/2, mL={left:DX,right:PW-(DX+cW),top:MG+30,bottom:MG+18}, XR=DX+cW+24, mR={left:XR,right:PW-TBX+16,top:MG+30,bottom:MG+18}, pS=doc.internal.getNumberOfPages();   // two columns
     head('ROOF TRUSSES',DX,DY+18);
-    TABLE({startY:DY+26,head:[['Mark','Qty','Type','Span','Pitch','Heel','Bearing','Spacing']],body:[
+    TABLE({margin:mL,startY:DY+26,head:[['Mark','Qty','Type','Span','Pitch','Heel','Bearing','Spacing']],body:[
       ['T1',String(STATS.trusses),'Asymmetrical scissor (vaulted loft)',ftin(DP)+' out-to-out','4/12 rear · 8/12 front',`${num(HEEL_R*12,2)}" rear · ${num(HEEL_F*12,2)}" front`,`Rear plate ${ftin(PLATE2B)} · knee plate ${ftin(PLATE2F)}`,'24" o.c.'],
     ].map(r=>r.map(pt))});
     const beams=new Map(); for(const m of M) if((m.cat==='Beam'||m.cat==='Posts')&&m.sku){ const k=m.label.split(' · ').slice(0,2).join(' · '); const e=beams.get(k)||{n:0,lf:0,len:new Set()}; e.n++; e.lf+=m.len; e.len.add(ftin(m.len)); beams.set(k,e); }
     yy=lastY()+18; head('BEAMS, COLUMNS & POSTS',DX,yy);
-    TABLE({startY:yy+8,head:[['Member','Pieces','Lengths']],body:[...beams].map(([k,e])=>[pt(k),String(e.n),[...e.len].join(', ')])});
+    TABLE({margin:mL,startY:yy+8,head:[['Member','Pieces','Lengths']],body:[...beams].map(([k,e])=>[pt(k),String(e.n),[...e.len].join(', ')])});
     const hd=new Map(); for(const o of OPEN_REC){ const nj=o.ro>6?2:1, L0=ftin(o.ro+2*nj*1.5*IN), k=o.hdr.label+'|'+L0; const e=hd.get(k)||{size:o.hdr.label,len:L0,n:0,where:[]}; e.n++; e.where.push(o.label.split(' ')[0]); hd.set(k,e); }
     yy=lastY()+18; head('HEADERS',DX,yy);
-    TABLE({startY:yy+8,head:[['Header','Length','Qty','Openings']],body:[...hd.values()].sort((a,b)=>a.size.localeCompare(b.size)).map(e=>[e.size,e.len,String(e.n),[...new Set(e.where)].join(', ')].map(pt))});
-    yy=lastY()+18; head('WALL SCHEDULE',DX,yy);
-    TABLE({startY:yy+8,head:[['ID','Wall','Level','Framing','Length','Plate height','Bearing']],body:WALLS.map(w=>[w.id,w.name,w.base>1?'2':'1',`${w.size} @ ${(w.ext&&w.size==='2x6')?state.extOC:16}" o.c.`,ftin(w.to-w.from),typeof w.top==='function'?'Raked':ftin(w.top-w.base),w.bearing||'—'].map(pt))});
-    yy=lastY()+18; head('CONNECTORS',DX,yy);
-    TABLE({startY:yy+8,head:[['Qty','Unit','Item','Purpose']],body:COST.layers.hardware.lines.map(l=>[num(l.qty),l.unit,pt(l.desc),pt(M.find(m=>m.sku===l.sku&&m.layer==='hardware')?.label||'')])});
+    TABLE({margin:mL,startY:yy+8,head:[['Header','Length','Qty','Openings']],body:[...hd.values()].sort((a,b)=>a.size.localeCompare(b.size)).map(e=>[e.size,e.len,String(e.n),[...new Set(e.where)].join(', ')].map(pt))});
+    doc.setPage(pS); cur={...cur,pg:pS}; yy=DY+18; head('WALL SCHEDULE',XR,yy);
+    TABLE({margin:mR,startY:yy+8,head:[['ID','Wall','Level','Framing','Length','Plate height','Bearing']],body:WALLS.map(w=>[w.id,w.name,w.base>1?'2':'1',`${w.size} @ ${(w.ext&&w.size==='2x6')?state.extOC:16}" o.c.`,ftin(w.to-w.from),typeof w.top==='function'?'Raked':ftin(w.top-w.base),w.bearing||'—'].map(pt))});
+    yy=lastY()+18; head('CONNECTORS',XR,yy);
+    TABLE({margin:mR,startY:yy+8,head:[['Qty','Unit','Item','Purpose']],body:COST.layers.hardware.lines.map(l=>[num(l.qty),l.unit,pt(l.desc),pt(M.find(m=>m.sku===l.sku&&m.layer==='hardware')?.label||'')])});
     const warns=buildChecks().filter(c=>c.st==='warn');
-    if(warns.length){ yy=lastY()+18; head('ITEMS TO VERIFY',DX,yy); TABLE({startY:yy+8,styles:{font:'helvetica',fontSize:6.2,cellPadding:1.6,lineColor:[0,0,0],lineWidth:0.3,textColor:0},head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:260}}}); }
+    if(warns.length){ yy=lastY()+18; head('ITEMS TO VERIFY',XR,yy); TABLE({margin:mR,startY:yy+8,styles:{font:'helvetica',fontSize:6.2,cellPadding:1.6,lineColor:[0,0,0],lineWidth:0.3,textColor:0},head:[['#','Item','Detail']],body:warns.map((c,i)=>[String(i+1),strip(c.title),strip(c.detail)]),columnStyles:{0:{cellWidth:22},1:{cellWidth:260}}}); }
+    doc.setPage(doc.internal.getNumberOfPages()); cur={...cur,pg:doc.internal.getNumberOfPages()};
 
     // ================= M-0 MATERIAL TAKEOFF (reference) =================
     newSheet('X1.0','Framing material takeoff (reference)','None');
