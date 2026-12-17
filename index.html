@@ -2595,7 +2595,7 @@ async function exportPdfSet(){
 
     // ================= S1.0 FOUNDATION PLAN =================
     newSheet('S1.0','Foundation plan & details','As noted');
-    { const s=18, vb={x:-8,y:-(BK+3),w:44,h:BK+3+11}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+((state.mirror?2*vb.x+vb.w-X:X)-vb.x)*s, oy2+(-Y-vb.y)*s];   // mirrored plan: flipped left-right
+    { const s=18, vb={x:-12,y:-(BK+3),w:54,h:BK+3+24}, ox2=DX+20, oy2=DY, T=(X,Y)=>[ox2+((state.mirror?2*vb.x+vb.w-X:X)-vb.x)*s, oy2+(-Y-vb.y)*s];   // mirrored plan: flipped left-right
       const L=(a,b)=>{ const A=T(...a), B=T(...b); doc.line(A[0],A[1],B[0],B[1]); }, poly=(P,c=true)=>{ for(let i=0;i<P.length-(c?0:1);i++) L(P[i],P[(i+1)%P.length]); };
       // slab edge (heavy), thickened edge inner line (hidden)
       doc.setLineWidth(1.6); poly(FP);
@@ -2627,24 +2627,48 @@ async function exportPdfSet(){
       const dim=(a,b,off,txt,vert)=>{ doc.setLineWidth(0.35); if(!vert){ const A=T(a,off), B=T(b,off); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,(A[0]+B[0])/2,A[1]-3,{align:'center'}); }
         else { const A=T(off,a), B=T(off,b); doc.line(A[0],A[1],B[0],B[1]); for(const P of [A,B]) doc.line(P[0]-3,P[1]+3,P[0]+3,P[1]-3); doc.setFontSize(7.5); doc.text(txt,A[0]-4,(A[1]+B[1])/2,{align:'center',angle:90}); } };
       dim(0,WD,-11,ftin(WD)); dim(0,14.5,BK+2.5,ftin(14.5)); dim(14.5,WD,BK+2.5,ftin(WD-14.5)); dim(0,DP,-3.5,ftin(DP),true); dim(0,BK,WD+3.5,ftin(BK),true); dim(-8,0,WD+3.5,"8'-0\"",true);
-      // interior footings: locate each F4 strip and the F3 column pad from the outside faces of the exterior walls
-      for(const w of IB){ const a=w.from, b=w.to, c=w.at, mid=(a+b)/2;
-        if(w.axis==='x'){ const e=c>DP/2?DP:0; dim(Math.min(e,c),Math.max(e,c),mid,`${ftin(Math.abs(c-e))} TO CL F4`,true); dim(a,b,c-1.7,`F4 ${ftin(b-a)}`); }
-        else { const e=c>WD/2?WD:0; dim(Math.min(e,c),Math.max(e,c),mid,`${ftin(Math.abs(c-e))} TO CL F4`); dim(a,b,c+1.7,`F4 ${ftin(b-a)}`,true); } }
-      for(const [X,Y,col] of pads){ if(!col) continue; dim(X,WD,Y-2.0,`${ftin(WD-X)} TO CL F3`); dim(0,Y,X+2.0,`${ftin(Y)} TO CL F3`,true); }
-      // plumbing stub-outs (from the fixture layout): drains through the slab, located from the outside faces of the walls
+      // plumbing stub-outs (from the fixture layout). Drains that rise in a wall are set on that wall's centerline.
       const fx=re=>(STATS.furn||[]).find(f=>f.lvl===1&&re.test(f.label)), PB=[];
+      const wallY=(X,Y)=>{ const w=WALLS.filter(w=>w.lvl===0&&w.axis==='x'&&X>=w.from-0.05&&X<=w.to+0.05).sort((a,b)=>Math.abs(a.at-Y)-Math.abs(b.at-Y))[0]; return w&&Math.abs(w.at-Y)<0.6?w.at:Y; };
       { const wc=fx(/^Toilet$/), lav=fx(/^Vanity/), sh=fx(/^Shower/), ks=fx(/^Farm sink/), wm=fx(/W\/D|Washer/), wh=fx(/^Water heater/);
-        if(wc) PB.push(['WC','Toilet (1st floor bath)','3" drain + 1/2" cold','Flange 12" from finished wall',(wc.x0+wc.x1)/2,wc.y1-1.0]);
-        if(wc) PB.push(['VS','Waste & vent stack (loft toilet + 1st floor)','3" stack in wall','Loft toilet is directly above WC; verify route',(wc.x0+wc.x1)/2+0.9,wc.y1+0.15]);
-        if(lav) PB.push(['LAV','Vanity sink 52"','1-1/2" drain + 1/2" H/C','At wall, centered on vanity',(lav.x0+lav.x1)/2,lav.y1+0.05]);
-        if(sh) PB.push(['SH','Shower 48" × 30"','2" drain','Center of pan (verify pan model)',(sh.x0+sh.x1)/2,(sh.y0+sh.y1)/2]);
-        if(ks) PB.push(['KS','Kitchen sink + dishwasher','2" drain + 1/2" H/C','At wall, centered on sink',(ks.x0+ks.x1)/2,ks.y1-0.05]);
-        if(wm) PB.push(['WM','Washer standpipe','2" drain + 1/2" H/C box','In wall behind stacked W/D',(wm.x0+wm.x1)/2,wm.y1-0.05]);
-        if(wh) PB.push(['WH','Water heater (40 gal electric)','3/4" cold in / hot out','Pan drain to exterior or floor drain',(wh.x0+wh.x1)/2,(wh.y0+wh.y1)/2]); }
+        if(wc){ const cx=(wc.x0+wc.x1)/2; PB.push(['WC','Toilet (1st floor bath)','3" drain + 1/2" cold','Flange CL 12" from finished back wall',cx,wc.y1-1.0]);
+          PB.push(['VS','Waste & vent stack (loft toilet above WC)','3" stack in rear wall','Verify route; exterior wall',cx+0.9,wallY(cx+0.9,wc.y1)]); }
+        if(lav){ const cx=(lav.x0+lav.x1)/2; PB.push(['LAV','Vanity sink 52"','1-1/2" drain + 1/2" H/C','In wall behind vanity, on vanity CL',cx,wallY(cx,lav.y1)]); }
+        if(sh) PB.push(['SH','Shower 48" × 30"','2" drain','Center of 48×30 pan (verify pan model)',(sh.x0+sh.x1)/2,(sh.y0+sh.y1)/2]);
+        if(ks){ const cx=(ks.x0+ks.x1)/2; PB.push(['KS','Kitchen sink + dishwasher','2" drain + 1/2" H/C','In rear wall on sink CL (under window)',cx,wallY(cx,ks.y1)]); }
+        if(wm){ const cx=(wm.x0+wm.x1)/2; PB.push(['WM','Washer standpipe','2" drain + 1/2" H/C box','In rear wall on W/D CL',cx,wallY(cx,wm.y1)]); }
+        if(wh) PB.push(['WH','Water heater (40 gal electric)','3/4" cold in / hot out','Center of heater; pan drain to exterior',(wh.x0+wh.x1)/2,(wh.y0+wh.y1)/2]); }
+      // dimension strings outside the slab: interior wall centerlines and stub-outs, chained from the outside faces of the exterior walls
+      const FULL={WC:'TOILET',VS:'VENT STACK',LAV:'VANITY SINK',SH:'SHOWER DRAIN',KS:'KITCHEN SINK',WM:'WASHER BOX',WH:'WATER HEATER'}; for(const p of PB) p[6]=FULL[p[0]]||p[1];
+      const ext=(a,b)=>{ const A=T(...a), B=T(...b); doc.setLineWidth(0.25); doc.setDrawColor(150); doc.setLineDashPattern([2,2],0); doc.line(A[0],A[1],B[0],B[1]); doc.setLineDashPattern([],0); doc.setDrawColor(0); };
+      // ordinate dimensions: every point is measured straight from one reference wall (outside face), text runs along its own extension line
+      const OL=state.mirror?WD:0, dL=state.mirror?1:-1;          // plan X of the wall drawn on the LEFT, and the outward direction there
+      const ordH=(items,Yl,title,from)=>{ const U=[]; for(const [v,tag] of [...items].sort((a,b)=>Math.abs(a[0]-OL)-Math.abs(b[0]-OL))){ const q=U[U.length-1]; if(q&&Math.abs(q[0]-v)<0.04){ q[1]+='/'+tag; } else U.push([v,tag]); }
+        const A=T(OL,Yl), B=T(WD-OL,Yl); doc.setLineWidth(0.5); doc.line(A[0],A[1],B[0],B[1]); doc.circle(A[0],A[1],2.5,'F');
+        const UX=U.map(([v,tag])=>({v,tag,P:T(v,Yl)})).sort((a,b)=>a.P[0]-b.P[0]); let px0=-1e9; for(const u of UX){ u.tx=Math.max(u.P[0],px0+11); px0=u.tx; }
+        for(const {v,tag,P,tx} of UX){ const fr=from(tag); if(fr!=null) ext([v,fr],[v,Yl]); doc.setLineWidth(0.5); doc.line(P[0],P[1]-4,P[0],P[1]+4);
+          const jog=Math.abs(tx-P[0])>0.5; if(jog){ doc.setLineWidth(0.3); doc.line(P[0],P[1]+4,tx,P[1]+10); }
+          doc.setFontSize(6); doc.text(pt(`${ftin(Math.abs(v-OL))}  ${tag}`),tx+2,P[1]+(jog?12:6),{angle:-90}); }
+        doc.setFontSize(6.5); doc.setFont('helvetica','bold'); doc.text(pt(title),A[0],A[1]-5); doc.setFont('helvetica','normal'); };
+      const ordV=(items,side,title,from)=>{ const Xw=side<0?OL:WD-OL, dir=side<0?dL:-dL, Xl=Xw+dir*(side<0?6.6:4.6), U=[]; for(const [v,tag] of [...items].sort((a,b)=>a[0]-b[0])){ const q=U[U.length-1]; if(q&&Math.abs(q[0]-v)<0.04){ q[1]+='/'+tag; } else U.push([v,tag]); }
+        const A=T(Xl,0), B=T(Xl,DP), out=T(Xl+dir,0)[0]<A[0]?-1:1; doc.setLineWidth(0.5); doc.line(A[0],A[1],B[0],B[1]); doc.circle(A[0],A[1],2.5,'F');
+        let lastY=1e9; for(const [v,tag] of U){ const P=T(Xl,v), fr=from(tag); if(fr!=null) ext([fr,v],[Xl,v]); doc.setLineWidth(0.5); doc.line(P[0]-4,P[1],P[0]+4,P[1]);
+          const tg=tag.split('/'), ty=Math.min(P[1]+2.5,lastY-8); doc.setFontSize(6); tg.forEach((t,k)=>doc.text(pt(k?t:`${ftin(v)}  ${t}`),P[0]+out*6+(k?out*34:0),ty-k*8,{align:out<0?'right':'left'})); lastY=ty-(tg.length-1)*8; }
+        doc.setFontSize(6.5); doc.setFont('helvetica','bold'); doc.text(pt(title),A[0],A[1]+14,{align:'center'}); doc.setFont('helvetica','normal'); };
+      const IW=WALLS.filter(w=>w.lvl===0&&!w.ext&&!/^B/.test(w.id));
+      const wX=IW.filter(w=>w.axis==='y').map(w=>[w.at,w.id]), wY=IW.filter(w=>w.axis==='x').map(w=>[w.at,w.id]);
+      for(const [X,Y,col] of pads) if(col){ wX.push([X,'F3']); wY.push([Y,'F3']); }
+      const wF=(tag,axis)=>{ const id=tag.split('/')[0]; if(id==='F3') return null; const w=IW.find(w=>w.id===id); return w?(axis==='h'?w.from:(w.from+w.to)/2):null; };
+      const pF=(tag,k)=>{ const p=PB.find(q=>q[6]===tag.split('/')[0]); return p?p[k]:null; };
+      ordH(wX,-11.6,'INTERIOR WALLS & F3 PAD: TO CENTERLINE, FROM LEFT WALL (OUTSIDE FACE)',t=>wF(t,'h'));
+      ordH(PB.map(p=>[p[4],p[6]]),-16.4,'PLUMBING STUB-OUTS: TO CL OF STUB, FROM LEFT WALL (OUTSIDE FACE)',t=>pF(t,5));
+      ordV(wY,-1,'WALLS: FROM FRONT',t=>wF(t,'v'));
+      ordV(PB.map(p=>[p[5],p[6]]),1,'STUBS: FROM FRONT',t=>pF(t,4));
+      // wall tags on the plan so the strings can be read against it
+      doc.setFontSize(5.5); for(const w of IW){ const m=(w.from+w.to)/2, [px,py]=w.axis==='y'?T(w.at,m):T(m,w.at); doc.setFillColor(255,255,255); doc.rect(px-7,py-5,14,7,'F'); doc.text(w.id,px,py,{align:'center'}); }
       const dl=X=>state.mirror?WD-X:X;   // as drawn: measured from the wall on the left of the plan
       for(const [m,,,,X,Y] of PB){ const [px,py]=T(X,Y); doc.setLineWidth(0.7); doc.setFillColor(255,255,255); doc.circle(px,py,7,'FD'); doc.line(px-4,py,px+4,py); doc.line(px,py-4,px,py+4);
-        doc.setFontSize(6.5); doc.setFont('helvetica','bold'); doc.text(m,px+9,py-6); doc.setFont('helvetica','normal'); }
+        doc.setFontSize(6); doc.setFont('helvetica','bold'); { const lb=pt(FULL[m]||m), lw=doc.getTextWidth(lb); doc.setFillColor(255,255,255); doc.rect(px+8,py-12,lw+2,8,'F'); doc.text(lb,px+9,py-6); } doc.setFont('helvetica','normal'); }
       drawTitle('Foundation plan','1/4" = 1\'-0"',DX+10,PH-MG-30,1);
       const lx=ox2, rx=DX+DW/2-24, mx=(lx+rx)/2; let ly=oy2+vb.h*s+26;
       head('FOOTING SCHEDULE',lx,ly,10);
@@ -2657,12 +2681,8 @@ async function exportPdfSet(){
           ['SOG','Slab on grade','4" thick, 3,000 psi','6×6 W1.4 WWF or fibers'],
           ['PS','Porch / patio slab','6" thick, top 1" below T/slab','6×6 W1.4 WWF or fibers'],
         ].map(r=>r.map(pt)),columnStyles:{0:{cellWidth:40,fontStyle:'bold'}}});
-      const fy=lastY();
-      head('PLUMBING STUB-OUTS',lx,fy+22,10);
-      doc.autoTable({startY:fy+28,theme:'grid',margin:{left:lx,right:PW-(mx-12)},tableWidth:mx-12-lx,styles:{fontSize:7.5,cellPadding:2.2,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
-        head:[['Mark','Fixture','Pipe','From left wall*','From front wall*','Note']],body:PB.map(([m,f,pp,nt,X,Y])=>[m,f,pp,ftin(dl(X)),ftin(Y),nt].map(pt)),columnStyles:{0:{cellWidth:30,fontStyle:'bold'}}});
-      doc.setFontSize(6.5); doc.text(pt('* To centerline of the stub, from the outside face of framing, left wall as drawn. Confirm fixture models and rough-in sheets before the pour.'),lx,lastY()+12,{maxWidth:mx-12-lx});
-      notes('FOUNDATION NOTES',[
+      const lastFY=lastY();
+      const nyEnd=notes('FOUNDATION NOTES',[
         'Concrete: 3,000 psi min. at 28 days (IRC R402.2); air-entrained where exposed to weather.',
         'Footing bottoms shall bear on undisturbed soil or compacted structural fill, below the local frost depth. Verify with the building official.',
         '1/2" dia. anchor bolts, 7" min. embed, @ 6\'-0" o.c. max. and within 12" of plate ends; min. 2 per plate (IRC R403.1.6). 3"×3"×0.229" plate washers.',
@@ -2672,7 +2692,13 @@ async function exportPdfSet(){
         'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Front porch posts bear on the 6" porch slab (no separate pads); engineer to confirm. Column P2 base per beam supplier.',
         'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
         'Carport: separate 4" slab at its own level (see C1.0) with F2 pads at each post; isolation joint where it meets other paving.',
-      ],mx+12,ly,rx-mx-12,8.5); }
+      ],mx+12,ly,rx-mx-12,8.5);
+      const fy=nyEnd;
+      head('PLUMBING STUB-OUTS',mx+12,fy+16,10);
+      doc.autoTable({startY:fy+22,theme:'grid',margin:{left:mx+12,right:PW-rx,bottom:20},tableWidth:rx-mx-12,styles:{fontSize:6.2,cellPadding:1.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
+        head:[['Mark','Fixture','Pipe','From left wall*','From front wall*','Note']],body:PB.map(([m,f,pp,nt,X,Y])=>[m,f,pp,ftin(dl(X)),ftin(Y),nt].map(pt)),columnStyles:{0:{cellWidth:24,fontStyle:'bold'},1:{cellWidth:110},2:{cellWidth:80},3:{cellWidth:46},4:{cellWidth:46}}});
+      doc.setFontSize(6.5); doc.text(pt('* To centerline of the stub, from the outside face of framing, left wall as drawn. Confirm fixture models and rough-in sheets before the pour.'),mx+12,lastY()+10,{maxWidth:rx-mx-12});
+    }
 
     // ---- foundation & site details (same sheet, right half) ----
     { const RX=DX+DW/2, cw=DW/4, ch=(DH-10)/2; doc.setLineWidth(0.4); doc.setDrawColor(160); doc.line(RX,DY,RX,DY+DH-10); doc.setDrawColor(0);
