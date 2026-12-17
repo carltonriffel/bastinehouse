@@ -814,11 +814,18 @@ function genFloor(){
       for(let i=0;i<n;i++){ const ya=a+i*st, yb=ya+st; V(i%2?[ya,zt]:[ya,zb], i%2?[yb,zb]:[yb,zt],'web'); } }
   };
   const SG=stairGeom(), HOLE=SG.ext, HX0=SG.X0-0.06, HY=SG.YT+0.04, HDW=3.5*IN;   // stair hole: B1 stops at a post by the stair, trimmer + header frame the opening
-  for(const X of xsAll){ if(HOLE && X>HX0-0.65){ if(X>HX0+0.2){ joist(X,HY+HDW,DP-rimT,'· rear bay (off stair header)'); hangers++; } continue; } joist(X,BEAM_Y+BW/2,DP-rimT,'· rear bay'); hangers++; }
-  if(HOLE){ for(const X of [HX0-J.w*IN/2, HX0-1.5*J.w*IN]) joist(X,BEAM_Y+BW/2,DP-rimT,'· double trimmer at stair opening'); hangers+=2;
+  // even layout between fixed members (end truss at the wall, double trimmers) so no bay is a short leftover
+  const even=(a,b)=>{ const n=Math.max(1,Math.ceil((b-a)/OC-1e-6)); return Array.from({length:n+1},(_,i)=>a+i*(b-a)/n); };
+  const XL=J.w*IN/2, XR=WD-J.w*IN/2;
+  if(HOLE){ const tO=HX0-1.5*J.w*IN, tI=HX0-J.w*IN/2;
+    for(const X of even(XL,tO).slice(0,-1)){ joist(X,BEAM_Y+BW/2,DP-rimT,'· rear bay'); hangers++; }
+    for(const X of even(tI,XR).slice(1)){ joist(X,HY+HDW,DP-rimT,'· rear bay jack (off stair header)'); hangers++; }
+    STATS.floorLayout={rear:(tO-XL)/(even(XL,tO).length-1)*12, jack:(XR-tI)/(even(tI,XR).length-1)*12};
+  } else { for(const X of xsAll){ joist(X,BEAM_Y+BW/2,DP-rimT,'· rear bay'); hangers++; } }
+  if(HOLE){ for(const X of [HX0-J.w*IN/2, HX0-1.5*J.w*IN]) joist(X,BEAM_Y+BW/2,DP-rimT,'· 2-ply girder truss (double trimmer) at stair opening, carries stair header'); hangers+=2;
     for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'LVL-11.875',mode:'lfx',len:WD-rimT-HX0,label:'Stair header · (2) 1-3/4×11-7/8 LVL (hangers to trimmer + rim)',color:COL.lvl,g:{t:'box',c:[(HX0+WD-rimT)/2,HY+(i+0.5)*1.75*IN,top-11.875*IN/2],s:[WD-rimT-HX0,1.75*IN,11.875*IN]}});
     hangers+=2; }
-  for(const X of xsAll.filter(x=>x<8.6)){ joist(X,rimT,BEAM_Y-BW/2,'· loft/storage bay'); hangers++; }
+  { const ev=even(XL,8.94-J.w*IN); for(const X of ev.slice(0,-1)){ joist(X,rimT,BEAM_Y-BW/2,'· loft/storage bay'); hangers++; } if(STATS.floorLayout) STATS.floorLayout.front=(8.94-J.w*IN-XL)/(ev.length-1)*12; }
   for(const X of [8.94-J.w*IN, 8.94]) joist(X,rimT,BEAM_Y-BW/2,'· double trimmer at open-below');
   // rim / band
   const rim=(c,s,len,label)=>add({layer,lvl,cat:'Rim',sku:J.rim,mode:J.rimMode,len,label,color:COL.rim,g:{t:'box',c,s}});
@@ -2884,11 +2891,11 @@ async function exportPdfSet(){
         if(STATS.stairHole){ L(T,[SG.X0,12.2],[WD-0.2,SG.YT],0.3,[5,3]); L(T,[SG.X0,SG.YT],[WD-0.2,12.2],0.3,[5,3]); TX(T,'STAIR OPENING',(SG.X0+WD)/2,(12+SG.YT)/2,{align:'center',size:6.5,bg:true,angle:90}); }
         // callouts
         const ft=tops.length?(tops[0].label.split(' · ')[0]):'Floor trusses';
-        TX(T,`${ft.toUpperCase()} @ ${STATS.joistOC||16}" O.C., TYP.`,WD*0.62,19.5,{align:'center',size:8,bg:true});
+        TX(T,STATS.floorLayout?`${ft.toUpperCase()} @ ${ftin(STATS.floorLayout.rear/12)} O.C. (EVEN LAYOUT, 16" MAX)`:`${ft.toUpperCase()} @ ${STATS.joistOC||16}" O.C., TYP.`,WD*0.62,19.5,{align:'center',size:8,bg:true});
         TX(T,'B1: (3) 1-3/4" x 11-7/8" LVL FLUSH BEAM',BL*0.45,12.9,{align:'center',size:7.5,bg:true});
-        if(STATS.stairHole){ TX(T,'(2) 1-3/4" x 11-7/8" LVL STAIR HEADER',(SG.X0+WD)/2,SG.YT+1.0,{align:'center',size:6.5,bg:true}); TX(T,'P2: 5-1/4" PSL COLUMN',BL-0.4,10.6,{align:'right',size:6.5,bg:true}); TX(T,'DBL. TRIMMER',SG.X0-0.6,18,{align:'center',size:6,bg:true,angle:90}); }
+        if(STATS.stairHole){ TX(T,'(2) 1-3/4" x 11-7/8" LVL STAIR HEADER',(SG.X0+WD)/2,SG.YT+1.0,{align:'center',size:6.5,bg:true}); TX(T,'P2: 5-1/4" PSL COLUMN',BL-0.4,10.6,{align:'right',size:6.5,bg:true}); TX(T,'GT: 2-PLY GIRDER TRUSS',SG.X0-0.6,18.6,{align:'center',size:6,bg:true,angle:90}); }
         TX(T,'DBL. TRIMMER',8.6,6,{align:'center',size:6,bg:true,angle:90});
-        TX(T,`${ft.toUpperCase()} @ ${STATS.joistOC||16}" O.C.`,4.3,6,{align:'center',size:6.5,bg:true,angle:90});
+        TX(T,`${ft.toUpperCase()} @ ${STATS.floorLayout?ftin(STATS.floorLayout.front/12):(STATS.joistOC||16)+'"'} O.C.`,4.3,6,{align:'center',size:6.5,bg:true,angle:90});
         // dimensions
         HD(T,0,WD,-1.6,ftin(WD)); HD(T,0,9.208,-0.8,ftin(9.208)+' TO TRIMMER'); if(STATS.stairHole) HD(T,0,BL,DP+1.4,ftin(BL)+' B1 (DINING WALL TO P2)');
         VD(T,0,12,-0.8,"12'-0\" TO CL B1"); VD(T,12,DP,-0.8,ftin(DP-12)+' REAR SPAN'); if(STATS.stairHole) VD(T,12,SG.YT,WD+0.9,ftin(SG.YT-12)+' TO STAIR HDR');
@@ -2921,7 +2928,9 @@ async function exportPdfSet(){
             ['T1','Roof truss (owner STL, asym. scissor)',String(STATS.trusses),`26'-0" span @ 24" o.c., 18" tails`,`Knee wall ${ftin(PLATE2F)} · rear wall ${ftin(PLATE2B)}`],
             ['B1','Flush beam (loft floor)','1','(3) 1-3/4" x 11-7/8" LVL',`Dining wall · P2${STATS.stairHole?'':' / right wall'}`],
             ...(STATS.stairHole?[['SH','Stair header','1','(2) 1-3/4" x 11-7/8" LVL','Hangers to double trimmer + right band'],['P2','Column','1','5-1/4" x 5-1/4" PSL','F3 pad, ABU base']]:[]),
-            ['FT','Loft floor trusses',String(tops.length),`${STATS.joistName||''} @ ${STATS.joistOC||16}" o.c.`,'Top-flange hangers to B1 · rims'],
+            ...(()=>{ const gt=tops.filter(m=>/girder truss/.test(m.label)).length, L=STATS.floorLayout;
+              return [['FT','Loft floor trusses',String(tops.length-gt),L?`${STATS.joistName||''}; even layout @ ${ftin(L.rear/12)} rear bay, ${ftin(L.front/12)} storage bay, ${ftin(L.jack/12)} jacks at stair (16" max)`:`${STATS.joistName||''} @ ${STATS.joistOC||16}" o.c.`,'Top-flange hangers to B1 / stair header · rims'],
+                ...(gt?[['GT','Girder floor truss at stair opening',`${gt} (1 pair)`,`2-ply ${STATS.joistName||''}, plies fastened per mfr.; vertical web at header hanger`,'Hanger to B1 at P2 · rear rim; carries stair header']]:[])]; })(),
             ...(pb?[['PB','Patio beam','1',`(${pb.plies}) ${pb.size} #2 SYP`,'Corner post · bedroom wall']]:[]),
             ...(pm?[['PM','Porch beam','1',`(${pm.plies}) ${pm.size} #2 SYP`,'6x6 posts']]:[]),
           ].map(r=>r.map(pt))}); }
