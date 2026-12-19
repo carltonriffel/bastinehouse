@@ -527,7 +527,7 @@ function makeWalls(){ layoutInterior(); return [
     return [{...base,id:'I12',name:'Bath front wall (shower & linen back)',from:IX.I4-T4/2,to:S.X0,top:PLATE1,ends:[1,0]},
             {...base,id:'I12b',name:'Bath front wall under stair (soffit)',from:S.X0,to:WD-T6,top:zs,ends:[0,1]}]; })(),
   ...(stairGeom().ext?[{id:'I13',name:'Stair-side wall (encloses column P2 under B1, electrical / water heater closet door)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:12.0-5.25*IN/2-0.3,to:IY.I7-T4/2,size:'2x6',base:0,top:PLATE1,pt:true,bearing:'floor',ends:[1,0],
-     openings:[{...door(UST_DOOR_C(),'2068',H1,'2068 elec. / water heater closet (under stair)'),fixed:true,shared:true,swing:-1,hinge:'hi'}]},
+     openings:[{...door(UST_DOOR_C(),'2068',H1,'2068 elec. / water heater closet (under stair)'),nonBearing:true,fixed:true,shared:true,swing:-1,hinge:'hi'}]},
     {id:'I14',name:'Under-stair closet wall (living-room side, top follows the stringer)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:UST_Y0(),to:12.0-5.25*IN/2-0.3,size:'2x6',base:0,top:UST_TOP,breaks:[],pt:true,bearing:'none',ends:[1,0],openings:[]}]:[]),
   {id:'I10',name:'Dining rear wall (bears the kitchen-side floor trusses)',layer:'l1int',lvl:0,axis:'x',at:12.208,from:T6,to:9.208-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(9.208-T4/2-1.5-(38/12)/2,'3668',H1,'3668 cased (18" wall to the living-room corner)')]},
   {id:'I11',name:'Dining / living wall',layer:'l1int',lvl:0,axis:'y',at:9.208,from:T6,to:12.208+T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(6.0,'7868',H1,'7868 cased')]},
@@ -574,7 +574,7 @@ const PB = {
   'GWB-12':{name:'1/2" gypsum board 4×12',cat:'Drywall',unit:'sheet',price:18.50,w:'P',sf:48},
   'OSB-716':{name:'7/16" OSB wall sheathing 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:15.75,w:'P'},
   'SUB-2332':{name:'23/32" T&G subfloor 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:39.50,w:'P'},
-  'RSH-716':{name:'7/16" radiant-barrier OSB roof deck 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:19.25,w:'P'},
+  'RSH-58':{name:'5/8" radiant-barrier OSB roof deck 4×8 (24/16 span rated)',cat:'Sheathing & Subfloor',unit:'sheet',price:27.50,w:'P'},
   'AB-12':{name:'1/2"×10" anchor bolt + 3×3 plate washer',cat:'Hardware & Fasteners',unit:'ea',price:2.95,w:'H'},
   'TAPCON':{name:'Tapcon 1/4" x 3-1/4" concrete screw, interior plates',cat:'Hardware & Fasteners',unit:'ea',price:0.47,w:'H'},
   'SEAL':{name:'5-1/2" sill sealer, 50\' roll',cat:'Hardware & Fasteners',unit:'roll',price:14.00,w:'N'},
@@ -658,7 +658,7 @@ let M, OPEN_REC, STATS;
 function add(m){ M.push(m); return m; }
 
 function pickHeader(w, op, availIn){
-  if(w.bearing==='none') return {type:'flat',sku:'SYP-'+w.size,label:`flat ${w.size} (non-bearing)`,depthIn:1.5,plies:1,ok:true,allow:null};
+  if(w.bearing==='none'||op.nonBearing) return {type:'flat',sku:'SYP-'+w.size,label:`flat ${w.size} (non-bearing)`,depthIn:1.5,plies:1,ok:true,allow:null};
   const table = HDR_SPAN[w.bearing]||HDR_SPAN['roof+floor'], span = op.w;
   const fits = Object.keys(HDR_DEPTH).filter(k=>HDR_DEPTH[k] <= availIn+0.01);
   const lvlFit = [11.875,9.25].find(d=>d<=availIn+0.01);
@@ -935,8 +935,8 @@ function genFauxRakesLand(layer,lvl,FG){ const P=FG.P, zt=FG.zt, out=OH, ys=YR+0
     const poly=[[xw,ys],[xo,ys],[xo,ye],[xw,ye]];
     for(const t of [[0,1,2],[0,2,3]]) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,y>=ye-1e-6?shedDeckTop(y)+0.02:zt(y)-0.7); }
     area+=out*(ye-ys)*sl; }
-  add({layer,lvl,cat:'Rake',sku:'RSH-716',mode:'area',area,label:`Faux 8/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
-  add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`Faux 8/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
+  add({layer,lvl,cat:'Rake',sku:'RSH-58',mode:'area',area,label:`Faux 8/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
+  add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`Faux 8/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
 }
 function genFauxRakes(layer,lvl){ const FG=fauxGeom(); if(FG.land) return genFauxRakesLand(layer,lvl,FG); P=FG.P, out=OH, ys=YR+0.3, RL=2, zt=FG.zt, sl=Math.hypot(1,P); let area=0, pos=[], spos=[];
   // Low loft: the 8/12 line reaches the rear shed roof before the rear wall, so the faux rake stops (boxed end) where its
@@ -966,8 +966,8 @@ function genFauxRakes(layer,lvl){ const FG=fauxGeom(); if(FG.land) return genFau
     const poly=[[xw,ys],[xo,ys],[xo,ye],[xr,ye],[xr,DP],[xw,DP]], tri=[[0,1,2],[0,2,5],[5,2,3],[5,3,4]];
     for(const t of tri) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,zt(y)-0.7); }
     area+=(out*(ye-ys)+RL*(ye-DP))*sl; }
-  add({layer,lvl,cat:'Rake',sku:'RSH-716',mode:'area',area,label:`Faux 8/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
-  add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`Faux 8/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
+  add({layer,lvl,cat:'Rake',sku:'RSH-58',mode:'area',area,label:`Faux 8/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
+  add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`Faux 8/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
 }
 function genTrusses(){
   const layer='trusses', lvl=3; let n=0;
@@ -1159,10 +1159,10 @@ function genEntryGable(layer,lvl,yE,posts){
   const triA=(A,B,C)=>{ const u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]], v=[C[0]-A[0],C[1]-A[1],C[2]-A[2]]; return 0.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]); };
   for(const sd of [-1,1]){ const P1=[Xc,yE-0.12,zR+0.01], P2=[Xc+sd*(HW+0.17),yE-0.12,zE-0.17*GP+0.01];
     const tris = atWall ? [[P1,P2,[Xc+sd*hw(yStop),yStop,deck(yStop)+1.5*IN+0.01]],[P1,[Xc+sd*hw(yStop),yStop,deck(yStop)+1.5*IN+0.01],[Xc,yStop,zR+0.01]]] : [[P1,P2,[Xc,yEnd,zR+0.01]]];
-    tris.forEach((t,k)=>{ const area=triA(...t); add({layer:'rsheath',lvl:1.1,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`${tag} · roof deck ${sd<0?'left':'right'}${tris.length>1?' '+(k+1):''} (${num(area,1)} sf)`,color:COL.roof,g:{t:'tri',pts:t}}); }); }
+    tris.forEach((t,k)=>{ const area=triA(...t); add({layer:'rsheath',lvl:1.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`${tag} · roof deck ${sd<0?'left':'right'}${tris.length>1?' '+(k+1):''} (${num(area,1)} sf)`,color:COL.roof,g:{t:'tri',pts:t}}); }); }
 }
 function genRoofSheath(){
-  const R=(label,a,b,w,lvl)=>{ const len=stickLen(a,b); const area=len*w; add({layer:'rsheath',lvl,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`${label} (${num(area)} sf)`,color:COL.roof,g:{t:'stick',a,b,w,d:0.04,op:0.85}}); return area; };
+  const R=(label,a,b,w,lvl)=>{ const len=stickLen(a,b); const area=len*w; add({layer:'rsheath',lvl,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`${label} (${num(area)} sf)`,color:COL.roof,g:{t:'stick',a,b,w,d:0.04,op:0.85}}); return area; };
   let a=0;
   a+=R('Roof deck · main rear slope 4/12',[15,DP+OH,tc(DP+OH)+0.03],[15,YR,RTC+0.03],WD+2*OH,3.1);
   a+=R('Roof deck · main front slope 8/12',[15,-OH,tc(-OH)+0.03],[15,YR,RTC+0.03],WD+2*OH,3.1);
@@ -1177,7 +1177,7 @@ function genRoofSheath(){
         :[[[P(gl,yb),P(gl,ya),P(e.Xc,e.yEnd)],'left'],[[P(gl,ya),P(e.Xc,ya),P(e.Xc,e.yEnd)],'left, behind the gable'],[[P(gr,yb),P(e.Xc,e.yEnd),P(gr,ya)],'right'],[[P(gr,ya),P(e.Xc,e.yEnd),P(e.Xc,ya)],'right, behind the gable']];
       for(const [t,nm] of tl){
         const u=[t[1][0]-t[0][0],t[1][1]-t[0][1],t[1][2]-t[0][2]], v=[t[2][0]-t[0][0],t[2][1]-t[0][1],t[2][2]-t[0][2]], ar=0.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);
-        add({layer:'rsheath',lvl:1.1,cat:'Roof deck',sku:'RSH-716',mode:'area',area:ar,label:`Roof deck · porch 3/12 beside the entry gable, ${nm} (${num(ar,1)} sf)`,color:COL.roof,g:{t:'tri',pts:t}}); a+=ar; } } }
+        add({layer:'rsheath',lvl:1.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area:ar,label:`Roof deck · porch 3/12 beside the entry gable, ${nm} (${num(ar,1)} sf)`,color:COL.roof,g:{t:'tri',pts:t}}); a+=ar; } } }
   STATS.roofArea=a;
 }
 
@@ -1330,7 +1330,7 @@ function genWrap(){ if(!state.wrap) return; const layer='wrap', lvl=1.1, G=wrapG
   if(hip) polys.push([[xE,yE],[0,DP],[0,Yf+W],[xE,yF]],[[xE,yF],[0,Yf+W],[0,yF]]); else polys.push([[xE,yE],[0,DP],[0,yF],[xE,yF]]);
   for(const Pg of polys) for(let q=1;q<Pg.length-1;q++){ const t=[Pg[0],Pg[q],Pg[q+1]]; for(const [x,y] of t) pos.push(x,y,zz(x,y)); area+=Math.abs((t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[2][0]-t[0][0])*(t[1][1]-t[0][1]))/2; }
   area*=Math.hypot(1,P); STATS.wrapArea=area;
-  add({layer,lvl,cat:'Roof deck',sku:'RSH-716',mode:'area',area,label:`Carport roof deck 7/16" (${num(area)} sf, 3/12, wraps the patio corner on a hip${hip?', hipped front end':''})`,color:COL.roof,g:{t:'mesh',pos}});
+  add({layer,lvl,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`Carport roof deck 5/8" (${num(area)} sf, 3/12, wraps the patio corner on a hip${hip?', hipped front end':''})`,color:COL.roof,g:{t:'mesh',pos}});
   STATS.wrap={clear:bb};
 }
 function genCarport(){ if(state.wrap) return; const C0=CARPORT(), n0=M.length; genCarport0(C0.rot?{...C0,x0:C0.cx-6,x1:C0.cx+6,y0:C0.cy-10,y1:C0.cy+10}:C0);
@@ -1348,7 +1348,7 @@ function genCarport0(C){ const layer='carport', lvl=0, xc=(C.x0+C.x1)/2, hw=(C.x
   for(let y=C.y0+1; y<C.y1; y+=4) add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:C.x1-C.x0,label:'Carport rafter tie 2x6 @ 48" (resists thrust)',color:COL.joist,g:{t:'box',c:[xc,y+0.07,bt+2.75*IN],s:[C.x1-C.x0,1.5*IN,5.5*IN]}});
   for(const sd of [-1,1]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:C.y1-C.y0+2*ov,label:'Carport sub-fascia',color:COL.rafter,g:{t:'box',c:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+0.15],s:[1.5*IN,C.y1-C.y0+2*ov,5.5*IN]}});
   const sl=(hw+ov)*Math.hypot(1,C.P), L=C.y1-C.y0+2*ov; STATS.carportArea=2*sl*L; STATS.carportRafters=n;
-  for(const sd of [-1,1]) add({layer,lvl,cat:'Roof deck',sku:'RSH-716',mode:'area',area:sl*L,label:`Carport roof deck 7/16" (${num(sl*L)} sf)`,color:COL.roof,g:{t:'stick',a:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+R6+0.03],b:[xc,(C.y0+C.y1)/2,rz(xc)+R6+0.03],w:L,d:0.04,op:0.55}});
+  for(const sd of [-1,1]) add({layer,lvl,cat:'Roof deck',sku:'RSH-58',mode:'area',area:sl*L,label:`Carport roof deck 5/8" (${num(sl*L)} sf)`,color:COL.roof,g:{t:'stick',a:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+R6+0.03],b:[xc,(C.y0+C.y1)/2,rz(xc)+R6+0.03],w:L,d:0.04,op:0.55}});
 }
 function genHardware(){
   const layer='hardware', H=(sku,qty,label)=>{ if(qty>0) add({layer,lvl:0,cat:'Hardware',sku,mode:'ea',qty:Math.ceil(qty),label}); };
@@ -1368,7 +1368,6 @@ function genHardware(){
   H('CAP6',STATS.posts,'Post caps');
   H('STC',STATS.trussClips,'Partition-to-truss clips / nailer fasteners at loft walls');
   H('MSTA36',(2*WD+2*DP)/4,'Floor-to-floor straps @ 48" (load path)');
-  H('HCLIP',(STATS.roofArea/32)*1.08*2,'H-clips between trusses');
   H('ADH',(STATS.floorArea/32)*1.08/2,'Subfloor adhesive, 1 tube / 2 sheets');
   const pcs = M.filter(m=>m.mode!=='none'&&m.mode!=='ea'&&m.mode!=='area').length;
   H('N16',pcs/300,'Framing nails');
@@ -1645,7 +1644,7 @@ function buildChecks(){
     ['ok','Continuous load path','H2.5A at every truss and rafter bearing; MSTA36 straps across the floor @ 48".'],
     ['ok','#2 Southern Yellow Pine framing','Regional species; every piece cut from standard 8\'–20\' stock.'],
     ['ok','2x6 exterior walls, insulated 2-ply headers','Matches the 6-1/2" exterior wall note on A-1. California corners and backers counted.'],
-    ['ok','7/16" radiant-barrier OSB roof deck with H-clips','Cuts attic heat gain in the cooling-dominated Southeast.'],
+    ['ok','5/8" radiant-barrier OSB roof deck on trusses and rafters @ 24" o.c.','Stiffer deck at 24" spacing (no H-clips needed); radiant barrier cuts attic heat gain in the cooling-dominated Southeast.'],
     ['ok','23/32" T&G subfloor, glued and screwed','Long edge across joists, staggered 4\'.'],
     ['ok','Fire blocking in gable walls over 10\'','Mid-height row in the raked loft walls (R602.8).'],
     ['info','Termite protection not priced','Consider borate-treated framing or a soil treatment for the slab.'],
