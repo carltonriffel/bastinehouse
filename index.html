@@ -526,9 +526,9 @@ function makeWalls(){ layoutInterior(); return [
     const zAt=y=>S.HL+(y-S.YL)/S.tU*S.rh, deep=11.25*IN/Math.cos(Math.atan(S.rh/S.tU))-0.3, zs=Math.floor((zAt(IY.I7+T4/2)-deep)*12)/12;   // wall under the stair stops below the stringers (soffit over the shower front)
     return [{...base,id:'I12',name:'Bath front wall (shower & linen back)',from:IX.I4-T4/2,to:S.X0,top:PLATE1,ends:[1,0]},
             {...base,id:'I12b',name:'Bath front wall under stair (soffit)',from:S.X0,to:WD-T6,top:zs,ends:[0,1]}]; })(),
-  ...(stairGeom().ext?[{id:'I13',name:'Stair-side wall (encloses column P2 under B1, electrical / water heater closet door)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:12.0-5.25*IN/2-0.3,to:IY.I7-T4/2,size:'2x6',base:0,top:PLATE1,pt:true,bearing:'floor',ends:[1,0],
+  ...(stairGeom().ext?[{id:'I13',name:'Stair-side wall (encloses column P2 under B1, electrical / water heater closet door)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:BEAM_FACE(),to:IY.I7-T4/2,size:'2x6',base:0,top:PLATE1,pt:true,bearing:'floor',ends:[1,0],
      openings:[{...door(UST_DOOR_C(),'2068',H1,'2068 elec. / water heater closet (under stair)'),nonBearing:true,fixed:true,shared:true,swing:-1,hinge:'hi'}]},
-    {id:'I14',name:'Under-stair closet wall (living-room side, top follows the stringer)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:UST_Y0(),to:12.0-5.25*IN/2-0.3,size:'2x6',base:0,top:UST_TOP,breaks:[],pt:true,bearing:'none',ends:[1,0],openings:[]}]:[]),
+    {id:'I14',name:'Under-stair closet wall (living-room side, top follows the stringer)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:UST_Y0(),to:BEAM_FACE(),size:'2x6',base:0,top:UST_TOP,breaks:[],pt:true,bearing:'none',ends:[1,0],openings:[]}]:[]),
   {id:'I10',name:'Dining rear wall (bears the kitchen-side floor trusses)',layer:'l1int',lvl:0,axis:'x',at:12.208,from:T6,to:9.208-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(9.208-T4/2-1.5-(38/12)/2,'3668',H1,'3668 cased (18" wall to the living-room corner)')]},
   {id:'I11',name:'Dining / living wall',layer:'l1int',lvl:0,axis:'y',at:9.208,from:T6,to:12.208+T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(6.0,'7868',H1,'7868 cased')]},
   // ---- 2nd floor ----
