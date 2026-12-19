@@ -576,7 +576,7 @@ const PB = {
   'SUB-2332':{name:'23/32" T&G subfloor 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:39.50,w:'P'},
   'RSH-716':{name:'7/16" radiant-barrier OSB roof deck 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:19.25,w:'P'},
   'AB-12':{name:'1/2"×10" anchor bolt + 3×3 plate washer',cat:'Hardware & Fasteners',unit:'ea',price:2.95,w:'H'},
-  'PIN':{name:'Powder-actuated pin, interior plates',cat:'Hardware & Fasteners',unit:'ea',price:0.40,w:'H'},
+  'TAPCON':{name:'Tapcon 1/4" x 3-1/4" concrete screw, interior plates',cat:'Hardware & Fasteners',unit:'ea',price:0.47,w:'H'},
   'SEAL':{name:'5-1/2" sill sealer, 50\' roll',cat:'Hardware & Fasteners',unit:'roll',price:14.00,w:'N'},
   'H25A':{name:'H2.5A hurricane tie',cat:'Hardware & Fasteners',unit:'ea',price:1.15,w:'H'},
   'LUS26':{name:'LUS26 rafter hanger',cat:'Hardware & Fasteners',unit:'ea',price:1.55,w:'H'},
@@ -1353,9 +1353,9 @@ function genCarport0(C){ const layer='carport', lvl=0, xc=(C.x0+C.x1)/2, hw=(C.x
 function genHardware(){
   const layer='hardware', H=(sku,qty,label)=>{ if(qty>0) add({layer,lvl:0,cat:'Hardware',sku,mode:'ea',qty:Math.ceil(qty),label}); };
   let ab=0, extLF=0, pins=0;
-  for(const w of WALLS){ if(!w.pt) continue; const L=w.to-w.from; if(w.ext){ ab+=Math.ceil(L/6)+1; extLF+=L; } else pins+=Math.ceil(L/2.5)+2; }
+  for(const w of WALLS){ if(!w.pt) continue; const L=w.to-w.from; if(w.ext){ ab+=Math.ceil(L/6)+1; extLF+=L; } else pins+=Math.ceil(L/2)+2; }
   H('AB-12',ab,'Anchor bolts @ 6\' o.c., ≤12" from plate ends');
-  H('PIN',pins,'Interior plate pins');
+  H('TAPCON',pins,'Interior plate Tapcon screws @ 24" o.c., 6" from plate ends');
   H('SEAL',Math.ceil(extLF/50),'Sill sealer under exterior PT plates');
   const ties = 2*(STATS.trusses+STATS.shedRafters+STATS.porchRafters);
   H('H25A',ties,'Uplift tie at each truss/rafter bearing');
@@ -2763,7 +2763,7 @@ async function exportPdfSet(){
         doc.setFillColor(0,0,0); doc.circle(X(-0.35),Y(-0.75),2.2,'F'); doc.circle(X(0.35),Y(-0.75),2.2,'F');
         doc.setLineWidth(0.8); doc.rect(X(-3.5/24),Y(1.5/12),3.5/12*s,1.5/12*s); doc.rect(X(-3.5/24),Y(1.5/12+1.6),3.5/12*s,1.6*s);
         lead(X(0.1),Y(1.0),X(0.9),Y(1.5),'2x4 BEARING WALL');
-        lead(X(0.1),Y(0.06),X(0.9),Y(0.8),'2x4 PT BOTTOM PLATE, PAF OR 1/2" A.B. @ 6\'-0" O.C.');
+        lead(X(0.1),Y(0.06),X(0.9),Y(0.8),'2x4 PT BOTTOM PLATE, 1/4" x 3-1/4" TAPCON @ 24" O.C.');
         lead(X(0.35),Y(-0.75),X(1.2),Y(-1.2),'(2) #4 CONT. (F4)');
         lead(X(-1.9),Y(-0.17),X(-2.4),Y(0.6),'4" SLAB, VAPOR RETARDER, AGG. BASE');
         doc.setFontSize(6.6); doc.text('24"',X(0),Y(-1.13),{align:'center'}); doc.text('12"',X(-1.0),Y(-0.6),{align:'center',angle:90}); });
