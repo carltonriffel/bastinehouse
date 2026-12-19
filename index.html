@@ -628,7 +628,7 @@ const state = {
   trussStl:(()=>{ try{ return localStorage.getItem('bastine.trussstl')!=='0'; }catch(e){ return true; } })(),
   heelUp:(()=>{ try{ return localStorage.getItem('bastine.heelup')!=='0'; }catch(e){ return true; } })(),
   loftLow:(()=>{ try{ return localStorage.getItem('bastine.loftlow')!=='0'; }catch(e){ return true; } })(),
-  extOC:16, joist:'ft', porchPosts:4, patioPosts:1, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
+  extOC:16, joist:'ft', porchPosts:4, patioPosts:1, bedClear:37-26-5.5/12-1/12, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
   layers:Object.fromEntries(LAYERS.map(l=>[l.id,{vis:l.vis,inc:l.inc!==false}])),
@@ -3945,7 +3945,7 @@ function framingSection(){
     ${UI.row('2nd floor',sel('o-j',[['ft','12" floor truss @ 16"'],['ft16','16" floor truss @ 16"'],['ij','11-7/8" I-joist @ 16"'],['syp','2x12 SYP @ 16"']]))}
     ${UI.row('Headers',sel('o-h',[['auto','Built-up, sized by span'],['std','Built-up, deepest fit'],['lvl','LVL']]))}
     ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
-    ${UI.row('Bedroom',o('o-bd',[['11',"11'"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
+    ${UI.row('Bedroom',o('o-bd',[[String(37-26-5.5/12-1/12),"10'-5½\" (37' overall)"],['11',"11'"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
     ${UI.row('Trusses',o('o-truss',[['1','Owner STL · 24" o.c.','Common truss from the supplied STL at 24" o.c.; stick-framed gable ends; 10" front knee wall so the loft bath takes a 6\'-4" door'],['0','Parametric · 24" o.c.','The model\'s own scissor truss (heel and loft options below)']],state.trussStl?'1':'0'))}
     ${state.trussStl?`<div class="prow"><span class="pl">Truss profile</span><div class="acts"><button class="btn" id="b-dxf">Export DXF</button></div></div>`:''}
