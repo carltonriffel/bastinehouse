@@ -2032,7 +2032,6 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
     for(let x=x0,i=0; x<x1-0.05; x+=bw+gap,i++){ const ww=Math.min(bw,x1-x); const b=new THREE.Mesh(boxGeo,i%3===1?FM.deck2:FM.deck); b.scale.set(ww,0.09,y1-y0+0.1); b.position.copy(toV([x+ww/2,(y0+y1)/2-0.05,top-0.045])); b.receiveShadow=b.castShadow=true; finGroup.add(b); }
     for(const [cx,cy,sx,sy] of [[(x0+x1)/2,y0-0.06,x1-x0+0.2,0.12],[x0-0.06,(y0+y1)/2,0.12,y1-y0],[x1+0.06,(y0+y1)/2,0.12,y1-y0]]){ const sk=new THREE.Mesh(boxGeo,FM.trim); sk.scale.set(sx,0.75,sy); sk.position.copy(toV([cx,cy,top-0.38])); sk.castShadow=true; finGroup.add(sk); } }
   // ridge cap over the main roof (where the two main decks meet)
-  addCorbels();
   const mains=M.filter(m=>m.layer==='rsheath'&&m.g?.t==='stick'&&/main (rear|front) slope/.test(m.label)); if(mains.length===2){ const r=toV(mains[0].g.b), cap=new THREE.Mesh(boxGeo,(state.finStyle||'shingle')==='shingle'?FM.capS:FM.seam); cap.scale.set(mains[0].g.w+0.1,0.14,1.0); cap.position.set(r.x,r.y+0.16,r.z); cap.castShadow=true; finGroup.add(cap); }
 }
 function applyFinish(){ const on=!!state.finish; if(on) finEnv();
