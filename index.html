@@ -2292,7 +2292,7 @@ function renderPlan(opts={}){
     if(ul>0.35) lab(mx,my,label,sz,col,{prio:inner?3:2,rot:vert,drop:inner,cands}); };
   const chain=(stops,fixed,axis,n,col)=>{ const st=[...new Set(stops.map(v=>+v.toFixed(4)))].sort((a,b)=>a-b);
     for(let i=0;i<st.length-1;i++){ const a=axis==='x'?[st[i],fixed]:[fixed,st[i]], b=axis==='x'?[st[i+1],fixed]:[fixed,st[i+1]]; dim(a,b,n,ftin(st[i+1]-st[i]),col); } };
-  const cls=id=>(wallById(id)?.openings||[]).map(o=>o.c);
+  const cls=id=>(wallById(id)?.openings||[]).flatMap(o=>[o.c-o.w/2,o.c+o.w/2]);
   if(lvl===1){
     chain([0,...cls('W1'),WD],0,'x',[0,-1.3],C.dim); dim([0,0],[WD,0],[0,-11.2],ftin(WD),C.dim);
     chain([0,14.5,...cls('B2'),WD],BK,'x',[0,1.4],C.dim); dim([0,BK],[WD,BK],[0,3.0],ftin(WD),C.dim);
@@ -2307,7 +2307,7 @@ function renderPlan(opts={}){
   // interior strings, face to face (walls crossed by a line through the plan)
   if(DIMS){
     const across=(dir,c)=>{ const ws=walls.filter(w=>w.axis===(dir==='h'?'y':'x') && c>=w.from-0.01 && c<=w.to+0.01).sort((a,b)=>a.at-b.at);
-      const faces=ws.map(w=>{ const half=(w.size==='2x6'?T6:T4)/2, outer=w.ext&&w.sheath?w.sheath.side:0; const lo=fin?(outer===-1?SHEATH_T:DW):0, hi=fin?(outer===1?SHEATH_T:DW):0; return [w.at-half-lo,w.at+half+hi]; });
+      const faces=ws.map(w=>{ const half=(w.size==='2x6'?T6:T4)/2, outer=w.ext&&w.sheath?w.sheath.side:0; return [w.at-half,w.at+half]; });
       for(let i=0;i<faces.length-1;i++){ const a=faces[i][1], b=faces[i+1][0]; if(b-a<0.4) continue; const A=dir==='h'?[a,c]:[c,a], B=dir==='h'?[b,c]:[c,b]; dim(A,B,[0,0],ftin(b-a),C.idim,0.44); }
       };
     if(lvl===1){ across('h',24.9); across('h',1.6); across('v',17.8); across('v',29.1); }
@@ -2329,7 +2329,7 @@ function renderPlan(opts={}){
   psvg.setAttribute('viewBox',`${planVB.x} ${planVB.y} ${planVB.w} ${planVB.h}`);
   psvg.setAttribute('preserveAspectRatio','xMidYMid meet');
   psvg.innerHTML=`<g font-family="IBM Plex Mono,ui-monospace,monospace">${o.join('')}</g><g id="pmeas"></g>`; if(typeof pmDraw==='function') pmDraw();
-  ptag.innerHTML=`<b>${lvl===1?'1st':'2nd'} floor plan · synced to the 3D model</b>${fin?'Walls drawn with 1/2" drywall (blue) and 7/16" sheathing (tan); room and interior dims to finished faces.':'Framing only; room and interior dims to stud faces.'} Exterior strings run to opening centerlines and face of stud. Grey "dwg" values are the A-${lvl} labels, orange where they disagree by more than 1/2".`;
+  ptag.innerHTML=`<b>${lvl===1?'1st':'2nd'} floor plan · synced to the 3D model</b>${fin?'Walls drawn with 1/2" drywall (blue) and 7/16" sheathing (tan); room sizes to finished faces.':'Framing only; room sizes to stud faces.'} Dimension strings are edge to edge of framing: interior strings stud face to stud face, exterior strings to the outside face of framing and rough-opening edges. Grey "dwg" values are the A-${lvl} labels, orange where they disagree by more than 1/2".`;
 }
 // pan & zoom
 let pDrag=null;
@@ -2683,14 +2683,15 @@ async function exportPdfSet(){
           const tg=tag.split('/'), ty=Math.min(P[1]+2.5,lastY-8); doc.setFontSize(6); tg.forEach((t,k)=>doc.text(pt(k?t:`${ftin(v)}  ${t}`),P[0]+out*6+(k?out*34:0),ty-k*8,{align:out<0?'right':'left'})); lastY=ty-(tg.length-1)*8; }
         doc.setFontSize(6.5); doc.setFont('helvetica','bold'); doc.text(pt(title),A[0],A[1]+14,{align:'center'}); doc.setFont('helvetica','normal'); };
       const IW=WALLS.filter(w=>w.lvl===0&&!w.ext&&!/^B/.test(w.id));
-      const wX=IW.filter(w=>w.axis==='y').map(w=>[w.at,w.id]), wY=IW.filter(w=>w.axis==='x').map(w=>[w.at,w.id]);
-      for(const [X,Y,col] of pads) if(col){ wX.push([X,'F3']); wY.push([Y,'F3']); }
+      const nf=(c,t,ref)=>c-(c>ref?1:-1)*t/2, wt=w=>w.size==='2x6'?T6:T4;
+      const wX=IW.filter(w=>w.axis==='y').map(w=>[nf(w.at,wt(w),OL),w.id]), wY=IW.filter(w=>w.axis==='x').map(w=>[nf(w.at,wt(w),0),w.id]);
+      for(const [X,Y,col] of pads) if(col){ wX.push([nf(X,2.5,OL),'F3']); wY.push([nf(Y,2.5,0),'F3']); }
       const wF=(tag,axis)=>{ const id=tag.split('/')[0]; if(id==='F3') return null; const w=IW.find(w=>w.id===id); return w?(axis==='h'?w.from:(w.from+w.to)/2):null; };
       const pF=(tag,k)=>{ const p=PB.find(q=>q[6]===tag.split('/')[0]); return p?p[k]:null; };
-      ordH(wX,-11.6,'INTERIOR WALLS & F3 PAD: TO CENTERLINE, FROM LEFT WALL (OUTSIDE FACE)',t=>wF(t,'h'));
-      ordH(PB.map(p=>[p[4],p[6]]),-16.4,'PLUMBING STUB-OUTS: TO CL OF STUB, FROM LEFT WALL (OUTSIDE FACE)',t=>pF(t,5));
-      ordV(wY,-1,'WALLS: FROM FRONT',t=>wF(t,'v'));
-      ordV(PB.map(p=>[p[5],p[6]]),1,'STUBS: FROM FRONT',t=>pF(t,4));
+      ordH(wX,-11.6,'INTERIOR WALLS & F3 PAD: OUTSIDE FACE OF LEFT WALL TO NEAR FACE OF STUD / PAD EDGE',t=>wF(t,'h'));
+      ordH(PB.map(p=>[p[4],p[6]]),-16.4,'PLUMBING STUB-OUTS: OUTSIDE FACE OF LEFT WALL TO CENTER OF PIPE',t=>pF(t,5));
+      ordV(wY,-1,'WALLS: FRONT FACE TO NEAR FACE',t=>wF(t,'v'));
+      ordV(PB.map(p=>[p[5],p[6]]),1,'STUBS: FRONT FACE TO PIPE',t=>pF(t,4));
       // wall tags on the plan so the strings can be read against it
       doc.setFontSize(5.5); for(const w of IW){ const m=(w.from+w.to)/2, [px,py]=w.axis==='y'?T(w.at,m):T(m,w.at); doc.setFillColor(255,255,255); doc.rect(px-7,py-5,14,7,'F'); doc.text(w.id,px,py,{align:'center'}); }
       const dl=X=>state.mirror?WD-X:X;   // as drawn: measured from the wall on the left of the plan
@@ -2724,7 +2725,7 @@ async function exportPdfSet(){
       head('PLUMBING STUB-OUTS',mx+12,fy+16,10);
       doc.autoTable({startY:fy+22,theme:'grid',margin:{left:mx+12,right:PW-rx,bottom:20},tableWidth:rx-mx-12,styles:{fontSize:6.2,cellPadding:1.4,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},
         head:[['Mark','Fixture','Pipe','From left wall*','From front wall*','Note']],body:PB.map(([m,f,pp,nt,X,Y])=>[m,f,pp,ftin(dl(X)),ftin(Y),nt].map(pt)),columnStyles:{0:{cellWidth:24,fontStyle:'bold'},1:{cellWidth:110},2:{cellWidth:80},3:{cellWidth:46},4:{cellWidth:46}}});
-      doc.setFontSize(6.5); doc.text(pt('* To centerline of the stub, from the outside face of framing, left wall as drawn. Confirm fixture models and rough-in sheets before the pour.'),mx+12,lastY()+10,{maxWidth:rx-mx-12});
+      doc.setFontSize(6.5); doc.text(pt('* From the outside face of framing (left wall as drawn / front wall) to the center of the pipe. Confirm fixture models and rough-in sheets before the pour.'),mx+12,lastY()+10,{maxWidth:rx-mx-12});
     }
 
     // ---- foundation & site details (same sheet, right half) ----
@@ -2804,7 +2805,7 @@ async function exportPdfSet(){
       head('LEGEND',lx,ly,10); ly+=12; doc.setFontSize(8);
       const sw=(c,txt)=>{ doc.setFillColor(...c); doc.rect(lx,ly-7,22,8,'F'); doc.text(pt(txt),lx+30,ly); ly+=14; };
       sw([61,61,61],'Stud core (2x6 exterior, 2x4 interior)'); sw([185,185,185],'1/2" drywall'); sw([138,138,138],'7/16" OSB sheathing');
-      ly+=6; for(const l of doc.splitTextToSize(pt('W# / D# tags refer to the window & door schedule (A4.0). Exterior strings run to opening centerlines and face of stud. Room sizes and interior strings are to finished faces (1/2" drywall).'),TBX-lx-16)){ doc.text(l,lx,ly); ly+=10; }
+      ly+=6; for(const l of doc.splitTextToSize(pt('W# / D# tags refer to the window & door schedule (A4.0). All dimension strings are edge to edge of framing: exterior strings to the outside face of framing and the rough-opening edges, interior strings face of stud to face of stud. Room sizes are to finished faces (1/2" drywall).'),TBX-lx-16)){ doc.text(l,lx,ly); ly+=10; }
       ly+=10; head('ROOM SIZES (FINISHED)',lx,ly,10); ly+=6;
       const rows=ROOMS.filter(r=>r.lvl===lvl).map(r=>{ const b=roomBox(r,r.raw?'raw':'fin'); return [r.name,`${ftin(b.w)} × ${ftin(b.d)}`]; });
       doc.autoTable({startY:ly,theme:'grid',margin:{left:lx,right:PW-TBX+16},tableWidth:TBX-lx-16,styles:{fontSize:9.5,cellPadding:2.5,lineColor:[0,0,0],lineWidth:0.4,textColor:0},headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:'bold'},head:[['Room','Size']],body:rows.map(r=>r.map(pt))});
@@ -2945,8 +2946,8 @@ async function exportPdfSet(){
         if(I10) NOTE(T,'WALL I10 BELOW (FT2B BEAR HERE)',(I10.from+I10.to)/2,I10.at+0.75,{align:'center'});
         NOTE(T,'BAND ON WALL I11 (FT2A BEAR)',9.75,6.0,{align:'center',angle:90}); NOTE(T,'EXT. WALL (FT2A BEAR)',-0.6,6.0,{align:'center',angle:90});
         // dimensions
-        HD(T,0,WD,-1.6,ftin(WD)); HD(T,0,9.208,-0.8,ftin(9.208)+' TO CL WALL I11'); if(STATS.stairHole) HD(T,B1S,BL,DP+1.4,ftin(BL-B1S)+' B1');
-        VD(T,0,12,-1.5,"12'-0\" TO B1"); VD(T,12,DP,-1.5,ftin(DP-12)+' REAR SPAN'); if(STATS.stairHole) VD(T,12,SG.YT,WD+0.9,ftin(SG.YT-12)+' TO SH');
+        HD(T,0,WD,-1.6,ftin(WD)); HD(T,0,9.208-T4/2,-0.8,ftin(9.208-T4/2)+' TO FACE OF WALL I11'); if(STATS.stairHole) HD(T,B1S,BL,DP+1.4,ftin(BL-B1S)+' B1');
+        { const bf=BEAM_FACE(), br=bf+(STATS.b1Plies||3)*1.75*IN; VD(T,0,bf,-1.5,ftin(bf)+' TO FACE OF B1'); VD(T,br,DP,-1.5,ftin(DP-br)+' B1 TO OUTSIDE FACE'); if(STATS.stairHole) VD(T,br,SG.YT,WD+0.9,ftin(SG.YT-br)+' B1 TO SH'); }
         drawTitle('Loft floor framing plan','3/8" = 1\'-0"',DX+40,DY+70+(ymax+2.5)*s,1); }
       // ---- roof framing ----
       { const ymax=BK+4.2, ox=DX+DW/2+20, T=mk(ox,DY+70,ymax), TXS=trussXs(), yC=BK+OH+1.0;
