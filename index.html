@@ -442,8 +442,8 @@ const tc = Y => Y >= YR ? RTC - (Y-YR)*PB_ : RTC - (YR-Y)*PF_;
 // underside of the scissor bottom chord: level over each bearing plate, sloping from the inside face of the wall to the peak
 const bc = Y => Y <= YR ? PLATE2F + Math.max(0,Y-T6)*(RBC-PLATE2F)/(YR-T6) : PLATE2B + Math.max(0,(DP-T6)-Y)*(RBC-PLATE2B)/((DP-T6)-YR);
 const pitchAt = Y => Y>=YR ? PB_ : PF_;
-// Dropped gable: rake-wall plate sits one 2x4 lookout (plumb) below the roof plane so ladder lookouts pass over it
-const rakeTop = Y => tc(Y) - plumb(3.5/12, pitchAt(Y));
+// Gable: rake-wall plate sits one 2x6 end rafter (plumb) below the roof plane; the end rafter sits on it and carries the ladder overhang
+const rakeTop = Y => tc(Y) - plumb(5.5/12, pitchAt(Y));
 const OH = 1.5;                                // 18" eave and rake overhang (main roof, rear shed, carport)
 const SHED_P = 3/12;                           // front porch roof (ledger height fixed at the wall; steeper pitch drops the front eave)
 const REAR_P = 3/12;                           // rear shed roof over the bedroom and covered patio
@@ -1011,12 +1011,14 @@ function genTrusses(){
   }
   STATS.trusses=n; STATS.trussOC=24;
   genFauxRakes(layer,lvl);
-  // rake ladders + fly rafters (18" gable overhang)
-  for(const [xf,xin] of [[-OH+0.75*IN,trussXs()[0]-0.75*IN],[WD+OH-0.75*IN,WD-trussXs()[0]+0.75*IN]]){
-    for(const [y0] of [[-OH],[DP+OH]]){ const pc=y0<YR?PF_:PB_, a=[xf,y0,tc(y0)-plumb(2.75/12,pc)], b=[xf,YR,RTC-plumb(2.75/12,pc)];
-      add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'piece',len:stickLen(a,b),label:'Fly rafter (gable overhang)',color:COL.rafter,g:{t:'stick',a,b,w:1.5*IN,d:5.5*IN}});
-      const dir = y0<YR?1:-1; for(let y=y0+dir*0.6; dir>0? y<YR-0.3 : y>YR+0.3; y+=dir*2){ const xc=(xf+xin)/2, len=Math.abs(xin-xf);
-        add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len,label:'Rake ladder lookout @ 24" (over dropped gable plate, into first truss)',color:COL.rafter,g:{t:'box',c:[xc,y,tc(y)-plumb(1.75/12,pitchAt(y))],s:[len,1.5*IN,3.5*IN]}}); } }
+  // gable end rafters on the rake walls + ladder overhang (2x6 blocks @ 24" to an 18" fly rafter)
+  for(const [xe,xf] of [[0.75*IN,-OH+0.75*IN],[WD-0.75*IN,WD+OH-0.75*IN]]){
+    for(const [y0] of [[-OH],[DP+OH]]){ const pc=y0<YR?PF_:PB_, at=x=>[[x,y0,tc(y0)-plumb(2.75/12,pc)],[x,YR,RTC-plumb(2.75/12,pc)]];
+      const [ea,eb]=at(xe), [fa,fb]=at(xf);
+      add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'piece',len:stickLen(ea,eb),label:`Gable end rafter ${y0<YR?'8/12 front':'4/12 rear'} (on the rake wall plate, flush with the truss top chords)`,color:COL.rafter,g:{t:'stick',a:ea,b:eb,w:1.5*IN,d:5.5*IN}});
+      add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'piece',len:stickLen(fa,fb),label:'Fly rafter (gable overhang)',color:COL.rafter,g:{t:'stick',a:fa,b:fb,w:1.5*IN,d:5.5*IN}});
+      const dir = y0<YR?1:-1; for(let y=y0+dir*0.6; dir>0? y<YR-0.3 : y>YR+0.3; y+=dir*2){ const x0=Math.min(xe,xf)+0.75*IN, x1=Math.max(xe,xf)-0.75*IN, len=x1-x0;
+        add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'lf',len,label:'Rake ladder block @ 24" (gable end rafter to fly rafter)',color:COL.rafter,g:{t:'box',c:[(x0+x1)/2,y,tc(y)-plumb(2.75/12,pitchAt(y))],s:[len,1.5*IN,5.5*IN]}}); } }
   }
   // sub-fascia & vented eave blocking
   for(const y of [-OH, DP+OH]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:WD+2*OH,label:'Sub-fascia (main eave)',color:COL.rafter,g:{t:'box',c:[WD/2,y,tc(y)-0.24],s:[WD+2*OH,1.5*IN,5.5*IN]}});
@@ -1608,7 +1610,7 @@ function buildChecks(){
     push('Truss bearing','ok',state.trussStl?`Owner STL heels: ${num(HEEL_F*12,1)}" front, ${num(HEEL_R*12,1)}" rear`:HEEL_UP>0?'Raised heels (+6")':'Standard heels match the roof planes',HEEL_UP>0?`Top chords sit 6" above a standard heel at both bearings: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12), with a 2x4 end vertical at the outside face and 2x10 vented blocking. Room for full-depth insulation over the plates; the roof and ridge rise 6".`:`Top-chord bottom edge meets the plate at the outside face: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (8/12) for 2x4 chords. Ridge, knee-wall height and rake-wall plates are all derived from these.`);
     push('Truss bearing','ok','Uplift: H2.5A at every bearing',`${STATS.trusses*2} ties, one per truss end, on the inside face of the plate (shown in steel grey). Vented 2x4 blocking sits on the inside edge of the plate between trusses, below the sheathing.`);
     push('Truss bearing',inl?'ok':'info',inl?'In-line framing':'Trusses vs. stud layout',inl?`Exterior studs at ${toc}" o.c. land directly under every truss.`:`Trusses are at ${toc}" o.c. and studs at ${state.extOC}", so the trusses don't all land over studs. A double top plate covers this (IRC R602.3.2); match the stud spacing to the trusses for in-line framing.`);
-    push('Truss bearing','ok','Dropped gable with ladder overhang',`Gable rake walls sit one lookout depth (${num(plumb(3.5,PF_),2)}" front, ${num(plumb(3.5,PB_),2)}" rear, plumb) below the roof plane. 2x4 lookouts @ 24" bear on the rake plate and run back into the first truss, 2' in.`);
+    push('Truss bearing','ok','Gable end rafters with ladder overhang',`Each gable rake wall carries a 2x6 end rafter (8/12 front, 4/12 rear) on its raked top plate, flush with the truss top chords, so the roof deck is nailed at the wall line. The plate sits one rafter depth (${num(plumb(5.5,PF_),2)}" front, ${num(plumb(5.5,PB_),2)}" rear, plumb) below the roof plane. The 18" rake is a ladder: 2x6 blocks @ 24" from the end rafter to a 2x6 fly rafter. The first truss is 2' in.`);
     push('Truss bearing','ok','Loft partitions tied to trusses',`Walls crossing the trusses get STC clips (slotted, so the truss can deflect); walls running between trusses get flat 2x4 nailers @ 24". Wall tops follow the bottom-chord slope.`);
     push('Truss bearing','info','Truss design by manufacturer',`Bearing widths, heel heights and uplift values above should match the sealed truss drawings; the uplift tie may change if the design reactions exceed H2.5A capacity.`); }
   const allowJ={syp:17.0, ij:19.0, ft:22.0, ft16:26.0}[state.joist];   // open-web trusses @ 16" o.c.
@@ -2955,12 +2957,12 @@ async function exportPdfSet(){
         RC(T,-OH,-OH,WD+OH,DP+OH,null,1.2); L(T,[0,0],[WD,0],0.4,[6,3]); L(T,[0,DP],[WD,DP],0.4,[6,3]); L(T,[0,0],[0,DP],0.4,[6,3]); L(T,[WD,0],[WD,DP],0.4,[6,3]);
         for(const X of TXS) OUT(T,X-RW/2,-OH,X+RW/2,DP+OH,0.45,250);
         L(T,[-OH,YR],[WD+OH,YR],0.6,[10,3,2,3]); TX(T,'PEAK',WD+OH+0.3,YR,{size:6.5});
-        for(const [xf,xin] of [[-OH,TXS[0]],[WD+OH,TXS[TXS.length-1]]]) for(let y=-OH+0.6; y<DP+OH; y+=2) STK(T,[xf,y],[xin,y],RW*2.33,0.3);
+        for(const [xf,xin] of [[-OH,0],[WD+OH,WD]]){ for(let y=-OH+0.6; y<DP+OH; y+=2) STK(T,[xf,y],[xin,y],RW,0.3); OUT(T,Math.min(xin,xin+(xin?-1:1)*RW),-OH,Math.max(xin,xin+(xin?-1:1)*RW),DP+OH,0.7,230); OUT(T,Math.min(xf,xf+(xf>0?-1:1)*RW),-OH,Math.max(xf,xf+(xf>0?-1:1)*RW),DP+OH,0.45,250); }
         for(const m of M){ if(!['shed','porch'].includes(m.layer)||m.cat!=='Rafters'||!m.g) continue; if(m.g.t==='stick') STK(T,m.g.a,m.g.b,(m.g.w||1.5*IN)); else if(m.g.t==='box'){ const [cx,cy]=m.g.c,[sx,sy]=m.g.s; RC(T,cx-sx/2,cy-sy/2,cx+sx/2,cy+sy/2,null,0.35); } }
         for(const lay of ['shed','porch']){ for(const b of boxes(lay,'Beam',/./)) HATCH(T,b.x0,b.y0,b.x1,b.y1); for(const c of boxes(lay,'Posts',/./)) RC(T,c.x0,c.y0,c.x1,c.y1,0,0.6); for(const c of boxes(lay,'Ledger',/./)) RC(T,c.x0,c.y0,c.x1,c.y1,215,0.5); }
         const pb=STATS.patioBeam, pm=STATS.porchBeam, mid=TXS[Math.floor(TXS.length/2)];
         TAG(T,'T1',mid,DP*0.3,mid+2.2,DP*0.3+1.3); TAG(T,'R1',WD/2+3,(DP+BK)/2,WD/2+4.5,(DP+BK)/2+1.4); TAG(T,'R2',WD*0.75,-OH-1.6,WD*0.75+1.6,-OH-2.8);
-        TAG(T,'GL',-OH*0.5,DP*0.2,-OH-1.4,DP*0.2+1.2); TAG(T,'GL',WD+OH*0.5,DP*0.2,WD+OH+1.4,DP*0.2+1.2);
+        TAG(T,'GL',-OH*0.5,DP*0.2,-OH-1.4,DP*0.2+1.2); TAG(T,'GL',WD+OH*0.5,DP*0.2,WD+OH+1.4,DP*0.2+1.2); TAG(T,'ER',0.05,DP*0.62,-OH-1.4,DP*0.62+1.2); TAG(T,'ER',WD-0.05,DP*0.62,WD+OH+1.4,DP*0.62+1.2);
         { const b=boxes('shed','Beam',/./)[0]; if(b) TAG(T,'PB',(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.x0+b.x1)/2+1.5,(b.y0+b.y1)/2+1.2); }
         { const b=boxes('porch','Beam',/./)[0]; if(b) TAG(T,'PM',(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.x0+b.x1)/2+1.5,(b.y0+b.y1)/2-1.2); }
         HD(T,0,TXS[0],yC,ftin(TXS[0])); HD(T,TXS[0],TXS[TXS.length-1],yC,`T1: ${TXS.length-1} SPACES @ 24" = ${ftin(TXS[TXS.length-1]-TXS[0])}`); HD(T,TXS[TXS.length-1],WD,yC,ftin(WD-TXS[TXS.length-1]));
@@ -2975,7 +2977,8 @@ async function exportPdfSet(){
           ['T1','Roof truss, asym. scissor (owner STL)',`${STATS.trusses}`,`26'-0" + 18" tails`,'@ 24" o.c.',`Knee plate ${ftin(PLATE2F)} · rear plate ${ftin(PLATE2B)}; H2.5A each end`,'Supplier design'],
           ['R1','Rear shed rafter, 2x6 #2 SYP','—',ftin(BK-DP+OH),'@ 24" o.c., 3/12','Ledger on rear wall · PB; H2.5A',`${ftin(BK-DP)} vs ~13'-0" allow.`],
           ['R2','Porch rafter, 2x6 #2 SYP','—',"8'-0\" +",'@ 24" o.c., 3/12','Ledger · PM; H2.5A',`8'-0" vs ~13'-0" allow.`],
-          ['GL','Gable ladder, 2x4 lookouts','—','18" rake','@ 24" o.c.','Nail to first T1 / gable wall','Nominal'],
+          ['ER','Gable end rafter, 2x6 #2 SYP (8/12 front, 4/12 rear)','4',ftin(YR+OH)+' / '+ftin(DP+OH-YR),'One each side of peak, both gables','Raked top plate of gable wall U3 / U4; H2.5A @ 48"','Bears full length on wall'],
+          ['GL','Gable ladder: 2x6 blocks + 2x6 fly rafter','—','18" rake','@ 24" o.c.','Blocks face-nailed to ER and fly rafter','Nominal'],
           ['FT1',`${STATS.joistName}, hung from B1`,String(n('FT1')),len(/rear bay \(hung/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.rear/12)} o.c.`:'@ 16"','Top-flange hanger to B1 · bears on rear rim',`${ftin(STATS.joistSpan)} clear vs ~22'-0"`],
           ['FT2',`${STATS.joistName}, full length, 2-span`,String(n('FT2')),len(/continuous/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.front/12)} o.c.`:'@ 16"','Front rim · top plate of dining wall I10 (interior bearing) · rear rim','Supplier: 2-span, bearing vertical at I10'],
 
