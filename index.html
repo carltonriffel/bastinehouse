@@ -444,7 +444,8 @@ const bc = Y => Y <= YR ? (state.trussStl ? PLATE2F + Math.max(0, 97.0625-(155.9
 const pitchAt = Y => Y>=YR ? PB_ : PF_;
 // Gable: rake-wall plate sits one 2x6 end rafter (plumb) below the roof plane; the end rafter sits on it and carries the ladder overhang
 const rakeTop = Y => tc(Y) - plumb(5.5/12, pitchAt(Y));
-const OH = 1.5;                                // 18" eave and rake overhang (main roof, rear shed, carport)
+const OH = 1.5;                                // 18" eave and rake overhang (main roof front, rear shed, carport)
+const OHR = 4/12;                              // 4" eave + rake on the main rear 4/12 slope (reads as a shed dormer)
 const SHED_P = 3/12;                           // front porch roof (shed ends), 8'-10" posts
 const REAR_P = 3/12;                           // rear shed roof over the bedroom and covered patio
 const shedSeat = Y => SHED_SEAT - (Y-DP)*REAR_P;
@@ -946,7 +947,7 @@ function genFauxRakesLand(layer,lvl,FG){ const P=FG.P, zt=FG.zt, out=OH, ys=YR+0
     const poly=[[xw,ys],[xo,ys],[xo,ye],[xw,ye]];
     for(const t of [[0,1,2],[0,2,3]]) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,y>=ye-1e-6?shedDeckTop(y)+0.02:zt(y)-0.7); }
     area+=out*(ye-ys)*sl; }
-  add({layer,lvl,cat:'Rake',sku:'RSH-58',mode:'area',area,label:`Faux 7/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
+  add({layer,lvl,cat:'Soffit',sku:'SOF-TG',mode:'area',area,label:`Faux 7/12 rake soffit, wood T&G (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
   add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`Faux 7/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
 }
 function genFauxRakes(layer,lvl){ const FG=fauxGeom(); if(FG.land) return genFauxRakesLand(layer,lvl,FG); P=FG.P, out=OH, ys=YR+0.3, RL=2, zt=FG.zt, sl=Math.hypot(1,P); let area=0, pos=[], spos=[];
@@ -977,7 +978,7 @@ function genFauxRakes(layer,lvl){ const FG=fauxGeom(); if(FG.land) return genFau
     const poly=[[xw,ys],[xo,ys],[xo,ye],[xr,ye],[xr,DP],[xw,DP]], tri=[[0,1,2],[0,2,5],[5,2,3],[5,3,4]];
     for(const t of tri) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,zt(y)-0.7); }
     area+=(out*(ye-ys)+RL*(ye-DP))*sl; }
-  add({layer,lvl,cat:'Rake',sku:'RSH-58',mode:'area',area,label:`Faux 7/12 rake soffit (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
+  add({layer,lvl,cat:'Soffit',sku:'SOF-TG',mode:'area',area,label:`Faux 7/12 rake soffit, wood T&G (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
   add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`Faux 7/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
 }
 function genTrusses(){
@@ -987,7 +988,7 @@ function genTrusses(){
   const bcPk = RBC;                                          // bottom-chord peak (bottom face)
   const bcBotR = bc, bcBotF = bc;
   const MET='#b9c3cd';
-  if(state.trussStl){ const x0=-OH*12, x1=(DP+OH)*12;   // tails trimmed to the 18" overhang (the STL tails are 24")
+  if(state.trussStl){ const x0=-OH*12, x1=(DP+OHR)*12;   // tails trimmed: 18" front, 4" rear
     const tp=stlMeshPos(TRUSS_STL_FRONT,0,x0,x1), at=(P,X)=>P.map((v,i)=>i%3===0?v+X:v);
     for(const X of trussXs()){ n++; add({layer,lvl,cat:'Trusses',sku:'TRUSS-MAIN',mode:'ea',qty:1,label:`Truss T${n}`});
       add({layer,lvl,cat:'Trusses',sku:null,mode:'none',label:`Truss T${n} (asym. scissor, 24" o.c., owner STL)`,color:COL.truss,g:{t:'mesh',pos:at(tp,X)}});
@@ -998,7 +999,7 @@ function genTrusses(){
     const S=(a,b,label,d=3.5)=>add({layer,lvl,cat:'Trusses',sku:null,mode:'none',label:`${tag} · ${label}`,color:COL.truss,g:{t:'stick',a:[X,a[0],a[1]],b:[X,b[0],b[1]],w:1.5*IN,d:d*IN}});
     const B=(c,s,label,color=COL.truss)=>add({layer,lvl,cat:'Trusses',sku:null,mode:'none',label:`${tag} · ${label}`,color,g:{t:'box',c,s}});
     // top chords: overhang tail → peak, bottom edge passes through the outside top corner of each plate
-    S([DP+OH,tcC(DP+OH)],[YR,RTC-plumb(TC_D/2,PB_)],'top chord, rear 4/12 (2x4)');
+    S([DP+OHR,tcC(DP+OHR)],[YR,RTC-plumb(TC_D/2,PB_)],'top chord, rear 4/12 (2x4)');
     S([-OH,tcC(-OH)],[YR,RTC-plumb(TC_D/2,PF_)],'top chord, front 7/12 (2x4)');
     // bottom chord: level bearing segment across the full 5-1/2" plate, then scissor slope to the peak
     B([X,(yRi+DP)/2,PLATE2B+BC_D/2],[1.5*IN,T6,BC_D],'bottom chord level bearing on rear plate (5-1/2")');
@@ -1021,22 +1022,25 @@ function genTrusses(){
       add({layer,lvl,cat:'Trusses',sku:null,mode:'none',label:'H2.5A hurricane tie, truss to double top plate',color:MET,g:{t:'box',c:[X+0.1,y,z],s:[0.16,0.02,0.5]}});
   }
   STATS.trusses=n; STATS.trussOC=24;
+  genFauxRakes(layer,lvl);
   // gable end rafters on the rake walls + ladder overhang (2x6 blocks @ 24" to an 18" fly rafter)
-  for(const [xe,xf] of [[0.75*IN,-OH+0.75*IN],[WD-0.75*IN,WD+OH-0.75*IN]]){
-    for(const [y0] of [[-OH],[DP+OH]]){ const pc=y0<YR?PF_:PB_, at=x=>[[x,y0,tc(y0)-plumb(2.75/12,pc)],[x,YR,RTC-plumb(2.75/12,pc)]];
-      const [ea,eb]=at(xe), [fa,fb]=at(xf);
+  const yDS=YR+(plumb(5.5/12,PB_)+0.12)/(PF_-PB_);   // rear 4" dormer rake starts where it clears the faux 7/12 plane
+  for(const sd of [-1,1]){
+    for(const [y0,o] of [[-OH,OH],[DP+OHR,OHR]]){ const pc=y0<YR?PF_:PB_, xe=sd<0?0.75*IN:WD-0.75*IN, xf=sd<0?-o+0.75*IN:WD+o-0.75*IN, yt=y0<YR?YR:yDS, at=x=>[[x,y0,tc(y0)-plumb(2.75/12,pc)],[x,YR,RTC-plumb(2.75/12,pc)]];
+      const [ea,eb]=at(xe), fa=[xf,y0,tc(y0)-plumb(2.75/12,pc)], fb=[xf,yt,tc(yt)-plumb(2.75/12,pc)];
       add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'piece',len:stickLen(ea,eb),label:`Gable end rafter ${y0<YR?'7/12 front':'4/12 rear'} (on the rake wall plate, flush with the truss top chords)`,color:COL.rafter,g:{t:'stick',a:ea,b:eb,w:1.5*IN,d:5.5*IN}});
-      add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'piece',len:stickLen(fa,fb),label:'Fly rafter (gable overhang)',color:COL.rafter,g:{t:'stick',a:fa,b:fb,w:1.5*IN,d:5.5*IN}});
-      const dir = y0<YR?1:-1; for(let y=y0+dir*0.6; dir>0? y<YR-0.3 : y>YR+0.3; y+=dir*2){ const x0=Math.min(xe,xf)+0.75*IN, x1=Math.max(xe,xf)-0.75*IN, len=x1-x0;
+      add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'piece',len:stickLen(fa,fb),label:y0<YR?'Fly rafter (18" gable overhang)':'Rake board 2x6 (4" dormer rake, rear 4/12)',color:COL.rafter,g:{t:'stick',a:fa,b:fb,w:1.5*IN,d:5.5*IN}});
+      const dir = y0<YR?1:-1; for(let y=y0+dir*0.6; dir>0? y<YR-0.3 : y>yt+0.3; y+=dir*2){ const x0=Math.min(xe,xf)+0.75*IN, x1=Math.max(xe,xf)-0.75*IN, len=x1-x0;
         add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'lf',len,label:'Rake ladder block @ 24" (gable end rafter to fly rafter)',color:COL.rafter,g:{t:'box',c:[(x0+x1)/2,y,tc(y)-plumb(2.75/12,pitchAt(y))],s:[len,1.5*IN,5.5*IN]}}); } }
   }
   // wood soffits: main eaves (under the truss tails) and both gable rakes (under the ladder overhangs)
   { const dF=plumb(3.5/12,PF_)+0.02, dB=plumb(3.5/12,PB_)+0.02, d6=y=>plumb(5.5/12,pitchAt(y))+0.02;
     soffit(layer,lvl,'main front eave',[15,-0.05,tc(-0.05)-dF],[15,-OH+0.07,tc(-OH+0.07)-dF],WD+2*OH);
-    soffit(layer,lvl,'main rear eave',[15,DP+0.05,tc(DP+0.05)-dB],[15,DP+OH-0.07,tc(DP+OH-0.07)-dB],WD+2*OH);
-    for(const xc of [-OH/2,WD+OH/2]) for(const [y0,y1] of [[-OH,YR],[YR,DP+OH]]) soffit(layer,lvl,'gable rake overhang',[xc,y0,tc(y0)-d6(y0)],[xc,y1,tc(y1)-d6(y1)],OH-0.08); }
+    soffit(layer,lvl,'main rear eave (4")',[15,DP+0.05,tc(DP+0.05)-dB],[15,DP+OHR-0.04,tc(DP+OHR-0.04)-dB],WD+2*OHR);
+    for(const xc of [-OH/2,WD+OH/2]) soffit(layer,lvl,'gable rake overhang',[xc,-OH,tc(-OH)-d6(-OH)],[xc,YR,RTC-d6(YR)],OH-0.08);
+    const yDS=YR+(plumb(5.5/12,PB_)+0.12)/(PF_-PB_); for(const xc of [-OHR/2,WD+OHR/2]) soffit(layer,lvl,'rear dormer rake (4")',[xc,yDS,tc(yDS)-d6(yDS)],[xc,DP+OHR,tc(DP+OHR)-d6(DP+OHR)],OHR-0.05); }
   // sub-fascia & vented eave blocking
-  for(const y of [-OH, DP+OH]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:WD+2*OH,label:'Sub-fascia (main eave)',color:COL.rafter,g:{t:'box',c:[WD/2,y,tc(y)-0.24],s:[WD+2*OH,1.5*IN,5.5*IN]}});
+  for(const [y,o] of [[-OH,OH],[DP+OHR,OHR]]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:WD+2*o,label:'Sub-fascia (main eave)',color:COL.rafter,g:{t:'box',c:[WD/2,y,tc(y)-0.24],s:[WD+2*o,1.5*IN,5.5*IN]}});
   // vented 2x4 eave blocks, one per truss bay, on the inside edge of each bearing plate
   const TXS=trussXs(), bays=[[0.5,TXS[0]-0.75*IN]]; for(let i=0;i+1<TXS.length;i++) bays.push([TXS[i]+0.75*IN,TXS[i+1]-0.75*IN]); bays.push([TXS[TXS.length-1]+0.75*IN,WD-0.5]);
   { const bd=HEEL_UP>0?9.25:3.5, bs=HEEL_UP>0?'2x10':'2x4';
@@ -1207,7 +1211,7 @@ function genEntryGable(layer,lvl,yE,posts){
 function genRoofSheath(){
   const R=(label,a,b,w,lvl)=>{ const len=stickLen(a,b); const area=len*w; add({layer:'rsheath',lvl,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`${label} (${num(area)} sf)`,color:COL.roof,g:{t:'stick',a,b,w,d:0.04,op:0.85}}); return area; };
   let a=0;
-  a+=R('Roof deck · main rear slope 4/12',[15,DP+OH,tc(DP+OH)+0.03],[15,YR,RTC+0.03],WD+2*OH,3.1);
+  a+=R('Roof deck · main rear slope 4/12',[15,DP+OHR,tc(DP+OHR)+0.03],[15,YR,RTC+0.03],WD+2*OHR,3.1);
   a+=R('Roof deck · main front slope 7/12',[15,-OH,tc(-OH)+0.03],[15,YR,RTC+0.03],WD+2*OH,3.1);
   { const xa=state.wrap?0:-OH, xb=WD+OH; a+=R('Roof deck · rear shed 3/12',[(xa+xb)/2,DP+0.05,shedSeat(DP)+5.5*IN+0.05],[(xa+xb)/2,BK+OH,shedSeat(BK+OH)+5.5*IN+0.05],xb-xa,1.1); }
   { const e=STATS.entry, pz=Y=>porchSeat(Y)+5.5*IN+0.05, xa=1+11/12+0.25-1, xb=WD-(1+11/12)-0.25+1, ya=-0.05, yb=-8.75;
@@ -1687,7 +1691,7 @@ function buildChecks(){
   push('Spans','ok','Shed & porch rafters 2x6 #2 SYP @ 24"',`Rear shed (3/12) spans ${ftin(BK-DP)}; front porch (3/12) spans 8'-0"; both under the ~13'-0" allowable (20 psf live, 10 dead). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`);
   { const ledgerTop=SHED_SEAT+plumb(5.5/12,REAR_P)+0.04, sill=Math.min(...(wallById('U1').openings||[]).map(o=>o.sill??99));
     push('Heights & roof geometry', sill-ledgerTop>=0.67?'ok':'warn','Rear shed meets the main wall',`At 3/12 the shed roof reaches ${ftin(ledgerTop)} at the main rear wall, above the 2nd floor deck (${ftin(SUB2)}), so the ledger fastens to the loft wall studs with structural screws and solid blocking. Loft window sills are at ${ftin(sill)}, leaving ${ftin(sill-ledgerTop)} for step flashing and siding.`); }
-  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a ${num(STL_RAISE*12,0)}" knee wall (${ftin(PLATE2F)}), ${ftin(STL_SEAT/12)} difference; front half re-pitched to a 7/12 parallel chord (~31" deep, ${num(HEEL_F*12,1)}" front heel), ${num(HEEL_R*12,1)}" rear heel. No gable trusses: the gable ends are stick-framed 2x6 rake walls with 2x6 end rafters and an 18" ladder overhang; No faux rakes on the rear half. 18" tails match the eave.`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
+  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a ${num(STL_RAISE*12,0)}" knee wall (${ftin(PLATE2F)}), ${ftin(STL_SEAT/12)} difference; front half re-pitched to a 7/12 parallel chord (~31" deep, ${num(HEEL_F*12,1)}" front heel), ${num(HEEL_R*12,1)}" rear heel. No gable trusses: the gable ends are stick-framed 2x6 rake walls with 2x6 end rafters and an 18" ladder overhang; Faux 7/12 ladder rakes on the rear half land on the back porch roof. Tails: 18" front, 4" rear (dormer look).`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
   // SE best practice
   const bp=[
     ['ok','PT bottom plates on slab, sill sealer under exterior plates','Ground-contact SYP plates; sealer doubles as air seal.'],
@@ -2054,7 +2058,7 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
       else { const lt=(state.finStyle||'shingle')==='shingle'; finBox(R,lt?FM.metalL:FM.metal,w,0.035,L,0,0.06,0); for(let x=-w/2+OC/2; x<w/2-0.05; x+=OC) finBox(R,lt?FM.seamL:FM.seam,0.05,0.1,L,x,0.11,0); }
       const lowEnd=a.y<b.y?-1:1; finBox(R,FM.trim,w+0.1,0.6,0.1,0,-0.2,lowEnd*(L/2+0.02));            // fascia at the eave
       for(const sx of [-1,1]) finBox(R,FM.trim,0.1,0.45,L,sx*(w/2+0.03),-0.12,0); }                   // rake trim
-    else if(m.cat==='Roof deck'&&g.t==='mesh'){ const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(g.pos.map((v,i)=>i%3===0?v-15:i%3===1?g.pos[i+1]+0.07:14-g.pos[i-1]),3)); const shg=(state.finStyle||'shingle')==='shingle'&&(m.layer==='wrap'||/Faux 8\/12 rake/.test(m.label));
+    else if(m.cat==='Roof deck'&&g.t==='mesh'){ const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(g.pos.map((v,i)=>i%3===0?v-15:i%3===1?g.pos[i+1]+0.07:14-g.pos[i-1]),3)); const shg=(state.finStyle||'shingle')==='shingle'&&(m.layer==='wrap'||/Faux \d+\/12 rake/.test(m.label));
       if(shg){ const uv=[], q=g.pos; for(let t=0;t<q.length;t+=9){ const A=q.slice(t,t+3),B=q.slice(t+3,t+6),C=q.slice(t+6,t+9), ux=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]), uy=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]), alongY=Math.abs(uy)>=Math.abs(ux);
           for(const V of [A,B,C]) uv.push(alongY?V[0]/4:V[1]/4, alongY?-V[1]/4:-V[0]/4); } geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); }
       geo.computeVertexNormals(); const mm=new THREE.Mesh(geo,shg?shingleMat(4,4):(state.finStyle||'shingle')==='shingle'?FM.metalL:FM.metal); mm.material.side=THREE.DoubleSide; mm.castShadow=mm.receiveShadow=true; finGroup.add(mm); }
@@ -2068,7 +2072,7 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
 }
 function applyFinish(){ const on=!!state.finish; if(on) finEnv();
   for(const ms of meshes){ const m=M[ms.userData.mi]; if(!m||!['porch','shed','carport','trusses','l1ext','wrap'].includes(m.layer)) continue; if(ms.material===selMat) continue;
-    const fm=!on?null:m.cat==='Soffit'?FM.wood:/Fascia|fascia|rake board|Rake board|Faux 8\/12 rake/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
+    const fm=!on?null:m.cat==='Soffit'?FM.wood:/Fascia|fascia|rake board|Rake board|Faux \d+\/12 rake/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
   for(const c of groups.carport.children) if(c.userData.fin) c.visible=on; for(const id of ['wsheath','rsheath','hardware']) groups[id].visible=on?false:state.layers[id].vis; finGroup.visible=on; dimsGroup.visible=dimsOn(); labelsEl.hidden=!dimsOn(); const b=document.getElementById('b-finish'); if(b) b.setAttribute('aria-pressed',on); }
 function setFinish(on){ state.finish=on; try{ localStorage.setItem('bastine.finish',on?'1':'0'); }catch(e){} buildFinish(); applyFinish(); }
 
@@ -2886,9 +2890,10 @@ async function exportPdfSet(){
       // loft floor + loft walls
       R(0,DP,PLATE1,SUB2,150); R(0,T6,SUB2,PLATE2F,90); R(DP-T6,DP,SUB2,PLATE2B,90);
       // main roof (top chord) + scissor ceiling
-      doc.setLineWidth(1.4); const yR=[-OH,YR,DP+OH]; L([yR[0],tc(yR[0])+0.3],[YR,RTC+0.3]); L([YR,RTC+0.3],[yR[2],tc(yR[2])+0.3]);
+      doc.setLineWidth(1.4); const yR=[-OH,YR,DP+OHR]; L([yR[0],tc(yR[0])+0.3],[YR,RTC+0.3]); L([YR,RTC+0.3],[yR[2],tc(yR[2])+0.3]);
       doc.setLineWidth(0.6); L([T6,bc(T6)],[YR,RBC]); L([YR,RBC],[DP-T6,bc(DP-T6)]);
       // faux 7/12 rake beyond (dashed)
+      doc.setLineDashPattern([4,2],0); doc.setLineWidth(0.5); { const FG=fauxGeom(); L([YR,RTC+0.3],[FG.ye,FG.zt(FG.ye)+0.3]); } doc.setLineDashPattern([],0);
       
       // rear shed over bedroom
       doc.setLineWidth(1.2); L([DP,shedSeat(DP)+0.5],[BK+OH,shedSeat(BK+OH)+0.5]); doc.setLineWidth(0.5); L([DP,PLATE1],[BK-T6,PLATE1]);
@@ -2904,7 +2909,7 @@ async function exportPdfSet(){
       drawTitle(`Building section at ${ftin(Xc)} from left wall`,'1/2" = 1\'-0"',DX+10,PH-MG-30,1);
       notes('SECTION NOTES',[
         'Grade line is the proposed finished grade from the 3D model at this cut.',
-        'Main roof: trusses 7/12 front (parallel chord) / 4/12 rear (scissor), vaulted loft ceiling.',
+        'Main roof: trusses 7/12 front (parallel chord) / 4/12 rear (scissor), vaulted loft ceiling. Rear 4/12: 4" eave + rake (dormer look); faux 7/12 ladder rake (dashed) runs down to the back porch roof.',
         'Insulation (typ.): R-21 2x6 walls, R-38/49 at roof, R-10 slab edge where required by climate zone (IRC N1102).',
         'Loft floor framing per S-sheets / floor truss supplier.',
       ],DX+DW-330,PH-MG-150,320,7); }
@@ -3004,10 +3009,10 @@ async function exportPdfSet(){
       // ---- roof framing ----
       { const ymax=BK+4.2, ox=DX+DW/2+20, T=mk(ox,DY+70,ymax), TXS=trussXs(), yC=BK+OH+1.0;
         head('ROOF FRAMING PLAN',ox,DY+40,11);
-        RC(T,-OH,-OH,WD+OH,DP+OH,null,1.2); L(T,[0,0],[WD,0],0.4,[6,3]); L(T,[0,DP],[WD,DP],0.4,[6,3]); L(T,[0,0],[0,DP],0.4,[6,3]); L(T,[WD,0],[WD,DP],0.4,[6,3]);
-        for(const X of TXS) OUT(T,X-RW/2,-OH,X+RW/2,DP+OH,0.45,250);
+        RC(T,-OH,-OH,WD+OH,YR,null,1.2); RC(T,-OHR,YR,WD+OHR,DP+OHR,null,1.2); L(T,[0,0],[WD,0],0.4,[6,3]); L(T,[0,DP],[WD,DP],0.4,[6,3]); L(T,[0,0],[0,DP],0.4,[6,3]); L(T,[WD,0],[WD,DP],0.4,[6,3]);
+        for(const X of TXS) OUT(T,X-RW/2,-OH,X+RW/2,DP+OHR,0.45,250);
         L(T,[-OH,YR],[WD+OH,YR],0.6,[10,3,2,3]); TX(T,'PEAK',WD+OH+0.3,YR,{size:6.5});
-        for(const [xf,xin] of [[-OH,0],[WD+OH,WD]]){ for(let y=-OH+0.6; y<DP+OH; y+=2) STK(T,[xf,y],[xin,y],RW,0.3); OUT(T,Math.min(xin,xin+(xin?-1:1)*RW),-OH,Math.max(xin,xin+(xin?-1:1)*RW),DP+OH,0.7,230); OUT(T,Math.min(xf,xf+(xf>0?-1:1)*RW),-OH,Math.max(xf,xf+(xf>0?-1:1)*RW),DP+OH,0.45,250); }
+        for(const [xf,xin] of [[-OH,0],[WD+OH,WD]]){ for(let y=-OH+0.6; y<YR; y+=2) STK(T,[xf,y],[xin,y],RW,0.3); OUT(T,Math.min(xin,xin+(xin?-1:1)*RW),-OH,Math.max(xin,xin+(xin?-1:1)*RW),DP+OHR,0.7,230); OUT(T,Math.min(xf,xf+(xf>0?-1:1)*RW),-OH,Math.max(xf,xf+(xf>0?-1:1)*RW),YR,0.45,250); L(T,[xf,YR],[xf,DP],0.4,[4,2]); }
         for(const m of M){ if(!['shed','porch'].includes(m.layer)||m.cat!=='Rafters'||!m.g) continue; if(m.g.t==='stick') STK(T,m.g.a,m.g.b,(m.g.w||1.5*IN)); else if(m.g.t==='box'){ const [cx,cy]=m.g.c,[sx,sy]=m.g.s; RC(T,cx-sx/2,cy-sy/2,cx+sx/2,cy+sy/2,null,0.35); } }
         for(const lay of ['shed','porch']){ for(const b of boxes(lay,'Beam',/./)) HATCH(T,b.x0,b.y0,b.x1,b.y1); for(const c of boxes(lay,'Posts',/./)) RC(T,c.x0,c.y0,c.x1,c.y1,0,0.6); for(const c of boxes(lay,'Ledger',/./)) RC(T,c.x0,c.y0,c.x1,c.y1,215,0.5); }
         const pb=STATS.patioBeam, pm=STATS.porchBeam, mid=TXS[Math.floor(TXS.length/2)];
@@ -3016,8 +3021,8 @@ async function exportPdfSet(){
         { const b=boxes('shed','Beam',/./)[0]; if(b) TAG(T,'PB',(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.x0+b.x1)/2+1.5,(b.y0+b.y1)/2+1.2); }
         { const b=boxes('porch','Beam',/./)[0]; if(b) TAG(T,'PM',(b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.x0+b.x1)/2+1.5,(b.y0+b.y1)/2-1.2); }
         HD(T,0,TXS[0],yC,ftin(TXS[0])); HD(T,TXS[0],TXS[TXS.length-1],yC,`T1: ${TXS.length-1} SPACES @ 24" = ${ftin(TXS[TXS.length-1]-TXS[0])}`); HD(T,TXS[TXS.length-1],WD,yC,ftin(WD-TXS[TXS.length-1]));
-        HD(T,-OH,WD+OH,yC+1.3,ftin(WD+2*OH)+' ROOF (18" RAKES)');
-        VD(T,-OH,YR,-OH-1.2,ftin(YR+OH)+' EAVE TO PEAK'); VD(T,YR,DP+OH,-OH-1.2,ftin(DP+OH-YR)); VD(T,0,DP,WD+OH+1.6,ftin(DP)+' TRUSS SPAN');
+        HD(T,-OH,WD+OH,yC+1.3,ftin(WD+2*OH)+' ROOF (18" FRONT RAKES · 4" REAR DORMER · FAUX 7/12 RAKE DASHED)');
+        VD(T,-OH,YR,-OH-1.2,ftin(YR+OH)+' EAVE TO PEAK'); VD(T,YR,DP+OHR,-OH-1.2,ftin(DP+OHR-YR)); VD(T,0,DP,WD+OH+1.6,ftin(DP)+' TRUSS SPAN');
         drawTitle('Roof framing plan','3/8" = 1\'-0"',ox,DY+70+(ymax+10)*s,2);
         // ---- member schedule ----
         const BL0=STATS.b1End||WD, B1S0=STATS.b1Start||0, cB=STATS.chkB1||{}, cS=STATS.chkSup||{}, cH=STATS.chkSH, len=rx=>{ const ls=M.filter(m=>m.layer==='floor'&&rx.test(m.label||'')&&/top chord$/.test(m.label)).map(m=>Math.hypot(m.g.b[0]-m.g.a[0],m.g.b[1]-m.g.a[1])); return ls.length?ftin(Math.max(...ls)):'—'; };
@@ -3027,7 +3032,7 @@ async function exportPdfSet(){
           ['T1','Roof truss, asym. scissor (owner STL)',`${STATS.trusses}`,`26'-0" + 18" tails`,'@ 24" o.c.',`Knee plate ${ftin(PLATE2F)} · rear plate ${ftin(PLATE2B)}; H2.5A each end`,'Supplier design'],
           ['R1','Rear shed rafter, 2x6 #2 SYP','—',ftin(BK-DP+OH),'@ 24" o.c., 3/12','Ledger on rear wall · PB; H2.5A',`${ftin(BK-DP)} vs ~13'-0" allow.`],
           ['R2','Porch rafter, 2x6 #2 SYP','—',"8'-0\" +",'@ 24" o.c., 3/12','Ledger · PM; H2.5A',`8'-0" vs ~13'-0" allow.`],
-          ['ER','Gable end rafter, 2x6 #2 SYP (7/12 front, 4/12 rear)','4',ftin(YR+OH)+' / '+ftin(DP+OH-YR),'One each side of peak, both gables','Raked top plate of gable wall U3 / U4; H2.5A @ 48"','Bears full length on wall'],
+          ['ER','Gable end rafter, 2x6 #2 SYP (7/12 front, 4/12 rear)','4',ftin(YR+OH)+' / '+ftin(DP+OHR-YR),'One each side of peak, both gables','Raked top plate of gable wall U3 / U4; H2.5A @ 48"','Bears full length on wall'],
           ['GL','Gable ladder: 2x6 blocks + 2x6 fly rafter','—','18" rake','@ 24" o.c.','Blocks face-nailed to ER and fly rafter','Nominal'],
           ['FT1',`${STATS.joistName}, hung from B1`,String(n('FT1')),len(/rear bay \(hung/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.rear/12)} o.c.`:'@ 16"','Top-flange hanger to B1 · bears on rear rim',`${ftin(STATS.joistSpan)} clear vs ~22'-0"`],
           ['FT2',`${STATS.joistName}, full length, 2-span`,String(n('FT2')),len(/continuous/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.front/12)} o.c.`:'@ 16"','Front rim · top plate of dining wall I10 (interior bearing) · rear rim','Supplier: 2-span, bearing vertical at I10'],
@@ -3091,7 +3096,7 @@ function trussDXF(){
   const text=(p,h,s,l='ANNO',rot=0,c=false)=>ents.push(`0\nTEXT\n8\n${l}\n10\n${f(p[0])}\n20\n${f(p[1])}\n30\n0\n40\n${f(h)}\n1\n${String(s).replace(/[\r\n]/g,' ')}\n50\n${f(rot)}${c?`\n72\n1\n11\n${f(p[0])}\n21\n${f(p[1])}\n31\n0`:''}`);
   const fi=v=>{ let a=Math.round(Math.abs(v)*16), ft=Math.floor(a/192); a-=ft*192; const wi=Math.floor(a/16); let n=a%16, d=16; while(n&&n%2===0){ n/=2; d/=2; } return (v<0?'-':'')+`${ft}'-${wi}${n?` ${n}/${d}`:''}"`; };
   let n=0;
-  if(state.trussStl){ for(const [a,b] of stlProfile(TRUSS_STL_FRONT,-OH*12,(DP+OH)*12).edges){ line(a,b,'CHORDS'); n++; } }
+  if(state.trussStl){ for(const [a,b] of stlProfile(TRUSS_STL_FRONT,-OH*12,(DP+OHR)*12).edges){ line(a,b,'CHORDS'); n++; } }
   for(const m of (state.trussStl?[]:M)){ if(!m.g||!(m.label||'').startsWith('Truss T1 (')||/steel truss plate|hurricane/i.test(m.label)) continue; const g=m.g, lab=m.label;
     const l=/heel/.test(lab)?'HEEL':/chord/.test(lab)?'CHORDS':'WEBS';
     if(g.t==='stick'){ const a=P(g.a[1],g.a[2]), b=P(g.b[1],g.b[2]); const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1, h=g.d*12/2, nx=-dy/L*h, ny=dx/L*h;
@@ -3100,7 +3105,7 @@ function trussDXF(){
   // bearings: double top plate + stud stub on the front knee wall and the rear loft wall
   for(const [y0,pz] of [[0,PLATE2F],[DP-T6,PLATE2B]]){ const a=P(y0,pz-3/12), b=P(y0+T6,pz); poly([a,[b[0],a[1]],b,[a[0],b[1]]],'BEARING'); line([a[0],a[1]-1.5],[b[0],a[1]-1.5],'BEARING'); line([a[0],a[1]],[a[0],a[1]-18],'BEARING'); line([b[0],a[1]],[b[0],a[1]-18],'BEARING'); }
   // pitch, labels, dimensions
-  const pk=P(YR,RTC), fe=P(-OH,tc(-OH)), re=P(DP+OH,tc(DP+OH)), fb=P(0,PLATE2F), rb=P(DP,PLATE2B), H=4;
+  const pk=P(YR,RTC), fe=P(-OH,tc(-OH)), re=P(DP+OHR,tc(DP+OHR)), fb=P(0,PLATE2F), rb=P(DP,PLATE2B), H=4;
   text(P(YR/2-1.5,tc(YR/2)+1.1),H,'7/12','ANNO',Math.atan(PF_)*180/Math.PI); text(P((YR+DP)/2+0.5,tc((YR+DP)/2)+0.9),H,'4/12','ANNO',-Math.atan(PB_)*180/Math.PI);
   const dimH=(x0,x1,y,s)=>{ line([x0,y],[x1,y],'DIM'); line([x0,y-3],[x0,y+3],'DIM'); line([x1,y-3],[x1,y+3],'DIM'); text([(x0+x1)/2,y+2],3.5,s,'DIM',0,true); };
   const dimV=(x,y0,y1,s,left=false)=>{ line([x,y0],[x,y1],'DIM'); line([x-3,y0],[x+3,y0],'DIM'); line([x-3,y1],[x+3,y1],'DIM'); text([left?x-4-s.length*3.2:x+4,(y0+y1)/2-1.5],3.5,s,'DIM'); };
