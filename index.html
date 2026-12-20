@@ -501,7 +501,7 @@ function makeWalls(){ layoutInterior(); return [
   {id:'W1',name:'Front wall (balloon-framed to the roof truss seat)',layer:'l1ext',lvl:0,axis:'x',at:T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE2F,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
    openings:[{...win(4.75,'3068',HF,'3068 w/ transom: 3054SH + 3014 fixed transom'),transom:14/12},{...door(11+11/12,'3080',HF,'3080 entry (wood)'),wood:true},{...win(19,'3068',HF,'3068 w/ transom: 3054SH + 3014 fixed transom'),transom:14/12},{...win(23.5,'3068',HF,'3068 w/ transom: 3054SH + 3014 fixed transom'),transom:14/12}],
    sheath:{outer:0,side:-1,from:0,to:WD,z0:0,top:state.trussStl?PLATE2F+HEEL_F:SUB2}},
-  {id:'W2',name:'Left wall',layer:'l1ext',lvl:0,axis:'y',at:T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[],
+  {id:'W2',name:'Left wall (studs run past the loft floor)',layer:'l1ext',lvl:0,axis:'y',at:T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:SUB2,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[],
    openings:[mull(6+4/12,'2052',3,H1,'(3) 2052DH mulled'),win(14+5/12,'2052',H1,'2052DH')],
    sheath:{outer:0,side:-1,from:0,to:DP,z0:0,top:SUB2}},
   {id:'W3',name:'Rear wall (main)',layer:'l1ext',lvl:0,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
@@ -838,7 +838,7 @@ function genFloor(){
   const SG=stairGeom(), HOLE=SG.ext, HX0=SG.X0-0.06, HY=SG.YT+0.04, HDW=3.5*IN;   // stair hole: B1 stops at a post by the stair, trimmer + header frame the opening
   // even layout between fixed members (end truss at the wall, double trimmers) so no bay is a short leftover
   const even=(a,b)=>{ const n=Math.max(1,Math.ceil((b-a)/OC-1e-6)); return Array.from({length:n+1},(_,i)=>a+i*(b-a)/n); };
-  const XL=J.w*IN/2, XR=WD-J.w*IN/2;
+  const XL=T6+J.w*IN/2, XR=WD-T6-J.w*IN/2;   // both side walls run past the floor: end trusses sit inside their faces
   const TD=8.95, I11X=9.208, I10Y=12.208, B1S=I11X-T4/2, I10F=I10Y-T4/2;
   { const xe=I11X-T4/2-J.w*IN/2, ev=even(XL,xe); for(const X of ev) joist(X,T6+1.5*IN,DP-rimT,'· continuous over dining wall I10 (2-span), top-chord bearing on the front ledger',I10Y); STATS.floorLayoutF=(xe-XL)/(ev.length-1)*12; }
   if(HOLE){ const tO=HX0-1.5*J.w*IN, tI=HX0-J.w*IN/2;
@@ -856,13 +856,13 @@ function genFloor(){
   // front wall is balloon-framed (studs run past the floor to the roof truss seat): no front rim. The dining-side floor trusses
   // top-chord bear on a 2x6 ledger nailed to the tall studs; the open-below run gets a row of 2x6 fireblocking at the floor line.
   { const xL=I11X-T4/2, lz=top-1.5*IN-2.75*IN;
-    add({layer,lvl,cat:'Rim',sku:'SYP-2x6',mode:'lf',len:xL,label:'Front ledger 2x6 on the balloon-framed front wall (floor trusses top-chord bear on it; (3) 16d per stud + 1/2" lag @ 32"); doubles as floor-line fireblock',color:COL.rim,g:{t:'box',c:[xL/2,T6+0.75*IN,lz],s:[xL,1.5*IN,5.5*IN]}});
+    add({layer,lvl,cat:'Rim',sku:'SYP-2x6',mode:'lf',len:xL-T6,label:'Front ledger 2x6 on the balloon-framed front wall (floor trusses top-chord bear on it; (3) 16d per stud + 1/2" lag @ 32"); doubles as floor-line fireblock',color:COL.rim,g:{t:'box',c:[(T6+xL)/2,T6+0.75*IN,lz],s:[xL-T6,1.5*IN,5.5*IN]}});
     add({layer,lvl,cat:'Blocking',sku:'SYP-2x6',mode:'lf',len:WD-xL,label:'Fireblocking 2x6 between the tall front studs at the floor line (open-to-below run, IRC R302.11)',color:COL.rim,g:{t:'box',c:[(xL+WD)/2,T6/2,top-0.75*IN],s:[WD-xL,5.5*IN,1.5*IN]}}); }
-  rim([WD/2,DP-rimT/2,zc],[WD,rimT,dz],WD,'Rear rim');
+  rim([WD/2,DP-rimT/2,zc],[WD-2*T6,rimT,dz],WD-2*T6,'Rear rim (between the side walls, which run past the floor)');
   rim([I11X+T4/2-rimT/2,T6+(BEAM_Y-BW/2-T6)/2,zc],[rimT,BEAM_Y-BW/2-T6,dz],BEAM_Y-BW/2-T6,'Band on top of wall I11 at the open-below edge (B1 bears on post P1 behind it)');
   // right wall runs past the floor (top plate flush with the subfloor): no right band; a 2x6 nailer on its inside face catches the
   // subfloor edge and is the floor-line fireblock
-  add({layer,lvl,cat:'Blocking',sku:'SYP-2x6',mode:'lf',len:DP-2*T6,label:'Subfloor nailer / fireblock 2x6 on the inside face of the right wall at the floor line',color:COL.rim,g:{t:'box',c:[WD-T6-0.75*IN,DP/2,top-2.75*IN],s:[1.5*IN,DP-2*T6,5.5*IN]}});
+  for(const [xn,nm] of [[T6+0.75*IN,'left'],[WD-T6-0.75*IN,'right']]) add({layer,lvl,cat:'Blocking',sku:'SYP-2x6',mode:'lf',len:DP-2*T6,label:`Subfloor nailer / fireblock 2x6 on the inside face of the ${nm} wall at the floor line`,color:COL.rim,g:{t:'box',c:[xn,DP/2,top-2.75*IN],s:[1.5*IN,DP-2*T6,5.5*IN]}});
 
 
 
@@ -872,12 +872,12 @@ function genFloor(){
   for(let i=0;i<3;i++) add({layer,lvl:0,cat:'Posts',sku:'SYP-2x4',mode:'piece',len:PLATE1-11.875*IN-0.375,label:'B1 end post · (3) 2x4 built-up in wall I11 at the dining/living corner',color:COL.stud,g:{t:'box',c:[9.208,BEAM_Y+(i-1)*1.5*IN,(PLATE1-11.875*IN-0.375)/2],s:[3.5*IN,1.5*IN,PLATE1-11.875*IN-0.375]}});
   if(HOLE){ for(let i=0;i<3;i++) add({layer,lvl:0,cat:'Posts',sku:'SYP-2x6',mode:'piece',len:top-11.875*IN,label:'Column P2 at the stair (B1 end + girder truss) · (3) 2x6 #2 SYP built-up, nailed per IRC, in the stair-side 2x6 wall',color:COL.stud,g:{t:'box',c:[BL-2.75*IN,BEAM_Y+(i-1)*1.5*IN,(top-11.875*IN)/2],s:[5.5*IN,1.5*IN,top-11.875*IN]}}); }
   // subfloor 4x8 tiles, long edge across joists, staggered
-  const regions=HOLE?[[0,HX0,BEAM_Y,DP],[HX0,WD,HY,DP],[0,9.0,0,BEAM_Y]]:[[0,WD,BEAM_Y,DP],[0,9.0,0,BEAM_Y]];
+  const regions=HOLE?[[T6,HX0,BEAM_Y,DP],[HX0,WD-T6,HY,DP],[T6,9.0,T6,BEAM_Y]]:[[T6,WD-T6,BEAM_Y,DP],[T6,9.0,T6,BEAM_Y]];   // subfloor stops at the balloon-framed front and right walls
   let area=0;
   for(const [x0,x1,y0,y1] of regions){ let r=0; for(let yt=y1; yt>y0+0.01; yt-=4, r++){ const yb=Math.max(y0,yt-4); const off=(r%2)*4;
       for(let xs=x0-off; xs<x1-0.01; xs+=8){ const a=Math.max(x0,xs), b=Math.min(x1,xs+8); if(b-a<0.05) continue; const ar=(b-a)*(yt-yb); area+=ar;
         add({layer,lvl,cat:'Subfloor',sku:'SUB-2332',mode:'area',area:ar,label:'23/32" T&G subfloor, glued & screwed',color:COL.sub,g:{t:'box',c:[(a+b)/2,(yb+yt)/2,top+0.03],s:[b-a-0.03,yt-yb-0.03,0.719*IN],op:0.92}}); } } }
-  if(J.truss){ for(const [y,x0,x1] of [[(BEAM_Y+BW/2+DP-rimT)/2+2.0-(J.d>=16?1.6:1.2),0,WD],[BEAM_Y/2,0,9.0]]) add({layer,lvl,cat:'Strongback',sku:'SYP-2x6',mode:'lf',len:x1-x0,label:'Strongback 2x6 on edge (floor-truss bracing, ≤ 10\' o.c.)',color:COL.short,g:{t:'box',c:[(x0+x1)/2,y+(J.d>=16?1.6:1.2),bot+0.35],s:[x1-x0,1.5*IN,5.5*IN]}}); }
+  if(J.truss){ for(const [y,x0,x1] of [[(BEAM_Y+BW/2+DP-rimT)/2+2.0-(J.d>=16?1.6:1.2),T6,WD-T6],[BEAM_Y/2,T6,9.0]]) add({layer,lvl,cat:'Strongback',sku:'SYP-2x6',mode:'lf',len:x1-x0,label:'Strongback 2x6 on edge (floor-truss bracing, ≤ 10\' o.c.)',color:COL.short,g:{t:'box',c:[(x0+x1)/2,y+(J.d>=16?1.6:1.2),bot+0.35],s:[x1-x0,1.5*IN,5.5*IN]}}); }
   STATS.floorTruss=!!J.truss;
   STATS.floorArea=area; STATS.floorBot=bot; STATS.joistHangers=hangers; STATS.trimmerHangers=1; STATS.joistName=J.name; STATS.joistDepth=J.d; STATS.joistOC=J.oc;
   STATS.joistSpan = DP-rimT-(BEAM_Y+BW/2);
@@ -1037,6 +1037,10 @@ function genTrusses(){
   }
   STATS.trusses=n; STATS.trussOC=24;
   genFauxRakes(layer,lvl);
+  // gable corners: the rake walls butt the front/rear walls, so a 2x6 corner stud on each of those plates carries the gable
+  // sheathing and the end rafter out to the outside corner (no unframed triangle above the plate)
+  for(const xc of [T6/2, WD-T6/2]) for(const [yc,z0] of [[T6/2,PLATE2F],[DP-T6/2,PLATE2B]]){ const z1=rakeTop(yc)-0.02, h=z1-z0; if(h<0.1) continue;
+    add({layer:'l2walls',lvl:2,cat:'Studs',sku:'SYP-2x6',mode:'piece',len:h,label:`Gable corner stud 2x6 on the ${yc<YR?'front':'rear'} wall plate (closes the corner up to the end rafter)`,color:COL.stud,g:{t:'box',c:[xc,yc,z0+h/2],s:[T6,1.5*IN,h]}}); }
   // gable end rafters on the rake walls + ladder overhang (2x6 blocks @ 24" to an 18" fly rafter)
   const yDS=YR+(plumb(5.5/12,PB_)+0.12)/(PF_-PB_);   // rear 4" dormer rake starts where it clears the faux 7/12 plane
   for(const sd of [-1,1]){
@@ -1123,7 +1127,8 @@ function sizePorchBeam(Lmax,wTL,wLL,pliesList=[2,3]){
 }
 function genPorch(){
   const layer='porch', lvl=1, x0=1+11/12, x1=WD-(1+11/12), yE=-8.75, yB=-7.75;   // 1'-0" overhang past the beam and the corner posts
-  add({layer,lvl,cat:'Ledger',sku:'PT-2x8',mode:'lf',len:x1-x0,label:'Porch ledger, bolted through rim',color:COL.pt,g:{t:'box',c:[WD/2,-0.75*IN,PORCH_SEAT+5.5*IN-7.25*IN/2+0.02],s:[x1-x0,1.5*IN,7.25*IN]}});
+  add({layer,lvl,cat:'Ledger',sku:'PT-2x8',mode:'lf',len:x1-x0,label:'Porch ledger, through-bolted to the 2x12 heel band and each truss heel (truss supplier designs the heels for the porch reaction)',color:COL.pt,g:{t:'box',c:[WD/2,-0.75*IN,PORCH_SEAT+5.5*IN-7.25*IN/2+0.02],s:[x1-x0,1.5*IN,7.25*IN]}});
+  add({layer,lvl,cat:'Rim',sku:'SYP-2x12',mode:'lf',len:WD,label:'Heel band 2x12 across the front truss heels (top of the front wall plate up), nailed to each heel; backs the porch ledger',color:COL.rim,g:{t:'box',c:[WD/2,0.75*IN,PLATE2F+11.25*IN/2],s:[WD,1.5*IN,11.25*IN]}});
   const XD=11+11/12, ENTRY_W=7;                                       // step posts 7'-0" o.c., centered on the 3080 entry door
   const posts=[x0+0.25, XD-ENTRY_W/2, XD+ENTRY_W/2, x1-0.25];
   const gXc=(posts[1]+posts[2])/2, gHW=(posts[2]-posts[1])/2, gGP=ENTRY_GP; // vaulted entry gable: porch rafters inside its valleys are cut back to the valley rafters
@@ -1624,7 +1629,7 @@ function buildChecks(){
   push('Heights & roof geometry', fh.every(o=>o.hdr.ok)?'ok':'warn','Front openings: 8\'-1 1/4" heads',`<code>${num(fh[0].avail,2)}"</code> below the double top plate, so headers max out at 2x8. Largest RO ${ftin(Math.max(...fh.map(o=>o.ro)))} vs (2) 2x8 allowable ${ftin(HDR_SPAN['roof+floor']['2x8'])}.`);
   const dr=(RTC+0.04-RIDGE_DWG)*12;
   if(!state.loftLow) push('Heights & roof geometry','warn','Ridge label doesn\'t match pitch + plate',`Rear plate ${num(PLATE2B,2)}' + ${num(HEEL_R*12,2)}" heel + 4/12 over 11'-4" puts the ridge at <code>${ftin(RTC+0.04)}</code>; A-3–A-6 call <code>21.8'</code> (${num(dr,1)}" lower). No positive heel reaches 21.8', so the label is the likely error. Truss designer to confirm before ordering.`);
-  { const sl=(PLATE2F-4.5/12)*12; push('Heights & roof geometry','warn','Balloon-framed front wall',`The front wall runs as one 2x6 wall from the slab to the roof truss seat (plate ${ftin(PLATE2F)}), replacing the 1st-floor plate + floor band + ${num((PLATE2F-SUB2)*12,0)}" knee wall. Studs ${ftin(sl/12)} cut from 12' stock @ 16" o.c. Verify the tall-wall stud size/spacing for your design wind speed (IRC R602.3(6)) or have the truss supplier's engineer confirm. The dining-side floor trusses are top-chord bearing on a 2x6 ledger nailed to the studs; 2x6 fireblocking at the floor line on the open-below run. The right (stair-side) wall also runs past the floor: studs ${ftin((SUB2-4.5/12))} to a top plate flush with the subfloor, the gable wall sits on it, and the stair header hangs on a (3) 2x6 stud pack.`); }
+  { const sl=(PLATE2F-4.5/12)*12; push('Heights & roof geometry','warn','Balloon-framed front wall',`The front wall runs as one 2x6 wall from the slab to the roof truss seat (plate ${ftin(PLATE2F)}), replacing the 1st-floor plate + floor band + ${num((PLATE2F-SUB2)*12,0)}" knee wall. Studs ${ftin(sl/12)} cut from 12' stock @ 16" o.c. Verify the tall-wall stud size/spacing for your design wind speed (IRC R602.3(6)) or have the truss supplier's engineer confirm. The dining-side floor trusses are top-chord bearing on a 2x6 ledger nailed to the studs; 2x6 fireblocking at the floor line on the open-below run. Both side walls also run past the floor: studs ${ftin((SUB2-4.5/12))} to a top plate flush with the subfloor, the gable walls sit on them, and the stair header hangs on a (3) 2x6 stud pack in the right wall.`); }
   const risers=Math.ceil(SUB2*12/7.75), rh=SUB2*12/risers;
   { const S=STATS.stair;
     if(S.nL<=2){ push('Heights & roof geometry','info',S.nL===2?'Stair: 1 step + landing step':'Stair: landing as the only step',`${ftin(SUB2)} rise → <code>${risers} risers @ ${num(rh,2)}"</code>. ${S.nL===2?`One full step (10" tread at ${num(rh,2)}") from the living room, then the ${ftin(S.W)} square corner landing as the second step (${num(S.HL*12,1)}" up)`:`One step (${num(rh,2)}") from the living room onto a ${ftin(S.W)} square corner landing`}, then a straight <code>${S.nU}R / ${S.nUT} × 10"</code> flight toward the rear. That flight needs ${ftin(S.nUT*S.tU)} of run, so it ends ${ftin(S.YT-BEAM_FACE())} past the beam B1 line, inside the loft floor. Framed with: B1 stopped at a new PSL column P2 beside the stair, a double trimmer truss along the stair's inner edge, and a (2) LVL header at the top riser carrying the shortened floor trusses.`);
@@ -1673,6 +1678,8 @@ function buildChecks(){
   // spans
   { const toc=24, inl = state.extOC===toc;
     { const q=fndQuantities(); push('Foundation','info',`Monolithic slab · ${num(q.total,1)} yd³ concrete`,`House: 4" slab over ${Math.round(q.area)} sf (${num(q.slab,1)} yd³), F1 thickened edge 12" W × 18" D (${num(q.edge,1)} yd³), F4 strips under bearing walls (${num(q.ib,1)} yd³). Patios 6" thick with tops 1" below the house slab: front porch ${num(q.porch,1)} yd³, rear patio ${Math.round(q.patioA)} sf ${num(q.patio,1)} yd³. Post and column pads ${num(q.pads,1)} yd³. Add 5–10% for waste and subgrade variation.`); }
+    push('Truss bearing','warn','Porch ledger sits on the truss heels','The porch ledger is above the front wall plate (it is in the 37" truss heel zone so the posts can be 8\'-10"). It bolts through a continuous 2x12 heel band into each heel; tell the truss supplier the porch roof hangs on the heels so they size the heel verticals and plates for it.');
+    push('Truss bearing','warn','Partitions under the floor trusses','Kitchen, hall, bath and W/D walls stop at 9\'-0" under the rear-bay floor trusses. They are non-bearing: tell the truss designer, and fasten the tops with floor-truss partition clips (or leave 1/4" and use slotted clips) so the trusses are not loaded mid-span.');
     push('Truss bearing','ok','Full bearing on the double top plate',`Each truss has a level bottom-chord seat across the full 5-1/2" of the 2x6 plate at the rear wall (plate ${ftin(PLATE2B)}) and the balloon-framed front wall (plate ${ftin(PLATE2F)}); the scissor slope starts at the inside face of the wall.`);
     push('Truss bearing','ok',state.trussStl?`Owner STL heels: ${num(HEEL_F*12,1)}" front, ${num(HEEL_R*12,1)}" rear`:HEEL_UP>0?'Raised heels (+6")':'Standard heels match the roof planes',HEEL_UP>0?`Top chords sit 6" above a standard heel at both bearings: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (7/12), with a 2x4 end vertical at the outside face and 2x10 vented blocking. Room for full-depth insulation over the plates; the roof and ridge rise 6".`:`Top-chord bottom edge meets the plate at the outside face: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (7/12) for 2x4 chords. Ridge, knee-wall height and rake-wall plates are all derived from these.`);
     push('Truss bearing','ok','Uplift: H2.5A at every bearing',`${STATS.trusses*2} ties, one per truss end, on the inside face of the plate (shown in steel grey). Vented 2x4 blocking sits on the inside edge of the plate between trusses, below the sheathing.`);
@@ -2928,7 +2935,7 @@ async function exportPdfSet(){
         'Grade line is the proposed finished grade from the 3D model at this cut.',
         'Main roof: trusses 7/12 front (parallel chord) / 4/12 rear (scissor), vaulted loft ceiling. Rear 4/12: 4" eave + rake (dormer look); faux 7/12 ladder rake (dashed) turns 90° into a sloped 1 ft eave return (no boxed pork chop).',
         'Front wall: balloon-framed 2x6 @ 16" from slab to the roof truss seat (no loft knee wall); dining-side floor trusses top-chord bear on a 2x6 ledger; 2x6 fireblocking at the floor line.',
-        'Right (stair-side) wall: studs run past the loft floor, top plate flush with the subfloor; gable wall sits on it (no floor band).',
+        'Both side walls: studs run past the loft floor, top plate flush with the subfloor; the gable walls sit on them (no floor band, no end floor truss on the wall).',
         'Insulation (typ.): R-21 2x6 walls, R-38/49 at roof, R-10 slab edge where required by climate zone (IRC N1102).',
         'Loft floor framing per S-sheets / floor truss supplier.',
       ],DX+DW-330,PH-MG-150,320,7); }
