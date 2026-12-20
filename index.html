@@ -507,7 +507,7 @@ function makeWalls(){ layoutInterior(); return [
   {id:'W3',name:'Rear wall (main)',layer:'l1ext',lvl:0,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
    openings:[mull(6.75,'2030',2,H1,'(2) 2030SH mulled (sink)'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
    sheath:{outer:DP,side:1,from:0,to:14.5,z0:0,top:SUB2}},
-  {id:'W4',name:'Right wall',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[12],
+  {id:'W4',name:'Right wall (studs run past the loft floor)',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:SUB2,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[12],
    openings:[win(4,'2524',H1,'2524FX stair'),win(20,'26211',H1,'26211DH bath')],
    sheath:{outer:WD,side:1,from:0,to:DP,z0:0,top:SUB2}},
   {id:'B1',name:'Bedroom left wall',dwTop:PLATE1,layer:'l1ext',lvl:0,axis:'y',at:14.5+T6/2,from:DP,to:BK-T6,size:'2x6',base:0,top:shedSeat,breaks:[],ext:true,pt:true,bearing:'none',ends:[0,0],
@@ -847,8 +847,8 @@ function genFloor(){
     STATS.floorLayout={rear:(tO-I11X+T4/2+J.w*IN/2)/(even(I11X-T4/2-J.w*IN/2,tO).length-1)*12, jack:(XR-tI)/(even(tI,XR).length-1)*12};
   } else { for(const X of xsAll.filter(x=>x>I11X+0.3)){ joist(X,BEAM_Y+BW/2,DP-rimT,'· rear bay (hung from B1)'); hangers++; } }
   if(HOLE){ for(const X of [HX0-J.w*IN/2, HX0-1.5*J.w*IN]) joist(X,BEAM_Y+BW/2,DP-rimT,'· 2-ply girder truss (double trimmer) at stair opening, carries stair header'); hangers+=2;
-    for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-2x12',mode:'piece',len:WD-rimT-HX0,label:'Stair header SH · (2) 2x12 #2 SYP (hangers to girder truss + right band)',color:COL.header,g:{t:'box',c:[(HX0+WD-rimT)/2,HY+(i+0.5)*1.5*IN,top-11.25*IN/2],s:[WD-rimT-HX0,1.5*IN,11.25*IN]}});
-    STATS.shSpan=WD-rimT-HX0; STATS.shJack=DP-rimT-(HY+HDW);
+    for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-2x12',mode:'piece',len:WD-T6-HX0,label:'Stair header SH · (2) 2x12 #2 SYP (face-mount hangers to the girder truss + a (3) 2x6 stud pack in the right wall)',color:COL.header,g:{t:'box',c:[(HX0+WD-T6)/2,HY+(i+0.5)*1.5*IN,top-11.25*IN/2],s:[WD-T6-HX0,1.5*IN,11.25*IN]}});
+    STATS.shSpan=WD-T6-HX0; add({layer,lvl,cat:'Posts',sku:'SYP-2x6',mode:'piece',qty:3,len:SUB2-4.5*IN,label:'Stud pack (3) 2x6 in the right wall under the stair header SH, slab to top plate (carries the SH hanger)',color:COL.header,g:{t:'box',c:[WD-T6/2,HY+1.5*IN,(SUB2)/2],s:[T6,4.5*IN,SUB2-0.05]}}); STATS.shJack=DP-rimT-(HY+HDW);
     hangers+=2; }
   if(STATS.floorLayout) STATS.floorLayout.front=STATS.floorLayoutF;
   // rim / band
@@ -860,7 +860,9 @@ function genFloor(){
     add({layer,lvl,cat:'Blocking',sku:'SYP-2x6',mode:'lf',len:WD-xL,label:'Fireblocking 2x6 between the tall front studs at the floor line (open-to-below run, IRC R302.11)',color:COL.rim,g:{t:'box',c:[(xL+WD)/2,T6/2,top-0.75*IN],s:[WD-xL,5.5*IN,1.5*IN]}}); }
   rim([WD/2,DP-rimT/2,zc],[WD,rimT,dz],WD,'Rear rim');
   rim([I11X+T4/2-rimT/2,T6+(BEAM_Y-BW/2-T6)/2,zc],[rimT,BEAM_Y-BW/2-T6,dz],BEAM_Y-BW/2-T6,'Band on top of wall I11 at the open-below edge (B1 bears on post P1 behind it)');
-  { const ye=HOLE?HY:BEAM_Y-BW/2; rim([WD-rimT/2,(T6+ye)/2,zc],[rimT,ye-T6,dz],ye-T6,HOLE?'Right band at open-below + stair opening':'Right band at open-below'); }
+  // right wall runs past the floor (top plate flush with the subfloor): no right band; a 2x6 nailer on its inside face catches the
+  // subfloor edge and is the floor-line fireblock
+  add({layer,lvl,cat:'Blocking',sku:'SYP-2x6',mode:'lf',len:DP-2*T6,label:'Subfloor nailer / fireblock 2x6 on the inside face of the right wall at the floor line',color:COL.rim,g:{t:'box',c:[WD-T6-0.75*IN,DP/2,top-2.75*IN],s:[1.5*IN,DP-2*T6,5.5*IN]}});
 
 
 
@@ -1622,7 +1624,7 @@ function buildChecks(){
   push('Heights & roof geometry', fh.every(o=>o.hdr.ok)?'ok':'warn','Front openings: 8\'-1 1/4" heads',`<code>${num(fh[0].avail,2)}"</code> below the double top plate, so headers max out at 2x8. Largest RO ${ftin(Math.max(...fh.map(o=>o.ro)))} vs (2) 2x8 allowable ${ftin(HDR_SPAN['roof+floor']['2x8'])}.`);
   const dr=(RTC+0.04-RIDGE_DWG)*12;
   if(!state.loftLow) push('Heights & roof geometry','warn','Ridge label doesn\'t match pitch + plate',`Rear plate ${num(PLATE2B,2)}' + ${num(HEEL_R*12,2)}" heel + 4/12 over 11'-4" puts the ridge at <code>${ftin(RTC+0.04)}</code>; A-3–A-6 call <code>21.8'</code> (${num(dr,1)}" lower). No positive heel reaches 21.8', so the label is the likely error. Truss designer to confirm before ordering.`);
-  { const sl=(PLATE2F-4.5/12)*12; push('Heights & roof geometry','warn','Balloon-framed front wall',`The front wall runs as one 2x6 wall from the slab to the roof truss seat (plate ${ftin(PLATE2F)}), replacing the 1st-floor plate + floor band + ${num((PLATE2F-SUB2)*12,0)}" knee wall. Studs ${ftin(sl/12)} cut from 12' stock @ 16" o.c. Verify the tall-wall stud size/spacing for your design wind speed (IRC R602.3(6)) or have the truss supplier's engineer confirm. The dining-side floor trusses are top-chord bearing on a 2x6 ledger nailed to the studs; 2x6 fireblocking at the floor line on the open-below run.`); }
+  { const sl=(PLATE2F-4.5/12)*12; push('Heights & roof geometry','warn','Balloon-framed front wall',`The front wall runs as one 2x6 wall from the slab to the roof truss seat (plate ${ftin(PLATE2F)}), replacing the 1st-floor plate + floor band + ${num((PLATE2F-SUB2)*12,0)}" knee wall. Studs ${ftin(sl/12)} cut from 12' stock @ 16" o.c. Verify the tall-wall stud size/spacing for your design wind speed (IRC R602.3(6)) or have the truss supplier's engineer confirm. The dining-side floor trusses are top-chord bearing on a 2x6 ledger nailed to the studs; 2x6 fireblocking at the floor line on the open-below run. The right (stair-side) wall also runs past the floor: studs ${ftin((SUB2-4.5/12))} to a top plate flush with the subfloor, the gable wall sits on it, and the stair header hangs on a (3) 2x6 stud pack.`); }
   const risers=Math.ceil(SUB2*12/7.75), rh=SUB2*12/risers;
   { const S=STATS.stair;
     if(S.nL<=2){ push('Heights & roof geometry','info',S.nL===2?'Stair: 1 step + landing step':'Stair: landing as the only step',`${ftin(SUB2)} rise → <code>${risers} risers @ ${num(rh,2)}"</code>. ${S.nL===2?`One full step (10" tread at ${num(rh,2)}") from the living room, then the ${ftin(S.W)} square corner landing as the second step (${num(S.HL*12,1)}" up)`:`One step (${num(rh,2)}") from the living room onto a ${ftin(S.W)} square corner landing`}, then a straight <code>${S.nU}R / ${S.nUT} × 10"</code> flight toward the rear. That flight needs ${ftin(S.nUT*S.tU)} of run, so it ends ${ftin(S.YT-BEAM_FACE())} past the beam B1 line, inside the loft floor. Framed with: B1 stopped at a new PSL column P2 beside the stair, a double trimmer truss along the stair's inner edge, and a (2) LVL header at the top riser carrying the shortened floor trusses.`);
@@ -2926,6 +2928,7 @@ async function exportPdfSet(){
         'Grade line is the proposed finished grade from the 3D model at this cut.',
         'Main roof: trusses 7/12 front (parallel chord) / 4/12 rear (scissor), vaulted loft ceiling. Rear 4/12: 4" eave + rake (dormer look); faux 7/12 ladder rake (dashed) turns 90° into a sloped 1 ft eave return (no boxed pork chop).',
         'Front wall: balloon-framed 2x6 @ 16" from slab to the roof truss seat (no loft knee wall); dining-side floor trusses top-chord bear on a 2x6 ledger; 2x6 fireblocking at the floor line.',
+        'Right (stair-side) wall: studs run past the loft floor, top plate flush with the subfloor; gable wall sits on it (no floor band).',
         'Insulation (typ.): R-21 2x6 walls, R-38/49 at roof, R-10 slab edge where required by climate zone (IRC N1102).',
         'Loft floor framing per S-sheets / floor truss supplier.',
       ],DX+DW-330,PH-MG-150,320,7); }
@@ -3056,7 +3059,7 @@ async function exportPdfSet(){
           ...(n('FT3')?[['FT3',`${STATS.joistName}, jack at stair`,String(n('FT3')),len(/jack/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.jack/12)} o.c.`:'@ 16"','Top-flange hanger to SH · rear rim','Short span, OK']]:[]),
           ...(n('GT1')?[['GT1',`2-ply girder ${STATS.joistName}`,`${n('GT1')} plies`,len(/girder/),'At stair opening',`Hanger to B1 at P2 · rear rim; carries SH (~${num(shRx)} lb)`,'Supplier design (point load from SH)']]:[]),
           ['B1',`(${STATS.b1Plies||3}) 1-3/4" x 11-7/8" LVL, flush`,'1',ftin(BL0-B1S0),'—','P1 · P2; FT1 in top-flange hangers',cB.fb?`fb ${num(cB.fb)}/2,600 psi · L/${num(cB.rl)} LL · L/${num(cB.rt)} TL`:''],
-          ...(cH?[['SH','(2) 2x12 #2 SYP stair header','1',ftin(cH.L),'—','Face-mount hanger to GT1 · right band',`fb ${num(cH.fb)}/750 · fv ${num(cH.fv)}/175 · L/${num(Math.min(cH.r,9999))}`]]:[]),
+          ...(cH?[['SH','(2) 2x12 #2 SYP stair header','1',ftin(cH.L),'—','Face-mount hangers to GT1 · (3) 2x6 stud pack in right wall',`fb ${num(cH.fb)}/750 · fv ${num(cH.fv)}/175 · L/${num(Math.min(cH.r,9999))}`]]:[]),
           ['P1','(3) 2x4 #2 SYP built-up post in wall I11','1',ftin(PLATE1-11.875*IN),'—','F4 thickened slab',cS.c3?`${num(cS.R)} of ${num(cS.c3)} lb`:''],
           ...(STATS.stairHole?[['P2','(3) 2x6 #2 SYP built-up column in wall I13','1',ftin(PLATE1-11.875*IN),'—','F3 pad, ABU base / post base',cS.cP?`${num(cS.P2)} of ${num(cS.cP)} lb`:'']]:[]),
           ['RB','1-1/8" x 11-7/8" rim board','—',`${num(rimLF)} LF`,'—','On plates; toe-nail per mfr.','—'],
