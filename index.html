@@ -582,6 +582,7 @@ const PB = {
   'GWB-12':{name:'1/2" gypsum board 4×12',cat:'Drywall',unit:'sheet',price:18.50,w:'P',sf:48},
   'OSB-716':{name:'7/16" OSB wall sheathing 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:15.75,w:'P'},
   'SUB-2332':{name:'23/32" T&G subfloor 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:39.50,w:'P'},
+  'SOF-TG':{name:'1x6 T&G pine soffit / porch ceiling, stained (32 sf bundle)',cat:'Sheathing & Subfloor',unit:'sheet',price:105.00,w:'P',sf:32},
   'SOF-38':{name:'3/8" beadboard soffit / porch ceiling panel 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:38.00,w:'P'},
   'FACE-58':{name:'5/8" smooth trim panel (porch fascia, end & gable faces) 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:42.00,w:'P'},
   'RSH-58':{name:'5/8" radiant-barrier OSB roof deck 4×8 (24/16 span rated)',cat:'Sheathing & Subfloor',unit:'sheet',price:27.50,w:'P'},
@@ -1029,6 +1030,11 @@ function genTrusses(){
       const dir = y0<YR?1:-1; for(let y=y0+dir*0.6; dir>0? y<YR-0.3 : y>YR+0.3; y+=dir*2){ const x0=Math.min(xe,xf)+0.75*IN, x1=Math.max(xe,xf)-0.75*IN, len=x1-x0;
         add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'lf',len,label:'Rake ladder block @ 24" (gable end rafter to fly rafter)',color:COL.rafter,g:{t:'box',c:[(x0+x1)/2,y,tc(y)-plumb(2.75/12,pitchAt(y))],s:[len,1.5*IN,5.5*IN]}}); } }
   }
+  // wood soffits: main eaves (under the truss tails) and both gable rakes (under the ladder overhangs)
+  { const dF=plumb(3.5/12,PF_)+0.02, dB=plumb(3.5/12,PB_)+0.02, d6=y=>plumb(5.5/12,pitchAt(y))+0.02;
+    soffit(layer,lvl,'main front eave',[15,-0.05,tc(-0.05)-dF],[15,-OH+0.07,tc(-OH+0.07)-dF],WD+2*OH);
+    soffit(layer,lvl,'main rear eave',[15,DP+0.05,tc(DP+0.05)-dB],[15,DP+OH-0.07,tc(DP+OH-0.07)-dB],WD+2*OH);
+    for(const xc of [-OH/2,WD+OH/2]) for(const [y0,y1] of [[-OH,YR],[YR,DP+OH]]) soffit(layer,lvl,'gable rake overhang',[xc,y0,tc(y0)-d6(y0)],[xc,y1,tc(y1)-d6(y1)],OH-0.08); }
   // sub-fascia & vented eave blocking
   for(const y of [-OH, DP+OH]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:WD+2*OH,label:'Sub-fascia (main eave)',color:COL.rafter,g:{t:'box',c:[WD/2,y,tc(y)-0.24],s:[WD+2*OH,1.5*IN,5.5*IN]}});
   // vented 2x4 eave blocks, one per truss bay, on the inside edge of each bearing plate
@@ -1076,6 +1082,8 @@ function genShed(){
   for(const [xf,xin] of (state.wrap?[[WD+OH-0.75*IN,WD]]:[[-OH+0.75*IN,0],[WD+OH-0.75*IN,WD]])){ const ph=plumb(2.75/12,REAR_P), a=[xf,yL,shedSeat(yL)+ph], b=[xf,yE,shedSeat(yE)+ph];
     add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:stickLen(a,b),label:'Shed fly rafter (18" rake)',color:COL.rafter,g:{t:'stick',a,b,w:1.5*IN,d:5.5*IN}});
     for(let y=yL+0.6; y<yE-0.2; y+=2){ const len=Math.abs(xin-xf); add({layer,lvl,cat:'Rafters',sku:'SYP-2x4',mode:'lf',len,label:'Shed rake ladder lookout @ 24"',color:COL.rafter,g:{t:'box',c:[(xf+xin)/2,y,shedSeat(y)+plumb(1.75/12,REAR_P)+0.13],s:[len,1.5*IN,3.5*IN]}}); } }
+  { const xa=0+(state.wrap?0:-OH), xb=WD+OH; soffit(layer,lvl,'rear shed eave',[(xa+xb)/2,BK+0.05,shedSeat(BK+0.05)-0.02],[(xa+xb)/2,yE-0.07,shedSeat(yE-0.07)-0.02],xb-xa);
+    for(const xc of (state.wrap?[WD+OH/2]:[-OH/2,WD+OH/2])) soffit(layer,lvl,'rear shed rake',[xc,yL,shedSeat(yL)-0.02],[xc,BK,shedSeat(BK)-0.02],OH-0.08); }
   STATS.shedArea = (WD+(state.wrap?OH:2*OH))*(yE-DP)*Math.hypot(1,REAR_P); 
   STATS.ledgerLF = (STATS.ledgerLF||0)+WD; STATS.posts=(STATS.posts||0)+pX.length;
 }
@@ -1128,7 +1136,9 @@ function genPorch(){
   add({layer,lvl,cat:'Ledger',sku:'SYP-2x4',mode:'lf',len:xR-xL,label:'Porch ceiling ledger 2x4 on the house wall (bottom flush with the beam)',color:COL.rafter,g:{t:'box',c:[(xL+xR)/2,-0.75*IN,zC+1.75*IN],s:[xR-xL,1.5*IN,3.5*IN]}});
   for(let x=xL+0.06; x<=xR-0.05; x+=2){ const X=Math.min(x,xR-0.06); cJ.push(X);
     add({layer,lvl,cat:'Ceiling joists',sku:'SYP-2x4',mode:'lf',len:-yF,label:'Porch ceiling joist 2x4 @ 24" (wall ledger to the beam)',color:COL.rafter,g:{t:'box',c:[X,yF/2,zC+1.75*IN],s:[1.5*IN,-yF,3.5*IN]}}); }
-  add({layer,lvl,cat:'Fascia',sku:'SOF-38',mode:'area',area:(xR-xL)*(-yF),label:'Porch flat ceiling · 3/8" beadboard (inside the beam line, white)',color:'#efece6',g:{t:'box',c:[(xL+xR)/2,yF/2,zC-0.03],s:[xR-xL,-yF,0.04]}});
+  add({layer,lvl,cat:'Soffit',sku:'SOF-TG',mode:'area',area:(xR-xL)*(-yF),label:'Soffit · porch flat ceiling (inside the beam line) · 1x6 T&G pine, stained',color:'#c08a57',g:{t:'box',c:[(xL+xR)/2,yF/2,zC-0.03],s:[xR-xL,-yF,0.04]}});
+  soffit(layer,lvl,'porch front overhang',[(xa+xb)/2,yF-0.03,porchSeat(yF-0.03)-0.02],[(xa+xb)/2,yE+0.07,porchSeat(yE+0.07)-0.02],xb-xa-0.14);
+  for(const [p,q] of [[xa+0.07,xL-0.03],[xR+0.03,xb-0.07]]) soffit(layer,lvl,'porch side overhang',[(p+q)/2,-0.05,porchSeat(-0.05)-0.02],[(p+q)/2,yF-0.03,porchSeat(yF-0.03)-0.02],q-p);
   { const top=zR0(yF), gl=gXc-gHW, gr=gXc+gHW, btp=porchSeat(yB), pts=[[xL,zC],[xR,zC],[xR,top],[gr,top],[gr,btp],[gl,btp],[gl,top],[xL,top]], ar=(xR-xL)*(top-zC)-(gr-gl)*(top-btp);
     add({layer:'wsheath',lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area:ar,label:`Porch front face on the beam line · 7/16" OSB, board & batten (${num(ar,1)} sf)`,color:COL.osb,g:{t:'shape',axis:'x',outer:yF-0.02,side:-1,pts,holes:[]}}); }
   for(const [xe,sd] of [[xL,-1],[xR,1]]){ const pts=[[yF,zC],[-0.05,zC],[-0.05,zR0(-0.05)],[yF,zR0(yF)]], ar=(-yF)*((zR0(0)+zR0(yF))/2-zC);
@@ -1384,9 +1394,13 @@ function genCarport0(C){ const layer='carport', lvl=0, xc=(C.x0+C.x1)/2, hw=(C.x
   for(const [ye,sd] of [[C.y0,-1],[C.y1,1]]){ const pts=[[C.x0,bt],[C.x1,bt],[xc,rz(xc)]], ar=hw*(rz(xc)-bt);   // gable ends closed above the beams, board & batten
     add({layer:'wsheath',lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area:ar,label:`Carport gable end · 7/16" OSB, board & batten (${num(ar,1)} sf)`,color:COL.osb,g:{t:'shape',axis:'x',outer:ye+sd*0.02,side:sd,pts,holes:[]}});
     for(let x=C.x0+16*IN; x<C.x1-0.1; x+=16*IN){ const t=rz(x)-0.05, b=bt; if(t-b<0.15) continue; add({layer,lvl,cat:'Studs',sku:'SYP-2x4',mode:'lf',len:t-b,label:'Carport gable stud 2x4 @ 16"',color:COL.stud,g:{t:'box',c:[x,ye-sd*0.15,(t+b)/2],s:[1.5*IN,3.5*IN,t-b]}}); } }
+  for(const sd of [-1,1]){ const xo=xc+sd*(hw+ov-0.07), xi=xc+sd*hw; soffit(layer,lvl,'carport eave',[xo,(C.y0+C.y1)/2,rz(xo)-0.02],[xi,(C.y0+C.y1)/2,rz(xi)-0.02],C.y1-C.y0+2*ov);
+    for(const yc of [C.y0-ov/2,C.y1+ov/2]) soffit(layer,lvl,'carport gable overhang',[xi,yc,rz(xi)-0.02],[xc+sd*0.06,yc,rz(xc)-0.02],ov-0.08); }
   const sl=(hw+ov)*Math.hypot(1,C.P), L=C.y1-C.y0+2*ov; STATS.carportArea=2*sl*L; STATS.carportRafters=n;
   for(const sd of [-1,1]) add({layer,lvl,cat:'Roof deck',sku:'RSH-58',mode:'area',area:sl*L,label:`Carport roof deck 5/8" (${num(sl*L)} sf)`,color:COL.roof,g:{t:'stick',a:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+R6+0.03],b:[xc,(C.y0+C.y1)/2,rz(xc)+R6+0.03],w:L,d:0.04,op:0.55}});
 }
+// stained 1x6 T&G wood soffit panel laid on the underside of rafters / truss tails (a thin plane from a to b, w wide)
+function soffit(layer,lvl,label,a,b,w){ const len=stickLen(a,b); if(len<0.05||w<0.05) return; add({layer,lvl,cat:'Soffit',sku:'SOF-TG',mode:'area',area:len*w,label:`Soffit · ${label} · 1x6 T&G pine, stained`,color:'#c08a57',g:{t:'stick',a,b,w,d:0.04}}); }
 function genHardware(){
   const layer='hardware', H=(sku,qty,label)=>{ if(qty>0) add({layer,lvl:0,cat:'Hardware',sku,mode:'ea',qty:Math.ceil(qty),label}); };
   let ab=0, extLF=0, pins=0;
@@ -1972,6 +1986,7 @@ const FM={
   door:new THREE.MeshStandardMaterial({color:'#262d33',roughness:0.4,metalness:0.1}),
   sash:new THREE.MeshStandardMaterial({color:'#20262b',roughness:0.5,metalness:0.2}),
   stain:new THREE.MeshStandardMaterial({color:'#7a5a3c',roughness:0.72,metalness:0}),
+  wood:new THREE.MeshStandardMaterial({color:'#d4a271',emissive:'#5a3818',emissiveIntensity:0.55,roughness:0.7,metalness:0,side:THREE.DoubleSide}),
   metalL:new THREE.MeshStandardMaterial({color:'#d9dde0',roughness:0.28,metalness:0.7,side:THREE.DoubleSide}),
   seamL:new THREE.MeshStandardMaterial({color:'#e6e9eb',roughness:0.25,metalness:0.75}),
   capS:new THREE.MeshStandardMaterial({color:'#45494d',roughness:0.95,metalness:0}),
@@ -2052,7 +2067,7 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
 }
 function applyFinish(){ const on=!!state.finish; if(on) finEnv();
   for(const ms of meshes){ const m=M[ms.userData.mi]; if(!m||!['porch','shed','carport','trusses','l1ext','wrap'].includes(m.layer)) continue; if(ms.material===selMat) continue;
-    const fm=!on?null:/Fascia|fascia|rake board|Rake board|Faux 8\/12 rake/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
+    const fm=!on?null:m.cat==='Soffit'?FM.wood:/Fascia|fascia|rake board|Rake board|Faux 8\/12 rake/.test(m.cat+' '+m.label)?FM.trim:/Post/i.test(m.cat)&&m.layer!=='l1ext'?FM.trim:m.layer!=='l1ext'&&/Beam|Rafter|Fascia|Header|Ridge|Girder|Truss/i.test(m.cat+' '+m.label)&&m.layer!=='trusses'?FM.stain:null; ms.material=fm||ms.userData.mat; }
   for(const c of groups.carport.children) if(c.userData.fin) c.visible=on; for(const id of ['wsheath','rsheath','hardware']) groups[id].visible=on?false:state.layers[id].vis; finGroup.visible=on; dimsGroup.visible=dimsOn(); labelsEl.hidden=!dimsOn(); const b=document.getElementById('b-finish'); if(b) b.setAttribute('aria-pressed',on); }
 function setFinish(on){ state.finish=on; try{ localStorage.setItem('bastine.finish',on?'1':'0'); }catch(e){} buildFinish(); applyFinish(); }
 
