@@ -944,6 +944,11 @@ function genFauxRakesLand(layer,lvl,FG){ const P=FG.P, zt=FG.zt, out=OH, ys=YR+0
       else add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:out,label:`Faux 7/12 rake (${lbl}) · ladder lookout 2x4 @ 16" (on the gable-wall ledger)`,color:COL.rafter,g:{t:'stick',a:[X(0.15),y,zt(y)-0.2],b:[X(out-0.1),y,zt(y)-0.2],w:1.5*IN,d:3.5*IN}}); }
     add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:(ye-ys)*sl,label:`Faux 7/12 rake (${lbl}) · fly rafter / rake board 2x6 (foot cut to land on the back porch roof)`,color:COL.rafter,g:{t:'stick',a:[xo,ys,zt(ys)-0.25],b:[xo,ye-0.2,zt(ye-0.2)-0.25],w:1.5*IN,d:5.5*IN}});
     add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:Math.hypot(out,ye-DP)+0.5,label:`Faux 7/12 rake (${lbl}) · 2x4 sleeper on the porch roof deck under the foot (step flashing over)`,color:COL.pt,g:{t:'stick',a:[xw,DP+0.1,shedDeckTop(DP+0.1)+0.07],b:[xo,ye-0.1,shedDeckTop(ye-0.1)+0.07],w:1.5*IN,d:1.5*IN*0+3.5*IN}});
+    // foot return: close the wedge between the faux rake and the back porch roof with short cheek walls (both faces) so the rake dies into the roof cleanly
+    { const top=y=>zt(y)-0.42, dk=y=>shedDeckTop(y); let yE=DP; while(yE<ye && top(yE)-dk(yE)>0.05) yE+=0.02; const N=12, ptsT=[]; for(let k=N;k>=0;k--){ const y=DP+(yE-DP)*k/N; ptsT.push([y,top(y)]); }
+      const pts=[[DP,dk(DP)],[yE,dk(yE)],...ptsT.slice(1)], ar=(yE-DP)*(top(DP)-dk(DP))/2;
+      for(const [xf,sf] of [[xo,side],[xw,-side]]) add({layer:'wsheath',lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area:ar,label:`Faux 7/12 rake (${lbl}) · foot return cheek ${xf===xo?'outer':'inner'} face · 7/16" OSB, board & batten (${num(ar,1)} sf)`,color:COL.osb,g:{t:'shape',axis:'y',outer:xf+sf*0.02,side:sf,pts,holes:[]}});
+      for(let y=DP+16*IN; y<yE-0.15; y+=16*IN) for(const xf of [xo-side*1.75*IN, xw+side*1.75*IN]){ const h=top(y)-dk(y)-0.1; if(h>0.2) add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:h,label:`Faux 7/12 rake (${lbl}) · foot return cheek stud 2x4 @ 16"`,color:COL.stud,g:{t:'box',c:[xf,y,dk(y)+0.05+h/2],s:[3.5*IN,1.5*IN,h]}}); } }
     const poly=[[xw,ys],[xo,ys],[xo,ye],[xw,ye]];
     for(const t of [[0,1,2],[0,2,3]]) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,y>=ye-1e-6?shedDeckTop(y)+0.02:zt(y)-0.7); }
     area+=out*(ye-ys)*sl; }
