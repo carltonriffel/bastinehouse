@@ -932,7 +932,7 @@ function stickLen(a,b){ return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]); }
 // Lookouts near the ridge are inside the truss depth and nail to the first common truss; lower down they hang on a 2x6 ledger on the gable wall.
 const shedDeckTop = Y => shedSeat(Y)+5.5*IN+0.05;
 function fauxGeom(){ const P=PF_, zt=Y=>RTC-(Y-YR)*P;
-  if(state.trussStl){ const ye=Math.max(DP,(RTC+YR*P-SHED_SEAT-DP*REAR_P-5.5*IN)/(P-REAR_P)); return {P, zt, ye, cut:false, land:true, yw:DP, pl:'7/12'}; }
+  if(state.trussStl){ const ye=DP+OH; return {P, zt, ye, cut:false, land:true, yw:DP, pl:'7/12'}; }
   let ye=DP+OH, cut=false; const yClear = YR + (RTC - 0.7 - (SHED_SEAT + 0.45))/P; if(yClear<DP){ ye=yClear; cut=true; }
   return {P, zt, ye, cut, yw:cut?ye:DP, pl:'7/12'}; }
 function genFauxRakesLand(layer,lvl,FG){ const P=FG.P, zt=FG.zt, out=OH, ys=YR+0.3, ye=FG.ye, sl=Math.hypot(1,P), TX=trussXs(); let area=0, pos=[], spos=[];
@@ -942,16 +942,16 @@ function genFauxRakesLand(layer,lvl,FG){ const P=FG.P, zt=FG.zt, out=OH, ys=YR+0
     const y1=DP-0.25, n=Math.max(1,Math.round((y1-ys-0.3)/(16*IN))); for(let k=0;k<=n;k++){ const y=ys+0.3+(y1-ys-0.3)*k/n;
       if(fits(y)){ const len=Math.abs(xo-side*0.1-xt); add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len,label:`Faux 7/12 rake (${lbl}) · ladder lookout 2x4 @ 16" (through the gable wall, nailed to the first common truss)`,color:COL.rafter,g:{t:'stick',a:[xt,y,zt(y)-0.2],b:[xo-side*0.1,y,zt(y)-0.2],w:1.5*IN,d:3.5*IN}}); }
       else add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:out,label:`Faux 7/12 rake (${lbl}) · ladder lookout 2x4 @ 16" (on the gable-wall ledger)`,color:COL.rafter,g:{t:'stick',a:[X(0.15),y,zt(y)-0.2],b:[X(out-0.1),y,zt(y)-0.2],w:1.5*IN,d:3.5*IN}}); }
-    add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:(ye-ys)*sl,label:`Faux 7/12 rake (${lbl}) · fly rafter / rake board 2x6 (foot cut to land on the back porch roof)`,color:COL.rafter,g:{t:'stick',a:[xo,ys,zt(ys)-0.25],b:[xo,ye-0.2,zt(ye-0.2)-0.25],w:1.5*IN,d:5.5*IN}});
-    add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:Math.hypot(out,ye-DP)+0.5,label:`Faux 7/12 rake (${lbl}) · 2x4 sleeper on the porch roof deck under the foot (step flashing over)`,color:COL.pt,g:{t:'stick',a:[xw,DP+0.1,shedDeckTop(DP+0.1)+0.07],b:[xo,ye-0.1,shedDeckTop(ye-0.1)+0.07],w:1.5*IN,d:1.5*IN*0+3.5*IN}});
-    // foot return: close the wedge between the faux rake and the back porch roof with short cheek walls (both faces) so the rake dies into the roof cleanly
-    { const top=y=>zt(y)-0.42, dk=y=>shedDeckTop(y); let yE=DP; while(yE<ye && top(yE)-dk(yE)>0.05) yE+=0.02; const N=12, ptsT=[]; for(let k=N;k>=0;k--){ const y=DP+(yE-DP)*k/N; ptsT.push([y,top(y)]); }
-      const pts=[[DP,dk(DP)],[yE,dk(yE)],...ptsT.slice(1)], ar=(yE-DP)*(top(DP)-dk(DP))/2;
-      for(const [xf,sf] of [[xo,side],[xw,-side]]) add({layer:'wsheath',lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area:ar,label:`Faux 7/12 rake (${lbl}) · foot return cheek ${xf===xo?'outer':'inner'} face · 7/16" OSB, board & batten (${num(ar,1)} sf)`,color:COL.osb,g:{t:'shape',axis:'y',outer:xf+sf*0.02,side:sf,pts,holes:[]}});
-      for(let y=DP+16*IN; y<yE-0.15; y+=16*IN) for(const xf of [xo-side*1.75*IN, xw+side*1.75*IN]){ const h=top(y)-dk(y)-0.1; if(h>0.2) add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:h,label:`Faux 7/12 rake (${lbl}) · foot return cheek stud 2x4 @ 16"`,color:COL.stud,g:{t:'box',c:[xf,y,dk(y)+0.05+h/2],s:[3.5*IN,1.5*IN,h]}}); } }
-    const poly=[[xw,ys],[xo,ys],[xo,ye],[xw,ye]];
-    for(const t of [[0,1,2],[0,2,3]]) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,y>=ye-1e-6?shedDeckTop(y)+0.02:zt(y)-0.7); }
-    area+=out*(ye-ys)*sl; }
+    add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:(ye-ys)*sl,label:`Faux 7/12 rake (${lbl}) · fly rafter / rake board 2x6`,color:COL.rafter,g:{t:'stick',a:[xo,ys,zt(ys)-0.25],b:[xo,ye-0.2,zt(ye-0.2)-0.25],w:1.5*IN,d:5.5*IN}});
+    // eave return: the rake turns 90° at the foot and runs 2'-0" back along the rear wall with the same 18" overhang
+    const RET=2, xr=xw-side*RET, zf=y=>zt(y)-0.25;
+    add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:RET+out,label:`Faux 7/12 rake (${lbl}) · eave return fascia 2x6, level (turns 90° at the foot, 2'-0" back along the rear wall)`,color:COL.rafter,g:{t:'stick',a:[xo,ye-0.0625,zf(ye)],b:[xr,ye-0.0625,zf(ye)],w:1.5*IN,d:5.5*IN}});
+    add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:out*sl,label:`Faux 7/12 rake (${lbl}) · eave return end board 2x6 (closes the return at the rear wall)`,color:COL.rafter,g:{t:'stick',a:[xr,DP+0.02,zf(DP)],b:[xr,ye,zf(ye)],w:1.5*IN,d:5.5*IN}});
+    add({layer,lvl,cat:'Rake',sku:'SYP-2x6',mode:'lf',len:RET,label:`Faux 7/12 rake (${lbl}) · eave return ledger 2x6 on the rear wall`,color:COL.pt,g:{t:'stick',a:[xw,DP+0.07,zt(DP)-0.42],b:[xr,DP+0.07,zt(DP)-0.42],w:1.5*IN,d:5.5*IN}});
+    for(const f of [0.75,1.4]) add({layer,lvl,cat:'Rake',sku:'SYP-2x4',mode:'lf',len:out,label:`Faux 7/12 rake (${lbl}) · eave return lookout 2x4 (ledger to fascia)`,color:COL.rafter,g:{t:'stick',a:[xw-side*f,DP+0.15,zt(DP+0.15)-0.2],b:[xw-side*f,ye-0.15,zt(ye-0.15)-0.2],w:1.5*IN,d:3.5*IN}});
+    for(const poly of [[[xw,ys],[xo,ys],[xo,ye],[xw,ye]],[[xr,DP],[xw,DP],[xw,ye],[xr,ye]]])
+      for(const t of [[0,1,2],[0,2,3]]) for(const k of t){ const [x,y]=poly[k]; pos.push(x,y,zt(y)+0.05); spos.push(x,y,zt(y)-0.7); }
+    area+=out*(ye-ys)*sl+RET*out*sl; }
   add({layer,lvl,cat:'Soffit',sku:'SOF-TG',mode:'area',area,label:`Faux 7/12 rake soffit, wood T&G (both gable ends, ${num(area,1)} sf)`,color:COL.sub,g:{t:'mesh',pos:spos}});
   add({layer:'rsheath',lvl:3.1,cat:'Roof deck',sku:'RSH-58',mode:'area',area,label:`Faux 7/12 rake roof deck (both gable ends, ${num(area,1)} sf)`,color:COL.roof,g:{t:'mesh',pos}});
 }
@@ -1696,7 +1696,7 @@ function buildChecks(){
   push('Spans','ok','Shed & porch rafters 2x6 #2 SYP @ 24"',`Rear shed (3/12) spans ${ftin(BK-DP)}; front porch (3/12) spans 8'-0"; both under the ~13'-0" allowable (20 psf live, 10 dead). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`);
   { const ledgerTop=SHED_SEAT+plumb(5.5/12,REAR_P)+0.04, sill=Math.min(...(wallById('U1').openings||[]).map(o=>o.sill??99));
     push('Heights & roof geometry', sill-ledgerTop>=0.67?'ok':'warn','Rear shed meets the main wall',`At 3/12 the shed roof reaches ${ftin(ledgerTop)} at the main rear wall, above the 2nd floor deck (${ftin(SUB2)}), so the ledger fastens to the loft wall studs with structural screws and solid blocking. Loft window sills are at ${ftin(sill)}, leaving ${ftin(sill-ledgerTop)} for step flashing and siding.`); }
-  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a ${num(STL_RAISE*12,0)}" knee wall (${ftin(PLATE2F)}), ${ftin(STL_SEAT/12)} difference; front half re-pitched to a 7/12 parallel chord (~31" deep, ${num(HEEL_F*12,1)}" front heel), ${num(HEEL_R*12,1)}" rear heel. No gable trusses: the gable ends are stick-framed 2x6 rake walls with 2x6 end rafters and an 18" ladder overhang; Faux 7/12 ladder rakes on the rear half land on the back porch roof. Tails: 18" front, 4" rear (dormer look).`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
+  push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on a ${num(STL_RAISE*12,0)}" knee wall (${ftin(PLATE2F)}), ${ftin(STL_SEAT/12)} difference; front half re-pitched to a 7/12 parallel chord (~31" deep, ${num(HEEL_F*12,1)}" front heel), ${num(HEEL_R*12,1)}" rear heel. No gable trusses: the gable ends are stick-framed 2x6 rake walls with 2x6 end rafters and an 18" ladder overhang; Faux 7/12 ladder rakes on the rear half end in an 18" eave return, 2'-0" back along the rear wall. Tails: 18" front, 4" rear (dormer look).`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and knee plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
   // SE best practice
   const bp=[
     ['ok','PT bottom plates on slab, sill sealer under exterior plates','Ground-contact SYP plates; sealer doubles as air seal.'],
@@ -2914,7 +2914,7 @@ async function exportPdfSet(){
       drawTitle(`Building section at ${ftin(Xc)} from left wall`,'1/2" = 1\'-0"',DX+10,PH-MG-30,1);
       notes('SECTION NOTES',[
         'Grade line is the proposed finished grade from the 3D model at this cut.',
-        'Main roof: trusses 7/12 front (parallel chord) / 4/12 rear (scissor), vaulted loft ceiling. Rear 4/12: 4" eave + rake (dormer look); faux 7/12 ladder rake (dashed) runs down to the back porch roof.',
+        'Main roof: trusses 7/12 front (parallel chord) / 4/12 rear (scissor), vaulted loft ceiling. Rear 4/12: 4" eave + rake (dormer look); faux 7/12 ladder rake (dashed) ends in an 18" eave return, 2 ft back along the rear wall.',
         'Insulation (typ.): R-21 2x6 walls, R-38/49 at roof, R-10 slab edge where required by climate zone (IRC N1102).',
         'Loft floor framing per S-sheets / floor truss supplier.',
       ],DX+DW-330,PH-MG-150,320,7); }
