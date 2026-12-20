@@ -498,7 +498,7 @@ let WALLS;
 function makeWalls(){ layoutInterior(); return [
   // ---- 1st floor exterior (2x6, 6 1/2" w/ sheathing per A-1 note) ----
   {id:'W1',name:'Front wall',layer:'l1ext',lvl:0,axis:'x',at:T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
-   openings:[win(4.75,'3068',HF,'3068MU'),door(11+11/12,'3080',HF,'3080 entry'),win(19,'3068',HF,'3068MU'),win(23.5,'3068',HF,'3068MU')],
+   openings:[{...win(4.75,'3068',HF,'3068 w/ transom: 3054SH + 3014 fixed transom'),transom:14/12},{...door(11+11/12,'3080',HF,'3080 entry (wood)'),wood:true},{...win(19,'3068',HF,'3068 w/ transom: 3054SH + 3014 fixed transom'),transom:14/12},{...win(23.5,'3068',HF,'3068 w/ transom: 3054SH + 3014 fixed transom'),transom:14/12}],
    sheath:{outer:0,side:-1,from:0,to:WD,z0:0,top:state.trussStl?PLATE2F+HEEL_F:SUB2}},
   {id:'W2',name:'Left wall',layer:'l1ext',lvl:0,axis:'y',at:T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[],
    openings:[mull(6+4/12,'2052',3,H1,'(3) 2052DH mulled'),win(14+5/12,'2052',H1,'2052DH')],
@@ -798,7 +798,7 @@ function genSheath(w){
   const pts=[[sh.from,sh.z0],[sh.to,sh.z0]]; for(let i=xs.length-1;i>=0;i--) pts.push([xs[i],topAt(xs[i])]);
   let area=0; for(let i=0;i<pts.length;i++){ const [x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length]; area+=x1*y2-x2*y1; } area=Math.abs(area)/2;
   const holes=[];
-  for(const op of (w.openings||[])){ const a=op.c-op.w/2, b=op.c+op.w/2; if(a<sh.from||b>sh.to) continue; const lo = op.sill ?? sh.z0+0.04; holes.push([[a,lo],[b,lo],[b,op.head],[a,op.head]]); area -= op.w*(op.head-lo); }
+  for(const op of (w.openings||[])){ const a=op.c-op.w/2, b=op.c+op.w/2; if(a<sh.from||b>sh.to) continue; const lo = op.sill ?? sh.z0+0.04; holes.push(Object.assign([[a,lo],[b,lo],[b,op.head],[a,op.head]],{transom:op.transom||0,wood:!!op.wood})); area -= op.w*(op.head-lo); }
   add({layer:'wsheath',lvl:w.lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area,label:`7/16" OSB · ${w.name} (${num(area)} sf net)`,color:COL.osb,
     g:{t:'shape',axis:w.axis,outer:sh.outer+sh.side*0.035,side:sh.side,pts,holes}});
 }
@@ -1986,6 +1986,7 @@ const FM={
   door:new THREE.MeshStandardMaterial({color:'#262d33',roughness:0.4,metalness:0.1}),
   sash:new THREE.MeshStandardMaterial({color:'#20262b',roughness:0.5,metalness:0.2}),
   stain:new THREE.MeshStandardMaterial({color:'#7a5a3c',roughness:0.72,metalness:0}),
+  doorWood:new THREE.MeshStandardMaterial({color:'#8a5a33',roughness:0.6,metalness:0}),
   wood:new THREE.MeshStandardMaterial({color:'#d4a271',emissive:'#5a3818',emissiveIntensity:0.55,roughness:0.7,metalness:0,side:THREE.DoubleSide}),
   metalL:new THREE.MeshStandardMaterial({color:'#d9dde0',roughness:0.28,metalness:0.7,side:THREE.DoubleSide}),
   seamL:new THREE.MeshStandardMaterial({color:'#e6e9eb',roughness:0.25,metalness:0.75}),
@@ -2043,9 +2044,9 @@ function buildFinish(){ for(const c of [...finGroup.children]){ finGroup.remove(
         const d=zs*(0.06+0.05); finBox(W,FM.trim,w+2*TW,TW*1.15,0.1,cx,hi+TW*0.57,d); finBox(W,FM.trim,TW,ht+(door?0:TW),0.1,a-TW/2,lo+ht/2-(door?0:TW/2),d); finBox(W,FM.trim,TW,ht+(door?0:TW),0.1,b+TW/2,lo+ht/2-(door?0:TW/2),d);
         if(!door) finBox(W,FM.trim,w+2*TW+0.15,0.12,0.22,cx,lo-0.06,zs*(0.06+0.11));                                   // sill
         const back=zs*-0.12;
-        if(door&&w<5){ finBox(W,FM.door,w,ht,0.15,cx,lo+ht/2,back); finBox(W,FM.glass,w*0.55,ht*0.45,0.02,cx,lo+ht*0.68,back+zs*0.09); }
+        if(door&&w<5){ finBox(W,h.wood?FM.doorWood:FM.door,w,ht,0.15,cx,lo+ht/2,back); finBox(W,FM.glass,w*0.55,ht*0.45,0.02,cx,lo+ht*0.68,back+zs*0.09); }
         else { const n=door?2:(w>3.5?2:1); finBox(W,FM.glass,w,ht,0.03,cx,lo+ht/2,back); finBox(W,FM.sash,w,0.12,0.12,cx,lo+0.06,back); finBox(W,FM.sash,w,0.12,0.12,cx,hi-0.06,back);
-          for(let i=0;i<=n;i++) finBox(W,FM.sash,0.12,ht,0.12,a+w*i/n,lo+ht/2,back); if(!door) finBox(W,FM.sash,w,0.09,0.1,cx,lo+ht*0.5,back); } } }
+          for(let i=0;i<=n;i++) finBox(W,FM.sash,0.12,ht,0.12,a+w*i/n,lo+ht/2,back); const tr=h.transom||0; if(!door) finBox(W,FM.sash,w,0.09,0.1,cx,lo+(ht-tr)*0.5,back); if(tr>0) finBox(W,FM.sash,w,0.16,0.12,cx,hi-tr,back); } } }
     // ---- roof decks: silver standing-seam panels, seams @16", white fascia + rake trim
     else if((m.layer==='rsheath'||m.cat==='Roof deck')&&g.t==='stick'){ const a=toV(g.a), b=toV(g.b), len=a.distanceTo(b), R=new THREE.Group(); R.position.copy(a).add(b).multiplyScalar(0.5); R.lookAt(b); if(m.layer==='carport'){ R.userData.fin=true; R.userData.mi=-1; groups.carport.add(R); } else finGroup.add(R);
       const w=g.w+0.08, L=len+0.12, porchy=/porch|entry/i.test(m.label)||m.layer==='porch'||m.layer==='carport', shg=(state.finStyle||'shingle')==='shingle'&&!porchy;
