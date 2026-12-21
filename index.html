@@ -623,6 +623,7 @@ const LAYERS = [
   {id:'carport',name:'Carport · 12×20 gable',color:'#b99a6b',basis:'sq ft roof',vis:true,inc:false},
   {id:'wrap',name:'Carport off patio · hip roof',color:'#cfa36a',basis:'sq ft roof',rate:3.75,vis:true,inc:true},
   {id:'furn',name:'Fixtures, Cabinets & Furnishings',color:'#8fb3c9',basis:'item',vis:true,inc:false,nocost:true},
+  {id:'hvac',name:'HVAC · Air Handler & Ductwork',color:'#7fb2d6',basis:'item',vis:true,inc:false,nocost:true},
 ];
 const LBYID = Object.fromEntries(LAYERS.map(l=>[l.id,l]));
 const COL = {stud:'#dcbf92',pt:'#87b285',plate:'#ccaa7a',header:'#c4864a',lvl:'#e7a548',short:'#d3b386',joist:'#c79c62',rim:'#a97f4e',truss:'#6d9de3',rafter:'#c9a46f',post:'#87b285',osb:'#b8925e',sub:'#a8834f',roof:'#8e7f68'};
@@ -877,7 +878,7 @@ function genFloor(){
   for(const [x0,x1,y0,y1] of regions){ let r=0; for(let yt=y1; yt>y0+0.01; yt-=4, r++){ const yb=Math.max(y0,yt-4); const off=(r%2)*4;
       for(let xs=x0-off; xs<x1-0.01; xs+=8){ const a=Math.max(x0,xs), b=Math.min(x1,xs+8); if(b-a<0.05) continue; const ar=(b-a)*(yt-yb); area+=ar;
         add({layer,lvl,cat:'Subfloor',sku:'SUB-2332',mode:'area',area:ar,label:'23/32" T&G subfloor, glued & screwed',color:COL.sub,g:{t:'box',c:[(a+b)/2,(yb+yt)/2,top+0.03],s:[b-a-0.03,yt-yb-0.03,0.719*IN],op:0.92}}); } } }
-  if(J.truss){ for(const [y,x0,x1] of [[(BEAM_Y+BW/2+DP-rimT)/2+2.0-(J.d>=16?1.6:1.2),T6,WD-T6],[BEAM_Y/2,T6,9.0]]) add({layer,lvl,cat:'Strongback',sku:'SYP-2x6',mode:'lf',len:x1-x0,label:'Strongback 2x6 on edge (floor-truss bracing, ≤ 10\' o.c.)',color:COL.short,g:{t:'box',c:[(x0+x1)/2,y+(J.d>=16?1.6:1.2),bot+0.35],s:[x1-x0,1.5*IN,5.5*IN]}}); }
+  if(J.truss){ for(const [y,x0,x1] of [[16.0,9.3,WD-T6],[19.8,T6,9.0],[0.85,T6,9.0]]) add({layer,lvl,cat:'Strongback',sku:'SYP-2x6',mode:'lf',len:x1-x0,label:'Strongback 2x6 on edge (floor-truss bracing, ≤ 10\' o.c.)',color:COL.short,g:{t:'box',c:[(x0+x1)/2,y+(J.d>=16?1.6:1.2),bot+0.35],s:[x1-x0,1.5*IN,5.5*IN]}}); }
   STATS.floorTruss=!!J.truss;
   STATS.floorArea=area; STATS.floorBot=bot; STATS.joistHangers=hangers; STATS.trimmerHangers=1; STATS.joistName=J.name; STATS.joistDepth=J.d; STATS.joistOC=J.oc;
   STATS.joistSpan = DP-rimT-(BEAM_Y+BW/2);
@@ -1272,6 +1273,91 @@ function genDrywall(){
   C('bedroom, flat at 9\'-0"',[0,DP,PLATE1-DW/2],[0,BK-T6,PLATE1-DW/2],WD-14.5-2*T6,(14.5+WD)/2,1);
 }
 /* ---- fixtures, cabinets, appliances and a few furnishings (visual only, not priced) ---- */
+// ---- HVAC: single-zone heat pump, horizontal air handler in the attic storage over the dining room ----
+// Design basis (verify with Manual J/S/D before ordering): ~1,450 sf conditioned, 2.5-ton variable-speed heat pump, 1,000 CFM.
+// The storage space sits under the insulated truss bottom chords, so the air handler and every duct run are inside the envelope.
+function genHVAC(){
+  const layer='hvac', H=[]; STATS.hvac=H;
+  const AHU='#9aa4ad', SHT='#c9d1d8', FLX='#b8c2cb', RET='#8fa3b8', REG='#f4f4f1', FREG='#3a3f45', LS='#2f3a44', CND='#7d8790', CD='#6fa8dc', EXH='#c7b8a3';
+  const top=SUB2-0.719*IN, zc=top-0.5, dh=8*IN;                       // floor-truss cavity: ducts 8" tall, centered in the 12" truss depth
+  const box=(lvl,label,x0,x1,y0,y1,z0,z1,color,o={})=>add({layer,lvl,cat:'HVAC',sku:null,mode:'none',label,color,g:{t:'box',c:[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2],s:[Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)],op:o.op??1}});
+  const run=(lvl,label,a,b,w,d,color)=>add({layer,lvl,cat:'HVAC',sku:null,mode:'none',label,color,g:{t:'stick',a,b,w,d}});
+  // floor-truss positions (to keep every run inside a truss bay)
+  const TR=M.filter(m=>m.layer==='floor'&&m.cat==='Floor trusses'&&/top chord$/.test(m.label||'')&&m.g?.t==='stick'&&Math.abs(m.g.a[0]-m.g.b[0])<0.01).map(m=>({x:m.g.a[0],y0:Math.min(m.g.a[1],m.g.b[1]),y1:Math.max(m.g.a[1],m.g.b[1])}));
+  const used=new Set();
+  const bay=(x,y)=>{ const xs=[T6,WD-T6,...TR.filter(t=>t.y0<=y&&t.y1>=y).map(t=>t.x)].sort((a,b)=>a-b); let best=null;
+    for(let i=0;i<xs.length-1;i++){ const m=(xs[i]+xs[i+1])/2, k=m.toFixed(2); if(xs[i+1]-xs[i]<0.5||used.has(k+'@'+(y>19?'r':'f'))) continue; if(!best||Math.abs(m-x)<Math.abs(best-x)) best=m; }
+    used.add(best.toFixed(2)+'@'+(y>19?'r':'f')); return best; };
+  // --- equipment ---
+  const AX0=6.55, AX1=AX0+21.5*IN, AY0=3.0, AY1=AY0+50*IN, Z0=SUB2+2*IN, Z1=Z0+22*IN;
+  box(2,'Secondary drain pan 2" (galv., under the whole air handler) with float switch wired to cut the outdoor unit',AX0-0.1,AX1+0.1,AY0-0.05,AY1+0.08,SUB2+0.01,Z0,'#b9c0c6');
+  box(2,'Air handler · 2.5-ton variable-speed heat pump, horizontal, 21-1/2"W × 22"H × 50"L, 8 kW heat strip · service side faces the storage door (30" clear work space)',AX0,AX1,AY0,AY1,Z0,Z1,AHU);
+  H.push({tag:'AH-1',what:'Air handler, 2.5-ton variable-speed heat pump (horizontal), 8 kW strip',where:'Attic storage over dining, behind the 2641 door'});
+  box(2,'Return plenum + filter-back return grille 20×20 (1" MERV 8) on the loft side of the storage wall',AX0,AX1,AY1,ATT()-T4/2+0.01,Z0,Z1,RET);
+  box(2,'Return grille 20×20 filter-back (loft side, 1,000 CFM max ~ 360 fpm face velocity)',AX0+0.04,AX0+0.04+20*IN,ATT()+T4/2+0.005,ATT()+T4/2+0.04,Z0+0.1,Z0+0.1+20*IN,REG);
+  const PX0=6.5, PX1=9.0, PY0=2.2, PY1=AY0, PZ1=Math.min(Z1-0.05,bc(PY0)-0.06);
+  box(2,'Supply plenum (sheet metal, R-6 lined) on the air handler discharge: feeds 2 living-room high-sidewalls + 2 floor drops',PX0,PX1,PY0,PY1,SUB2+0.01,PZ1,SHT);
+  // --- living room: two 8" high-sidewall supplies through the storage / open-below wall (throw ~16' across the 2-story room) ---
+  const wx0=9.208-T4/2, wx1=9.208+T4/2, zr=SUB2+1.1;
+  box(2,'Boot + register HSW-1 12×6 high sidewall into the living room · 8" · 120 CFM',PX1,wx1+0.03,2.35,2.85,zr-0.25,zr+0.25,SHT);
+  box(2,'Register HSW-1 12×6 double-deflection (living, 120 CFM)',wx1+0.01,wx1+0.05,2.1,3.1,zr-0.25,zr+0.25,REG);
+  run(2,'Supply 8" (living HSW-2, 120 CFM) along the storage wall',[8.7,PY1-0.05,zr],[8.7,5.6,zr],0.667,0.667,FLX);
+  box(2,'Boot HSW-2 12×6 high sidewall into the living room · 8"',8.36,wx1+0.03,5.35,5.85,zr-0.25,zr+0.25,SHT);
+  box(2,'Register HSW-2 12×6 double-deflection (living, 120 CFM)',wx1+0.01,wx1+0.05,5.1,6.1,zr-0.25,zr+0.25,REG);
+  // --- two 10×8 drops into adjacent dining-side truss bays, running back to the truss chase ---
+  const CY=19.0, CH0=CY-9*IN, CH1=CY+9*IN;                          // open chase panel in every floor truss
+  const bx=[bay(8.3,8),bay(7.1,8)];
+  for(const [i,x] of bx.entries()){ const nm=i?'B':'A';
+    box(2,`Floor drop ${nm} 10×8 (plenum bottom through the subfloor)`,x-0.417,x+0.417,2.3,2.9,zc-dh/2,SUB2+0.02,SHT);
+    run(1,`Supply run ${nm} 10×8 rect in the truss bay (≈380 CFM, 0.08"/100') to the chase trunk`,[x,2.3,zc],[x,CH0,zc],0.833,0.667,SHT); }
+  // dining ceiling register off run B
+  const xd=bx[1]; box(1,'Boot + ceiling register 10×6 (dining, 6", 90 CFM) off run B',xd-0.42,xd+0.42,7.2,7.7,top-1-0.06,zc-dh/2,REG);
+  H.push({tag:'S-1',what:'Dining ceiling 10×6, 6"',cfm:90});
+  // trunk through the chase
+  const seg=[[4.3,8.9,10*IN,'10×8 (west end, loft over dining)'],[8.9,12.4,18*IN,'18×8 (590 CFM)'],[12.4,20.5,14*IN,'14×8 (≈420 CFM)'],[20.5,26.65,10*IN,'10×8 (≈200 CFM), end cap before the stair jacks']];
+  for(const [a,b,w,t] of seg) run(1,`Supply trunk ${t} in the floor-truss chase`,[a,CY,zc],[b,CY,zc],w,dh,SHT);
+  // branches: [label, x, yEnd, dia(in), cfm, kind]  kind: c=ceiling (1st floor), f=floor register (loft), w=high sidewall through the rear rim (bedroom)
+  const BR=[['Loft (over dining) floor register 4×10',4.8,20.6,6,80,'f'],['Kitchen ceiling 10×6',11.4,22.5,7,120,'c'],['Loft (over kitchen) floor register 4×10',13.6,23.5,6,80,'f'],
+    ['Primary bedroom high sidewall 10×6 (through the rear rim)',15.6,DP-1.5*IN,6,90,'w'],['Laundry / pantry ceiling 10×6',16.9,23.0,5,50,'c'],['Hall ceiling 10×6',19.6,21.4,5,50,'c'],
+    ['Bath ceiling 10×6',24.3,21.0,6,70,'c'],['Primary bedroom high sidewall 10×6 (through the rear rim)',25.0,DP-1.5*IN,6,90,'w']];
+  for(const [nm,x0,y1,d,cfm,k] of BR){ const x=bay(x0,y1), D=d*IN;
+    run(1,`Branch ${d}" round (${cfm} CFM, balancing damper at the trunk) → ${nm}`,[x,CH1,zc],[x,y1-(k==='w'?0:D/2),zc],D,D,FLX);
+    if(k==='c'){ box(1,`Boot + ceiling register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,y1-0.25,y1+0.25,top-1-0.06,zc-D/2,REG); }
+    if(k==='f'){ box(2,`Boot + floor register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,y1-0.17,y1+0.17,zc,SUB2+0.03,FREG); }
+    if(k==='w'){ box(1,`Rim boot 6" through the rear rim (hole ≤ 1/3 rim depth, centered) → ${nm}`,x-0.3,x+0.3,DP-0.15,DP+0.02,zc-0.25,zc+0.25,SHT); box(1,`Register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,DP+0.01,DP+0.05,zc-0.25,zc+0.25,REG); }
+    H.push({tag:'S',what:`${nm}, ${d}"`,cfm}); }
+  // loft bath: 5" off the trunk end, through the stair-jack chase panels, then back in its own bay
+  { const x1=bay(28.8,23.8), y=20.45, D=5*IN, xs=26.6;
+    run(1,'Branch 5" round (40 CFM, damper) from the trunk end into the jack-truss chase',[xs,CY,zc],[xs,y,zc],D,D,FLX);
+    run(1,'Branch 5" through the stair-jack chase panels',[xs,y,zc],[x1,y,zc],D,D,FLX);
+    run(1,'Branch 5" → loft bath floor register',[x1,y,zc],[x1,23.6,zc],D,D,FLX);
+    box(2,'Boot + floor register Loft bath floor register 4×10 · 40 CFM',x1-0.42,x1+0.42,23.63,23.97,zc,SUB2+0.03,FREG); H.push({tag:'S',what:'Loft bath floor register 4×10, 5"',cfm:40}); }
+  // bedroom return path: 10" jump duct (hall ceiling grille ↔ bedroom high-wall grille through the rim)
+  { const x=bay(21.3,24.6); run(1,'Jump duct 10" (bedroom return path when the door is closed)',[x,23.9,zc],[x,DP-1.5*IN,zc],0.833,0.833,RET);
+    box(1,'Jump-duct grille 10×6 in the hall ceiling',x-0.42,x+0.42,23.6,24.1,top-1-0.06,zc-0.42,REG); box(1,'Jump-duct grille 10×6 high on the bedroom wall (through the rim)',x-0.42,x+0.42,DP+0.01,DP+0.05,zc-0.25,zc+0.25,REG); }
+  // refrigerant line set + primary condensate: storage floor → floor cavity → out the left wall → down to the condenser
+  { const xl=bay(1.2,9); const zL=SUB2+0.12, Ys=6.6, Yo=11.0;
+    run(2,'Line set 3/8" liquid + 3/4" insulated suction (storage floor run)',[AX0,Ys,zL],[xl,Ys,zL],0.12,0.12,LS);
+    run(2,'Primary condensate 3/4" PVC, trapped at the unit, 1/4"/ft fall',[AX0,AY0+0.4,Z0+0.05],[xl+0.15,AY0+0.4,SUB2+0.08],0.07,0.07,CD);
+    run(1,'Line set + condensate down through the floor into the truss bay',[xl,Ys,zL],[xl,Ys,zc],0.15,0.15,LS);
+    run(1,'Line set + condensate in the truss bay to the left wall',[xl,Ys,zc],[xl,Yo,zc],0.15,0.15,LS);
+    run(1,'Line set + condensate out through the left wall (sealed sleeve)',[xl,Yo,zc],[-0.12,Yo,zc],0.15,0.15,LS);
+    box(0,'Line-set cover 4" (exterior, painted to match the siding) down to the condenser',-0.3,-0.05,Yo-0.17,Yo+0.17,1.0,zc,'#e9e9e4');
+    box(0,'Condensate discharge at grade to a splash block / dry well, 10\' from the foundation',-0.8,-0.3,Yo+0.25,Yo+0.45,0.05,0.1,CD);
+    box(0,'Condenser pad 36×36 composite (4" above grade)',-3.6,-0.6,9.8,12.8,0,0.33,'#b5b0a6');
+    box(0,'Outdoor unit · 2.5-ton variable-speed heat pump, 12" off the wall, 24" service side, not under a window',-3.45,-1.0,10.05,12.5,0.33,3.2,CND);
+    box(0,'Disconnect (fused, within sight of the outdoor unit) on the wall',-0.12,-0.02,12.9,13.4,3.9,4.7,'#9aa0a6');
+    H.push({tag:'HP-1',what:'Outdoor unit, 2.5-ton variable-speed heat pump',where:'Pad on the left side between the dining windows'}); }
+  // exhaust fans (separate from the air system)
+  { const xb=bay(28.6,16.0);
+    box(1,'Bath exhaust fan 80 CFM (1st-floor bath ceiling)',xb-0.42,xb+0.42,15.7,16.3,top-1-0.05,zc-0.1,EXH);
+    run(1,'Bath exhaust 4" rigid, through the end truss web to a wall cap on the right wall',[xb,16.0,zc-0.15],[WD+0.1,16.0,zc-0.15],0.33,0.33,EXH);
+    const yl=22.6, zl=bc(yl), ze=Math.min(zl+0.3,rakeTop(yl)-0.75);
+    box(2,'Loft bath exhaust fan 80 CFM (ceiling)',28.2,28.9,yl-0.3,yl+0.3,zl-0.05,zl+0.35,EXH);
+    run(2,'Loft bath exhaust 4" rigid up between the last two trusses to a roof cap',[28.55,yl,zl+0.35],[28.55,yl,tc(yl)+0.05],0.33,0.33,EXH); box(2,'Roof cap 4" with backdraft damper (rear 4/12 slope)',28.3,28.8,yl-0.25,yl+0.25,tc(yl)+0.05,tc(yl)+0.4,'#5b6168'); }
+  // thermostat on the dining rear wall (interior, central, away from supply throw and sun)
+  box(0,'Thermostat (communicating) on the dining rear wall, 54" AFF',4.6,5.0,12.208-T4/2-0.05,12.208-T4/2-0.01,4.3,4.75,'#f7f7f2');
+}
 function genFurnish(){
   const layer='furn', F=[]; STATS.furn=F;
   const CAB='#d6d1c7', TOP='#41474e', SS='#aab3bc', WH='#f1f0ec', DARK='#22282e', WOOD='#8a6a4a', FAB='#6f7f8f', GL='#9fd3e6';
@@ -1455,7 +1541,7 @@ function buildModel(){
   for(const w of WALLS){ const L=genWall(w); lf[w.layer]=(lf[w.layer]||0)+L; }
   STATS.wallLF=lf;
   STATS.wallArea = M.filter(m=>m.layer==='wsheath').reduce((s,m)=>s+m.area,0);
-  genFloor(); genTrusses(); genShed(); genPorch(); genRoofSheath(); genDrywall(); genFurnish(); genCarport(); genWrap(); genHardware();
+  genFloor(); genTrusses(); genShed(); genPorch(); genRoofSheath(); genDrywall(); genFurnish(); genHVAC(); genCarport(); genWrap(); genHardware();
 }
 
 /* ---- rooms: bounds reference walls, so sizes follow the model ---- */
@@ -1679,6 +1765,12 @@ function buildChecks(){
   { const toc=24, inl = state.extOC===toc;
     { const q=fndQuantities(); push('Foundation','info',`Monolithic slab · ${num(q.total,1)} yd³ concrete`,`House: 4" slab over ${Math.round(q.area)} sf (${num(q.slab,1)} yd³), F1 thickened edge 12" W × 18" D (${num(q.edge,1)} yd³), F4 strips under bearing walls (${num(q.ib,1)} yd³). Patios 6" thick with tops 1" below the house slab: front porch ${num(q.porch,1)} yd³, rear patio ${Math.round(q.patioA)} sf ${num(q.patio,1)} yd³. Post and column pads ${num(q.pads,1)} yd³. Add 5–10% for waste and subgrade variation.`); }
     push('Truss bearing','warn','Porch ledger sits on the truss heels','The porch ledger is above the front wall plate (it is in the 37" truss heel zone so the posts can be 8\'-10"). It bolts through a continuous 2x12 heel band into each heel; tell the truss supplier the porch roof hangs on the heels so they size the heel verticals and plates for it.');
+    if(STATS.hvac){ const sup=STATS.hvac.filter(h=>h.cfm).reduce((t,h)=>t+h.cfm,0)+240;
+      push('HVAC','info','System: 2.5-ton variable-speed heat pump, ~1,000 CFM',`Air handler AH-1 (horizontal, 21-1/2"×22"×50") in the attic storage over the dining room, on a 2" secondary pan with a float switch. The storage space is under the insulated truss bottom chords, so the air handler and all ductwork are inside the conditioned envelope. Outdoor unit HP-1 on a pad on the left side between the dining windows. Sizing is a rule-of-thumb starting point: have the installer run Manual J (load), S (equipment) and D (ducts) before ordering.`);
+      push('HVAC','info',`Supply schedule (${sup} CFM)`,`Living: 2 × 12×6 high sidewall, 8", 120 CFM each, straight off the plenum through the storage wall (throw across the 2-story room). Floor system: two 10×8 drops in adjacent dining-side truss bays → 18×8 / 14×8 / 10×8 trunk in the floor-truss chase. Branches (each with a balancing damper at the trunk): ${STATS.hvac.filter(h=>h.cfm).map(h=>h.what+' '+h.cfm).join(' · ')} CFM.`);
+      push('HVAC','info','Return and pressure balance','One 20×20 filter-back return grille (1" MERV 8) on the loft side of the storage wall, high in the open volume. Primary bedroom gets a 10" jump duct to the hall ceiling so it is not pressurized when the door is closed; baths and kitchen have no returns. Undercut other doors 3/4".');
+      push('HVAC','warn','Code clearances at the air handler (IRC M1305.1.3)','The 2641 storage door (30"×49") passes the unit; keep a 30" deep level work space on the service side (toward the door), a light switched at the door and a receptacle within 25\'. Secondary pan drain or float switch required because the unit is above finished ceilings.');
+      push('HVAC','info','Condensate, refrigerant and exhaust','Primary condensate 3/4" PVC trapped at the unit, runs with the line set through a dining-side truss bay and out the left wall to a splash block. Bath fans (80 CFM) duct outdoors: 1st-floor bath through the floor to a wall cap on the right wall; loft bath up to a roof cap. Seal all duct seams with mastic; floor strongbacks are set clear of the ducts.'); }
     push('Truss bearing','warn','Partitions under the floor trusses','Kitchen, hall, bath and W/D walls stop at 9\'-0" under the rear-bay floor trusses. They are non-bearing: tell the truss designer, and fasten the tops with floor-truss partition clips (or leave 1/4" and use slotted clips) so the trusses are not loaded mid-span.');
     push('Truss bearing','ok','Full bearing on the double top plate',`Each truss has a level bottom-chord seat across the full 5-1/2" of the 2x6 plate at the rear wall (plate ${ftin(PLATE2B)}) and the balloon-framed front wall (plate ${ftin(PLATE2F)}); the scissor slope starts at the inside face of the wall.`);
     push('Truss bearing','ok',state.trussStl?`Owner STL heels: ${num(HEEL_F*12,1)}" front, ${num(HEEL_R*12,1)}" rear`:HEEL_UP>0?'Raised heels (+6")':'Standard heels match the roof planes',HEEL_UP>0?`Top chords sit 6" above a standard heel at both bearings: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (7/12), with a 2x4 end vertical at the outside face and 2x10 vented blocking. Room for full-depth insulation over the plates; the roof and ridge rise 6".`:`Top-chord bottom edge meets the plate at the outside face: heel ${num(HEEL_R*12,2)}" at the rear (4/12) and ${num(HEEL_F*12,2)}" at the front (7/12) for 2x4 chords. Ridge, knee-wall height and rake-wall plates are all derived from these.`);
