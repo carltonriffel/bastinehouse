@@ -2580,6 +2580,8 @@ function scheduleData(){
   W.forEach((e,i)=>{ e.mark='W'+(i+1); e.ops.forEach(o=>o.mark=e.mark); }); D.forEach((e,i)=>{ e.mark='D'+(i+1); e.ops.forEach(o=>o.mark=e.mark); });
   return {W,D};
 }
+// cover rendering stored next to the page (cover.jpg); falls back to a model snapshot if it is missing
+function coverImage(){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; c.getContext('2d').drawImage(im,0,0); try{ res({url:c.toDataURL('image/jpeg',0.92),aspect:im.naturalWidth/im.naturalHeight}); }catch(e){ res(null); } }; im.onerror=()=>res(null); im.src='cover.jpg'; }); }
 // white-background snapshots of the 3D model for the cover and views sheet
 function snapView(dirName, ortho){
   const bg=scene.background, fog=scene.fog, dv=dimsGroup.visible, mv=measGroup.visible, cv=cursorDot.visible, pv=prevLine.visible, gv=ground.visible, gr=grid.visible;
@@ -2717,8 +2719,8 @@ async function exportPdfSet(){
     newSheet('G0.0','Cover sheet · project data · sheet index','None');
     head('BASTINE HOUSE',DX,DY+30,30); doc.setFontSize(11); doc.text('New single-family residence · 1-1/2 story · slab on grade',DX,DY+48);
     setFinish(true); await new Promise(r=>setTimeout(r,60));
-    { const iw=1180, ihMax=(DH-80)/2, put=async(sn0,y,t,n)=>{ const sn=await cropGray(sn0), g=sn.url; let w=iw, h=w/sn.aspect; if(h>ihMax){ h=ihMax; w=h*sn.aspect; } const x=DX+DW-w; doc.addImage(g,'JPEG',x,y,w,h); doc.setLineWidth(0.5); doc.rect(x,y,w,h); drawTitle(t,'NTS',x,y+h+18,n); return y+h+40; };
-      let iy=await put(snapView('iso',false),DY+10,'Exterior view (finished)',1);
+    { const iw=1180, ihMax=(DH-80)/2, put=async(sn0,y,t,n,raw)=>{ const sn=raw?{url:await grayURL(sn0.url),aspect:sn0.aspect}:await cropGray(sn0), g=sn.url; let w=iw, h=w/sn.aspect; if(h>ihMax){ h=ihMax; w=h*sn.aspect; } const x=DX+DW-w; doc.addImage(g,'JPEG',x,y,w,h); doc.setLineWidth(0.5); doc.rect(x,y,w,h); drawTitle(t,'NTS',x,y+h+18,n); return y+h+40; };
+      const cov=await coverImage(); let iy=cov?await put(cov,DY+10,'Exterior rendering',1,true):await put(snapView('iso',false),DY+10,'Exterior view (finished)',1);
       setFinish(false); await new Promise(r=>setTimeout(r,60)); await put(snapClean('iso',false),iy,'Framing view',2); setFinish(true); await new Promise(r=>setTimeout(r,60)); }
     const L1A=AREA_L1, L2A=STATS.floorArea;
     TABLE({startY:DY+62,tableWidth:1000,styles:{font:'helvetica',fontSize:10.5,cellPadding:3,lineColor:[0,0,0],lineWidth:0.4,textColor:0},head:[['PROJECT DATA','']],body:[
