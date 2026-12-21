@@ -820,9 +820,11 @@ function genFloor(){
     const V=(a,b,l)=>add({layer,lvl,cat:'Floor trusses',sku:null,mode:'none',label:`${tag} · ${l}`,color:COL.truss,g:{t:'stick',a:[X,a[0],a[1]],b:[X,b[0],b[1]],w:3.5*IN,d:1.5*IN}});
     V([y0,zt],[y1,zt],'top chord'); V([y0,zb],[y1,zb],'bottom chord');
     V([y0+0.12,zb],[y0+0.13,zt],'end vertical'); V([y1-0.12,zb],[y1-0.13,zt],'end vertical');
-    V([cy-half,zb],[cy-half+0.01,zt],'chase vertical'); V([cy+half,zb],[cy+half-0.01,zt],'chase vertical');
+    const CHS=mid?[(y0+mid)/2,cy]:[cy];   // 2-span dining-side trusses get a second chase over the dining room
+    for(const c of CHS){ V([c-half,zb],[c-half+0.01,zt],'chase vertical'); V([c+half,zb],[c+half-0.01,zt],'chase vertical'); }
     if(mid) V([mid,zb],[mid+0.01,zt],'bearing vertical over wall I10');
-    for(const [a,b] of [[y0+0.13,cy-half],[cy+half,y1-0.13]]){ const n=Math.max(1,Math.round((b-a)/2.5)), st=(b-a)/n;
+    const PAN=[]; let a0=y0+0.13; for(const c of CHS){ PAN.push([a0,c-half]); a0=c+half; } PAN.push([a0,y1-0.13]);
+    for(const [a,b] of PAN){ const n=Math.max(1,Math.round((b-a)/2.5)), st=(b-a)/n;
       for(let i=0;i<n;i++){ const ya=a+i*st, yb=ya+st; V(i%2?[ya,zt]:[ya,zb], i%2?[yb,zb]:[yb,zt],'web'); } }
   };
   const joistX=(Y,x0,x1,label)=>{ const len=x1-x0;
@@ -3096,7 +3098,7 @@ async function exportPdfSet(){
         L(T,[9.208,0.4],[BL-0.2,11.6],0.3,[5,3]); L(T,[9.208,11.6],[BL-0.2,0.4],0.3,[5,3]); TX(T,'OPEN TO BELOW',(9.2+BL)/2,6.5,{align:'center',size:8,bg:true});
         if(STATS.stairHole){ L(T,[SG.X0,12.2],[WD-0.2,SG.YT],0.3,[5,3]); L(T,[SG.X0,SG.YT],[WD-0.2,12.2],0.3,[5,3]); }
         // duct chase bands (open panel in each truss)
-        const chs=new Map(), chv=new Map(); for(const m of tops){ if(hz(m)){ const Y=m.g.a[1], cx=(m.g.a[0]+m.g.b[0])/2, k=cx.toFixed(1); const e=chv.get(k)||{cx,y0:1e9,y1:-1e9}; e.y0=Math.min(e.y0,Y); e.y1=Math.max(e.y1,Y); chv.set(k,e); continue; } const y0=Math.min(m.g.a[1],m.g.b[1]), y1=Math.max(m.g.a[1],m.g.b[1]), cy=/continuous/.test(m.label)?(12.208+y1)/2:(y0+y1)/2, k=cy.toFixed(1); const e=chs.get(k)||{cy,x0:1e9,x1:-1e9}; e.x0=Math.min(e.x0,m.g.a[0]); e.x1=Math.max(e.x1,m.g.a[0]); chs.set(k,e); }
+        const chs=new Map(), chv=new Map(); for(const m of tops){ if(hz(m)){ const Y=m.g.a[1], cx=(m.g.a[0]+m.g.b[0])/2, k=cx.toFixed(1); const e=chv.get(k)||{cx,y0:1e9,y1:-1e9}; e.y0=Math.min(e.y0,Y); e.y1=Math.max(e.y1,Y); chv.set(k,e); continue; } const y0=Math.min(m.g.a[1],m.g.b[1]), y1=Math.max(m.g.a[1],m.g.b[1]), cont=/continuous/.test(m.label); for(const cy of cont?[(12.208+y1)/2,(y0+12.208)/2]:[(y0+y1)/2]){ const k=cy.toFixed(1); const e=chs.get(k)||{cy,x0:1e9,x1:-1e9}; e.x0=Math.min(e.x0,m.g.a[0]); e.x1=Math.max(e.x1,m.g.a[0]); chs.set(k,e); } }
         // trusses: outlines at 3-1/2" (girder = 2 plies), webs suggested by a light center line
         for(const m of tops){ if(hz(m)){ OUT(T,Math.min(m.g.a[0],m.g.b[0]),m.g.a[1]-FTW/2,Math.max(m.g.a[0],m.g.b[0]),m.g.a[1]+FTW/2,0.45,250); continue; } const X=m.g.a[0], y0=Math.min(m.g.a[1],m.g.b[1]), y1=Math.max(m.g.a[1],m.g.b[1]); OUT(T,X-FTW/2,y0,X+FTW/2,y1,/girder/.test(m.label)?0.9:0.45,/girder/.test(m.label)?225:250); }
         for(const e of chv.values()){ OUT(T,e.cx-0.9,e.y0-0.1,e.cx+0.9,e.y1+0.1,0.35); L(T,[e.cx,e.y0-0.1],[e.cx,e.y1+0.1],0.25,[3,2]); }
