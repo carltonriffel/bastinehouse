@@ -505,7 +505,7 @@ function makeWalls(){ layoutInterior(); return [
    openings:[mull(6+4/12,'2052',3,H1,'(3) 2052DH mulled'),win(14+5/12,'2052',H1,'2052DH')],
    sheath:{outer:0,side:-1,from:0,to:DP,z0:0,top:SUB2}},
   {id:'W3',name:'Rear wall (main)',layer:'l1ext',lvl:0,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
-   openings:[mull(6.75,'2030',2,H1,'(2) 2030SH mulled (sink)'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
+   openings:[mull(6.25,'2030',2,H1,'(2) 2030SH mulled (sink, centered on the sink)'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
    sheath:{outer:DP,side:1,from:0,to:14.5,z0:0,top:SUB2}},
   {id:'W4',name:'Right wall (studs run past the loft floor)',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:SUB2,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[12],
    openings:[win(4,'2524',H1,'2524FX stair'),win(20,'26211',H1,'26211DH bath')],
@@ -1377,15 +1377,15 @@ function genFurnish(){
     if(plan) F.push({lvl,label,x0,x1,y0,y1}); };
   const L=0.5, Rr=DP-0.5, BR=34.5/12, CT=1.5/12;
   // kitchen: L-shaped base run, farm sink under the (2) 2030 mulled single-hung window, range + hood on the left wall, 24" fridge
-  it(1,'Blind corner base BCB48R',L,4.5,Rr-2,Rr,0,BR,CAB); it(1,'Trash pull-out 15"',4.5,5.75,Rr-2,Rr,0,BR,CAB);
-  it(1,'Farm sink 24"',5.75,7.75,Rr-2.05,Rr,0.0,BR+CT,WH); it(1,'Sink bowl',5.95,7.55,Rr-1.8,Rr-0.25,BR-0.6,0.62,DARK,false);
-  it(1,'Dishwasher 18"',7.75,9.25,Rr-2,Rr,0,BR,SS);
-  it(1,'Countertop (rear run)',L,5.75,Rr-2.08,Rr,BR,CT,TOP,false); it(1,'Countertop (rear run)',7.75,9.25,Rr-2.08,Rr,BR,CT,TOP,false);
+  it(1,'Blind corner base BCB48R',L,4.5,Rr-2,Rr,0,BR,CAB); it(1,'Tray base B09',4.5,5.25,Rr-2,Rr,0,BR,CAB);
+  it(1,'Farm sink 24"',5.25,7.25,Rr-2.05,Rr,0.0,BR+CT,WH); it(1,'Sink bowl',5.45,7.05,Rr-1.8,Rr-0.25,BR-0.6,0.62,DARK,false);
+  it(1,'Dishwasher 24"',7.25,9.25,Rr-2,Rr,0,BR,SS);
+  it(1,'Countertop (rear run)',L,5.25,Rr-2.08,Rr,BR,CT,TOP,false); it(1,'Countertop (rear run)',7.25,9.25,Rr-2.08,Rr,BR,CT,TOP,false);
   it(1,'Base cabinet B24R',L,L+2,19.0,21.0,0,BR,CAB); it(1,'Countertop (left run)',L,L+2.08,19.0,Rr-2,BR,CT,TOP,false);
   it(1,'Range 30"',L,L+2.17,21.0,23.5,0,3.0,SS); it(1,'Cooktop',L+0.2,L+2.0,21.15,23.35,3.0,0.04,DARK,false);
   it(1,'Hood 30"',L,L+1.6,21.0,23.5,5.4,0.75,SS,false); it(1,'Hood chimney',L,L+0.7,21.75,22.75,6.15,PLATE1-6.15-0.1,SS,false);
   it(1,'Refrigerator 24"',L,L+2.3,16.9,18.9,0,6.0,SS);
-  it(1,'Upper cabinets (rear wall)',L,4.5,Rr-1,Rr,4.5,2.5,CAB,false); it(1,'Upper cabinets (left wall)',L,L+1,18.9,21.0,4.5,2.5,CAB,false);
+  it(1,'Upper cabinets (rear wall)',L,3.75,Rr-1,Rr,4.5,2.5,CAB,false); it(1,'Upper cabinets (left wall)',L,L+1,18.9,21.0,4.5,2.5,CAB,false);
   it(1,'Upper cabinet over fridge',L,L+2,16.9,18.9,6.25,0.85,CAB,false);
   // under-stair utility closet: 200A panel on the exterior side wall (36" working space across the closet, 30" wide, full headroom), 40 gal short electric water heater in a pan below the flight
   { const S=stairGeom(); if(S.ext){ const xi=S.X1, pc=(UST_DOOR_C()+12.0)/2+0.25;
