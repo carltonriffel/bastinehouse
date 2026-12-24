@@ -510,7 +510,7 @@ function makeWalls(){ layoutInterior(); return [
   {id:'W3',name:'Rear wall (main)',layer:'l1ext',lvl:0,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
    openings:[mull(6.25,'2030',2,H1,'(2) 2030SH mulled (sink, centered on the sink)'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
    sheath:{outer:DP,side:1,from:0,to:14.5,z0:0,top:SUB2}},
-  {id:'W4',name:'Right wall (studs run past the loft floor)',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:SUB2,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[12],
+  {id:'W4',name:'Right wall (studs run past the loft floor)',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:SUB2,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[],
    openings:[win(4,'2524',H1,'2524FX stair'),win(20,'26211',H1,'26211DH bath')],
    sheath:{outer:WD,side:1,from:0,to:DP,z0:0,top:SUB2}},
   {id:'B1',name:'Bedroom left wall',dwTop:PLATE1,layer:'l1ext',lvl:0,axis:'y',at:14.5+T6/2,from:DP,to:BK-T6,size:'2x6',base:0,top:shedSeat,breaks:[],ext:true,pt:true,bearing:'none',ends:[0,0],
@@ -584,7 +584,7 @@ const PB = {
   'GWB-12':{name:'1/2" gypsum board 4×12',cat:'Drywall',unit:'sheet',price:18.50,w:'P',sf:48},
   'OSB-716':{name:'7/16" OSB wall sheathing 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:15.75,w:'P'},
   'SUB-2332':{name:'23/32" T&G subfloor 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:39.50,w:'P'},
-  'SOF-TG':{name:'1x6 T&G pine soffit / porch ceiling, stained (32 sf bundle)',cat:'Sheathing & Subfloor',unit:'sheet',price:105.00,w:'P',sf:32},
+  'SOF-TG':{name:'1x6 T&G pine soffit / porch ceiling, stained (32 sf bundle)',cat:'Sheathing & Subfloor',unit:'bundle',price:105.00,w:'P',sf:32},
   'SOF-38':{name:'3/8" beadboard soffit / porch ceiling panel 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:38.00,w:'P'},
   'FACE-58':{name:'5/8" smooth trim panel (porch fascia, end & gable faces) 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:42.00,w:'P'},
   'RSH-58':{name:'5/8" radiant-barrier OSB roof deck 4×8 (24/16 span rated)',cat:'Sheathing & Subfloor',unit:'sheet',price:27.50,w:'P'},
@@ -596,9 +596,10 @@ const PB = {
   'LUS28':{name:'LUS28 rafter hanger',cat:'Hardware & Fasteners',unit:'ea',price:1.85,w:'H'},
   'HGR-J':{name:'Joist hanger to flush beam',cat:'Hardware & Fasteners',unit:'ea',price:2.60,w:'H'},
   'HGR-T':{name:'Top-flange floor-truss hanger to beam',cat:'Hardware & Fasteners',unit:'ea',price:6.40,w:'H'},
-  'HGR-2':{name:'Double hanger, opening trimmer',cat:'Hardware & Fasteners',unit:'ea',price:9.50,w:'H'},
+  'HGR-2':{name:'Double 2x face-mount hanger',cat:'Hardware & Fasteners',unit:'ea',price:9.50,w:'H'},
   'LLOK':{name:'5" structural ledger screw',cat:'Hardware & Fasteners',unit:'ea',price:2.15,w:'H'},
   'POCKET':{name:'Pocket door frame kit, 2668',cat:'Hardware & Fasteners',unit:'ea',price:89,w:'N'},
+  'LAG12':{name:'1/2"×5" lag screw + washer',cat:'Hardware & Fasteners',unit:'ea',price:1.90,w:'H'},
   'ABU66':{name:'ABU66 post base',cat:'Hardware & Fasteners',unit:'ea',price:27.50,w:'N'},
   'CAP6':{name:'6x post cap',cat:'Hardware & Fasteners',unit:'ea',price:22.00,w:'N'},
   'STC':{name:'STC partition-to-truss clip',cat:'Hardware & Fasteners',unit:'ea',price:1.35,w:'H'},
@@ -1224,7 +1225,7 @@ function genEntryGable(layer,lvl,yE,posts){
        g:{t:'box',c:[Xc+k*0.75*IN,(yG-0.75*IN+yStop)/2,ridgeTop-RB/2],s:[1.5*IN,ridgeLen,RB]}});
   const vTop=y=>deck(y)-0.04, VD=plumb(7.25/12,SHED_P*0.8);
   for(const sd of [-1,1]){ const A=[Xc+sd*HW,yE+3*IN,vTop(yE)-VD/2], B=[Xc+sd*hw(yStop),yStop,vTop(yStop)-VD/2];
-    add({layer,lvl,cat:'Rafters',sku:'SYP-2x8',mode:'piece',len:stickLen(A,B)*2,label:`${tag} · valley rafter (2) 2x8 (front corner → porch beam end at the step post → house ledger)`,color:COL.header,g:{t:'stick',a:A,b:B,w:3*IN,d:7.25*IN}}); }
+    add({layer,lvl,cat:'Rafters',sku:'SYP-2x8',mode:'piece',qty:2,len:stickLen(A,B),label:`${tag} · valley rafter (2) 2x8 (front corner → porch beam end at the step post → house ledger)`,color:COL.header,g:{t:'stick',a:A,b:B,w:3*IN,d:7.25*IN}}); }
   let nR=0;
   for(let y=yE+16*IN; y<yStop-0.2; y+=16*IN){ const xv=hw(y)-0.14; if(xv-1.5*IN<0.3) continue;
     for(const sd of [-1,1]){ const A=[Xc+sd*1.5*IN,y,plane(1.5*IN)-R6/2], B=[Xc+sd*xv,y,plane(xv)-R6/2];
@@ -1505,7 +1506,7 @@ function genCarport(){ if(state.wrap) return; const C0=CARPORT(), n0=M.length; g
 function genCarport0(C){ const layer='carport', lvl=0, xc=(C.x0+C.x1)/2, hw=(C.x1-C.x0)/2, bd=9.25*IN, bt=C.H, bb=bt-bd, ov=1;
   const posts=[]; for(const X of [C.x0+2.75*IN,C.x1-2.75*IN]) for(const Y of [C.y0+2.75*IN,(C.y0+C.y1)/2,C.y1-2.75*IN]) posts.push([X,Y]);
   for(const [X,Y] of posts){ add({layer,lvl,cat:'Posts',sku:'PT-6x6',mode:'piece',len:bb,label:'Carport post 6x6 PT (6 posts, 10\' bays)',color:COL.post,g:{t:'box',c:[X,Y,bb/2],s:[5.5*IN,5.5*IN,bb]}});
-    add({layer,lvl,cat:'Hardware',sku:'ABU66',mode:'ea',qty:1,label:'Carport post base ABU66'}); }
+    add({layer,lvl,cat:'Hardware',sku:'ABU66',mode:'ea',qty:1,label:'Carport post base ABU66'}); add({layer,lvl,cat:'Hardware',sku:'CAP6',mode:'ea',qty:1,label:'Carport post cap, beam to post'}); }
   for(const X of [C.x0+2.75*IN,C.x1-2.75*IN]) for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-2x10',mode:'piece',len:C.y1-C.y0,label:'Carport beam (2) 2x10 #2 SYP on posts',color:COL.header,g:{t:'box',c:[X+(i-0.5)*1.5*IN,(C.y0+C.y1)/2,(bt+bb)/2],s:[1.5*IN,C.y1-C.y0,bd]}});
   const R6=plumb(5.5/12,C.P), rz=x=>bt+(hw-Math.abs(x-xc))*C.P;   // rafter top-of-bearing line over the beams
   let n=0; for(let y=C.y0-ov; y<=C.y1+ov+0.01; y+=2){ const yy=Math.min(y,C.y1+ov); for(const sd of [-1,1]){ const a=[xc+sd*(hw+ov),yy,rz(xc+sd*(hw+ov))+R6/2], b=[xc+sd*0.06,yy,rz(xc)+R6/2];
@@ -1515,7 +1516,7 @@ function genCarport0(C){ const layer='carport', lvl=0, xc=(C.x0+C.x1)/2, hw=(C.x
   for(let y=C.y0+1; y<C.y1; y+=4) add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:C.x1-C.x0,label:'Carport rafter tie 2x6 @ 48" (resists thrust)',color:COL.joist,g:{t:'box',c:[xc,y+0.07,bt+2.75*IN],s:[C.x1-C.x0,1.5*IN,5.5*IN]}});
   for(const sd of [-1,1]) add({layer,lvl,cat:'Fascia',sku:'SYP-2x6',mode:'lf',len:C.y1-C.y0+2*ov,label:'Carport sub-fascia',color:COL.rafter,g:{t:'box',c:[xc+sd*(hw+ov),(C.y0+C.y1)/2,rz(xc+sd*(hw+ov))+0.15],s:[1.5*IN,C.y1-C.y0+2*ov,5.5*IN]}});
   for(const [ye,sd] of [[C.y0,-1],[C.y1,1]]){ const pts=[[C.x0,bt],[C.x1,bt],[xc,rz(xc)]], ar=hw*(rz(xc)-bt);   // gable ends closed above the beams, board & batten
-    add({layer:'wsheath',lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area:ar,label:`Carport gable end · 7/16" OSB, board & batten (${num(ar,1)} sf)`,color:COL.osb,g:{t:'shape',axis:'x',outer:ye+sd*0.02,side:sd,pts,holes:[]}});
+    add({layer:'wsheath',bill:'carport',lvl,cat:'Sheathing',sku:'OSB-716',mode:'area',area:ar,label:`Carport gable end · 7/16" OSB, board & batten (${num(ar,1)} sf)`,color:COL.osb,g:{t:'shape',axis:'x',outer:ye+sd*0.02,side:sd,pts,holes:[]}});
     for(let x=C.x0+16*IN; x<C.x1-0.1; x+=16*IN){ const t=rz(x)-0.05, b=bt; if(t-b<0.15) continue; add({layer,lvl,cat:'Studs',sku:'SYP-2x4',mode:'lf',len:t-b,label:'Carport gable stud 2x4 @ 16"',color:COL.stud,g:{t:'box',c:[x,ye-sd*0.15,(t+b)/2],s:[1.5*IN,3.5*IN,t-b]}}); } }
   for(const sd of [-1,1]){ const xo=xc+sd*(hw+ov-0.07), xi=xc+sd*hw; soffit(layer,lvl,'carport eave',[xo,(C.y0+C.y1)/2,rz(xo)-0.02],[xi,(C.y0+C.y1)/2,rz(xi)-0.02],C.y1-C.y0+2*ov);
     for(const yc of [C.y0-ov/2,C.y1+ov/2]) soffit(layer,lvl,'carport gable overhang',[xi,yc,rz(xi)-0.02],[xc+sd*0.06,yc,rz(xc)-0.02],ov-0.08); }
@@ -1531,19 +1532,21 @@ function genHardware(){
   H('AB-12',ab,'Anchor bolts @ 6\' o.c., ≤12" from plate ends');
   H('TAPCON',pins,'Interior plate Tapcon screws @ 24" o.c., 6" from plate ends');
   H('SEAL',Math.ceil(extLF/50),'Sill sealer under exterior PT plates');
-  const ties = 2*STATS.trusses+STATS.shedRafters+STATS.porchRafters;   // rafters: tie at the beam end only, the LUS26 at the ledger is the uplift connection there
-  H('H25A',ties,'Uplift tie at both truss bearings and at the beam end of each shed/porch rafter');
+  const ties = 2*STATS.trusses+STATS.shedRafters+STATS.porchRafters-(STATS.porchJacks||0);   // rafters: tie at the beam end only, the LUS26 at the ledger is the uplift connection there
+  H('H25A',ties,'Uplift tie at both truss bearings and at the beam end of each shed/porch rafter (porch jack rafters stop at the valley)');
   H('LUS26',STATS.shedRafters+STATS.porchRafters,'Rafter-to-ledger hangers');
-  H(STATS.floorTruss?'HGR-T':'HGR-J',STATS.joistHangers,STATS.floorTruss?'Floor trusses hung from flush beam B1':'Joists hung from flush beam B1');
-  H('HGR-2',STATS.trimmerHangers,'Double trimmer to beam');
+  const shH=M.some(m=>m.label&&m.label.startsWith('Stair header SH'))?2:0;
+  H(STATS.floorTruss?'HGR-T':'HGR-J',STATS.joistHangers-shH,STATS.floorTruss?'Floor trusses hung from flush beam B1':'Joists hung from flush beam B1');
+  H('HGR-2',(STATS.trimmerHangers||0)+shH+(STATS.entry?1:0),`Double 2x hangers: ${[STATS.trimmerHangers?'trimmer to beam':'',shH?'both ends of stair header SH':'',STATS.entry?'entry ridge beam at the house wall':''].filter(Boolean).join(', ')}`);
   H('LLOK',STATS.ledgerLF/1.33*2,'Ledger screws, 2 rows @ 16" staggered');
   H('POCKET',WALLS.reduce((n,w)=>n+(w.openings||[]).filter(o=>o.pocket).length,0),'Pocket door frame kit (header track + split studs)');
-  H('ABU66',STATS.posts+(STATS.stairHole?1:0),STATS.stairHole?'Post bases (porch, patio, column P2)':'Post bases (porch, patio)');
+  H('LAG12',M.filter(m=>m.label&&m.label.startsWith('Front ledger 2x6')).reduce((n,m)=>n+Math.ceil(m.len*12/32)+1,0),'Lags @ 32" at the floor-truss ledger on the front wall');
+  H('ABU66',STATS.posts,'Post bases (4 porch, 1 patio); column P2 is built-up 2x6 in the wall, no post base');
   H('CAP6',STATS.posts,'Post caps');
   H('STC',STATS.trussClips,'Partition-to-truss clips / nailer fasteners at loft walls');
   H('MSTA36',WD/4,'Floor-to-floor straps @ 48" across the rear wall (front and side walls run past the floor, so no strap there)');
   H('ADH',(STATS.floorArea/32)*1.08/2,'Subfloor adhesive, 1 tube / 2 sheets');
-  const pcs = M.filter(m=>m.mode!=='none'&&m.mode!=='ea'&&m.mode!=='area').length;
+  const pcs = M.filter(m=>m.mode!=='none'&&m.mode!=='ea'&&m.mode!=='area'&&m.layer!=='carport').length;
   H('N16',pcs/300,'Framing nails');
   H('N8',((STATS.wallArea||0)+STATS.roofArea+STATS.floorArea)/32/22,'Sheathing nails (6"/6" high-wind schedule)');
 }
@@ -1634,13 +1637,13 @@ const price = sku => state.prices[sku]*state.market;
 
 function linesFor(layerId){
   const map=new Map(); const opt=new Map();
-  M.forEach((m,mi)=>{ if(m.layer!==layerId||m.mode==='none'||!m.sku) return;
+  M.forEach((m,mi)=>{ if((m.bill||m.layer)!==layerId||m.mode==='none'||!m.sku) return;
     if(state.cutopt && isDim(m.sku) && (m.mode==='piece'||m.mode==='lf')){ const e=opt.get(m.sku)||{lens:[],uses:new Set(),mi:[]}; for(let q=m.mode==='piece'?(m.qty||1):1;q>0;q--){ e.lens.push(m.len); e.mi.push(mi); } opt.set(m.sku,e); return; }
     let key, stock=null;
     if(m.mode==='piece'){ stock=stockLen(m.len); if(stock===null){ const n=Math.ceil(m.len/16); key=m.sku+'|16'; const e=map.get(key)||{sku:m.sku,mode:'piece',stock:16,n:0,uses:new Set(),mi:[]}; e.n+=n; e.uses.add(m.cat); e.mi.push(mi); map.set(key,e); return; } key=m.sku+'|'+stock; }
     else key=m.sku+'|'+m.mode;
     const e=map.get(key)||{sku:m.sku,mode:m.mode,stock,n:0,lf:0,area:0,uses:new Set(),mi:[]};
-    e.n+= m.mode==='ea'?m.qty:1; e.lf+=m.len||0; e.area+=m.area||0; e.uses.add(m.cat); e.mi.push(mi); map.set(key,e);
+    e.n+= m.qty||1; e.lf+=m.len||0; e.area+=m.area||0; e.uses.add(m.cat); e.mi.push(mi); map.set(key,e);
   });
   // waste allowance on the SKU total (not per stock length), so a single 8' piece is not rounded up to two
   for(const [sku,e] of opt){ const r=optimizeCuts(e.lens); OPT.used+=r.used; OPT.bought+=r.bought; const yld=r.used/r.bought*100;
@@ -1653,7 +1656,7 @@ function linesFor(layerId){
     else if(e.mode==='count'){ qty=Math.max(e.n,Math.round(e.n*wf)); unit='pcs'; uc=price(e.sku); }
     else if(e.mode==='lf'){ qty=Math.ceil(e.lf*wf/16); unit='pcs'; uc=price(e.sku)*16; desc+=` × 16' (cut list ${num(e.lf)} LF)`; lf=qty*16; }
     else if(e.mode==='lfx'){ qty=Math.ceil(e.lf*wf); unit='LF'; uc=price(e.sku); lf=qty; }
-    else if(e.mode==='area'){ qty=Math.ceil(e.area*wf/(pb.sf||32)); unit='sheets'; uc=price(e.sku); desc+=` (${num(e.area)} sf)`; }
+    else if(e.mode==='area'){ qty=Math.ceil(e.area*wf/(pb.sf||32)); unit=pb.unit==='bundle'?'bundles':'sheets'; uc=price(e.sku); desc+=` (${num(e.area)} sf)`; }
     else { qty=Math.max(e.n,Math.round(e.n*wf)); unit=pb.unit==='ea'?'ea':pb.unit; uc=price(e.sku); }
     const bf = pb.bfEa ? qty*pb.bfEa : (pb.bf ? lf*pb.bf : 0);
     out.push({sku:e.sku,cat:pb.cat,desc,qty,unit,uc,cost:qty*uc,uses:[...e.uses].join(', '),bf,stock:e.stock,mi:e.mi||[]});
@@ -2907,7 +2910,7 @@ async function exportPdfSet(){
         'Sill plates: 2x6 preservative-treated with sill sealer. Top of slab min. 8" above finished grade at the walls.',
         'Under-slab: 6 mil polyethylene vapor retarder, joints lapped 6" (IRC R506.2.3) over 4" compacted aggregate base.',
         'Front porch and rear patio slabs: 6" thick, top 1" below the house slab, sloped 1/8" per ft away from the house.',
-        'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Front porch posts bear on the 6" porch slab (no separate pads); engineer to confirm. Column P2 base per beam supplier.',
+        'Post bases: Simpson ABU66Z (or equal) cast at each 6x6 post. Front porch posts bear on the 6" porch slab (no separate pads); engineer to confirm. Column P2 is a built-up (3) 2x6 in the stair-side wall (no post base).',
         'Rough-in plumbing, electrical and HVAC sleeves before placing slab. Provide termite treatment where required.',
         'Carport: separate 4" slab at its own level (see C1.0) with F2 pads at each post; isolation joint where it meets other paving.',
       ],mx+12,ly,rx-mx-12,8.5);
