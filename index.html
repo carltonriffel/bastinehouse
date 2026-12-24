@@ -464,6 +464,7 @@ const door = (c, code, head, label=code) => { const [w]=parseCode(code); return 
 // Owner's sketch → wall centerlines (finished faces: ±(T4/2+DW) = 2-1/4" each side of center)
 let IH=0; const RF=()=>DP-T6-DW, VENT_X=()=>14.5-SHEATH_T-0.45;   // dryer vent exits the patio side of the rear wall, one bay left of the bedroom corner
 const IX={}, IY={};
+const PATIO_C=()=>IX.I1-T4/2-18/12-19/12;   // kitchen patio door: 18" from the W/D wall (stud face) to the rough opening
 function layoutInterior(){ IH=T4/2+DW; const L0=T6+DW, R0=WD-T6-DW, i=1/12;
   IX.I4=R0-88*i-IH; IX.I2=IX.I4-2*IH-40*i; IX.I1=IX.I2-2*IH-40*i;      // bath 88", hall 40", W/D & pantry 40"; kitchen takes the rest
   IX.I9=R0-48*i-IH; IX.I5=IX.I4+IH+54*i-IH;                       // 48" shower (linen nook takes the rest); closet + its side wall span 54" (52" vanity + filler)
@@ -508,7 +509,7 @@ function makeWalls(){ layoutInterior(); return [
    openings:[mull(6+4/12,'2052',3,H1,'(3) 2052DH mulled'),win(14+5/12,'2052',H1,'2052DH')],
    sheath:{outer:0,side:-1,from:0,to:DP,z0:0,top:SUB2}},
   {id:'W3',name:'Rear wall (main)',layer:'l1ext',lvl:0,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:0,top:PLATE1,ext:true,pt:true,bearing:'roof+floor',ends:[1,1],
-   openings:[mull(6.25,'2030',2,H1,'(2) 2030SH mulled (sink, centered on the sink)'),door(IX.I1-IH-(22+18)/12,'3068',H1,'3068 patio'),{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'3068',H1,'3068 bifold bedroom closet'),shared:true,fixed:true,bifold:true,swing:1}],
+   openings:[mull(6.25,'2030',2,H1,'(2) 2030SH mulled (sink, centered on the sink)'),{...door(PATIO_C(),'3068',H1,'3068 patio'),fixed:true},{...door((IX.I2+IX.I4)/2,'2868',H1,'2868 bedroom (hall end)'),shared:true,fixed:true,swing:1,hinge:'hi'},{...door((IX.I4+IX.I5)/2,'2868',H1,'2868 bedroom closet (right-hand, swings into the bedroom)'),shared:true,fixed:true,swing:1,hinge:'lo'}],
    sheath:{outer:DP,side:1,from:0,to:14.5,z0:0,top:SUB2}},
   {id:'W4',name:'Right wall (studs run past the loft floor)',layer:'l1ext',lvl:0,axis:'y',at:WD-T6/2,from:T6,to:DP-T6,size:'2x6',base:0,top:SUB2,ext:true,pt:true,bearing:'roof',ends:[0,0],points:[],
    openings:[win(4,'2524',H1,'2524FX stair'),win(20,'26211',H1,'26211DH bath')],
@@ -524,8 +525,8 @@ function makeWalls(){ layoutInterior(); return [
   // ---- 1st floor interior: centerlines of the designer's 4" walls, back-solved from the A-1 room strings
   //      (14'-1" + 4" + 3'-1" + 4" + 3'-3" + 4" + 7'-6" = 28'-11"); framed 2x4, so 4-1/2" finished with drywall
   // Interior layout per the owner's graph-paper sketch (10/26): clear finished dims K 166-1/2" (sketch 167") | W/D & pantry 40" | hall 40" | bath 88" (60" shower; the linen nook takes 23-1/2" because the shower wall finishes at 4-1/2").
-  // Rear-to-front: W/D 62", pantry 60"; bedroom closet 33" from the rear wall face (bifold into the bedroom), toilet alcove 34" wide beside it, 54" vanity under the closet.
-  {id:'I1',name:'Kitchen / W-D & pantry wall',layer:'l1int',lvl:0,axis:'y',at:IX.I1,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[{...door(17.08,'2668',H1,'2668 pantry (swings out)'),swing:-1,hinge:'lo'}]},
+  // Rear-to-front: W/D 62", pantry 60"; bedroom closet 33" from the rear wall face (2868 right-hand door into the bedroom), toilet alcove 34" wide beside it, 54" vanity under the closet.
+  {id:'I1',name:'Kitchen / W-D & pantry wall',layer:'l1int',lvl:0,axis:'y',at:IX.I1,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[{...door(IY.I7-T4/2+15/12+16/12,'2668',H1,'2668 pantry (swings out)'),fixed:true,swing:-1,hinge:'lo'}]},
   {id:'I2',name:'W-D & pantry / hall wall',layer:'l1int',lvl:0,axis:'y',at:IX.I2,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[{...door(22.4,'3068',H1,'3068 W/D barn door opening (cased)'),fixed:true,barn:true,swing:1}]},
   {id:'I3',name:'W-D / pantry wall',layer:'l1int',lvl:0,axis:'x',at:IY.I3,from:IX.I1+T4/2,to:IX.I2-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[]},
   {id:'I4',name:'Hall / bath wall',layer:'l1int',lvl:0,axis:'y',at:IX.I4,from:IY.I7+T4/2,to:DP-T6,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'none',ends:[1,1],openings:[door(19.3,'2668',H1,'2668 bath')]},
@@ -539,10 +540,10 @@ function makeWalls(){ layoutInterior(); return [
     return [{...base,id:'I12',name:'Bath front wall (shower & linen back)',from:IX.I4-T4/2,to:S.X0,top:PLATE1,ends:[1,0]},
             {...base,id:'I12b',name:'Bath front wall under stair (soffit)',from:S.X0,to:WD-T6,top:zs,ends:[0,1]}]; })(),
   ...(stairGeom().ext?[{id:'I13',name:'Stair-side wall (encloses column P2 under B1, electrical / water heater closet door)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:BEAM_FACE(),to:IY.I7-T4/2,size:'2x6',base:0,top:PLATE1,pt:true,bearing:'floor',ends:[1,0],
-     openings:[{...door(UST_DOOR_C(),'2068',H1,'2068 elec. / water heater closet (under stair)'),nonBearing:true,fixed:true,shared:true,swing:-1,hinge:'hi'}]},
+     openings:[{...door(UST_DOOR_C(),'2068',H1,'2068 elec. / water heater closet (right-hand, swings into the closet)'),nonBearing:true,fixed:true,shared:true,swing:1,hinge:'hi'}]},
     {id:'I14',name:'Under-stair closet wall (living-room side, top follows the stringer)',layer:'l1int',lvl:0,axis:'y',at:stairGeom().X0-0.06-2.625*IN,from:UST_Y0(),to:BEAM_FACE(),size:'2x6',base:0,top:UST_TOP,breaks:[],pt:true,bearing:'none',ends:[1,0],openings:[]}]:[]),
-  {id:'I10',name:'Dining rear wall (bears the kitchen-side floor trusses)',layer:'l1int',lvl:0,axis:'x',at:12.208,from:T6,to:9.208-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(9.208-T4/2-1.5-(38/12)/2,'3670',H1+4/12,'3670 cased (18" wall to the living-room corner)')]},
-  {id:'I11',name:'Dining / living wall',layer:'l1int',lvl:0,axis:'y',at:9.208,from:T6,to:12.208+T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[door(6.0,'7870',H1+4/12,'7870 cased')]},
+  {id:'I10',name:'Dining rear wall (bears the kitchen-side floor trusses)',layer:'l1int',lvl:0,axis:'x',at:12.208,from:T6,to:9.208-T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[{...door(T6+(40+21.5)/12,'3770',H1+4/12,'3770 cased (40" from the exterior wall)'),w:43/12,fixed:true}]},
+  {id:'I11',name:'Dining / living wall',layer:'l1int',lvl:0,axis:'y',at:9.208,from:T6,to:12.208+T4/2,size:'2x4',base:0,top:PLATE1,pt:true,bearing:'roof+floor',ends:[1,1],openings:[(a=>({...door((a+12.208+T4/2-22/12)/2,'8270',H1+4/12,'8270 cased (22" wall each side)'),w:12.208+T4/2-22/12-a,fixed:true}))(T6+22/12)]},
   // ---- 2nd floor ----
   {id:'U1',name:'Loft rear wall',layer:'l2walls',lvl:2,axis:'x',at:DP-T6/2,from:0,to:WD,size:'2x6',base:SUB2,top:PLATE2B,ext:true,bearing:'roof',ends:[1,1],
    openings:(L=>[win(LOFT_WIN[0],'46'+L,LOFT_HEAD,'46'+L+'RS'),{...win(LOFT_WIN[1],'26'+L,LOFT_HEAD,'26'+L+'RS'),fixed:true},win(LOFT_WIN[2],'46'+L,LOFT_HEAD,'46'+L+'RS')])((state.loftLow||state.trussStl)?'20':'30'),   // low loft: 2'-0" tall units keep the sills clear of the rear shed roof
@@ -1760,7 +1761,7 @@ function buildChecks(){
     const sg=v=>{ const a=Math.abs(v); if(a<1/16) return '0"'; const f=ftin(a/12).replace(/^0'-/,'').replace(/^0 /,''); return `${v>0?'+':'−'}${f}`; };
     push('Room sizes (finished)',bad?'warn':'ok',`${r.name} <span class="note">(${r.src||'A-'+r.lvl})</span>`,`Built ${r.raw?'(to framing/sheathing)':'(finished faces)'}: <code>${ftin(b.w)} × ${ftin(b.d)}</code> · ${r.src==='sketch'?'Sketch':'Drawn'}: <code>${r.label.replace(' X ',' × ')}</code>${bad?` · off by ${sg(dw)} × ${sg(dd)}`:' · within 1/2"'}`); }
   push('Room sizes (finished)','warn','Living room vs. loft "open below" disagree',`The same opening edge is dimensioned 11'-9" deep on A-1 (living room) and 11'-3" on A-2 (open below), a 6" conflict. The model puts the edge at the face of the flush beam, ${ftin(BEAM_FACE()-T6-DW)} clear of the finished front wall, which matches A-2.`);
-  { const xo=VENT_X(), dl=(PLATE1+0.4-4.6)+(IX.I1+IH+0.3-xo)+(DP-RF()+0.2); push('Room sizes (finished)','info','Dryer vent to the patio wall',`The W/D closet backs onto the bedroom, not the patio (the patio side of the rear wall ends ${num((IX.I1+IH-14.5)*12,1)}" left of the closet). So the 4" rigid duct rises behind the stacked unit into the 12" floor-truss bay, jogs ${num((IX.I1+IH+0.3-xo)*12,0)}" west through the truss webs and exits the rear wall rim at about ${ftin(PLATE1+0.7)} under the patio roof (${ftin(SHED_SEAT)} at the wall). About ${ftin(dl)} of pipe + 3 elbows ≈ ${Math.round(dl+15)}' equivalent length vs. the 35' limit (M1502.4.5). Hood ${num(Math.hypot(xo-(IX.I1-IH-(22+18)/12+1.6),PLATE1+0.7-H1),1)}' from the kitchen patio door head (3' min).`); }
+  { const xo=VENT_X(), dl=(PLATE1+0.4-4.6)+(IX.I1+IH+0.3-xo)+(DP-RF()+0.2); push('Room sizes (finished)','info','Dryer vent to the patio wall',`The W/D closet backs onto the bedroom, not the patio (the patio side of the rear wall ends ${num((IX.I1+IH-14.5)*12,1)}" left of the closet). So the 4" rigid duct rises behind the stacked unit into the 12" floor-truss bay, jogs ${num((IX.I1+IH+0.3-xo)*12,0)}" west through the truss webs and exits the rear wall rim at about ${ftin(PLATE1+0.7)} under the patio roof (${ftin(SHED_SEAT)} at the wall). About ${ftin(dl)} of pipe + 3 elbows ≈ ${Math.round(dl+15)}' equivalent length vs. the 35' limit (M1502.4.5). Hood ${num(Math.hypot(xo-(PATIO_C()+1.5),PLATE1+0.7-6-8/12),1)}' from the kitchen patio door opening (3' min).`); }
   // framing conflicts
   let conflicts=0, teeN=0;
   for(const o of OPEN_REC){ teeN+=o.tees.length; const hit=o.tees.filter(t=>t.s+t.half>o.zone[0]+0.03&&t.s-t.half<o.zone[1]-0.03);
@@ -2496,6 +2497,10 @@ function renderPlan(opts={}){
     chain([0,...cls('U3'),DP],0,'y',[-1.4,0],C.dim); chain([0,...cls('U4'),DP],WD,'y',[1.4,0],C.dim); dim([WD,0],[WD,DP],[3.2,0],ftin(DP),C.dim);
   }
   // interior strings, face to face (walls crossed by a line through the plan)
+  if(DIMS&&lvl===1){ const o=(id,k)=>{ const q=(wallById(id)?.openings||[]).find(k); return q?[q.c-q.w/2,q.c+q.w/2]:null; }, S2=0.36;   // owner-set opening locations, stud face to rough opening
+    const seg=(axis,at,v)=>{ for(let i=0;i<v.length-1;i++){ const A=axis==='x'?[v[i],at]:[at,v[i]], B=axis==='x'?[v[i+1],at]:[at,v[i+1]]; dim(A,B,[0,0],num((v[i+1]-v[i])*12,2).replace(/\.0+$/,'')+'"',C.idim,S2); } };
+    const d3=o('I10',q=>q.type==='door'), d4=o('I11',q=>q.type==='door'), pa=o('I1',q=>q.type==='door'), pd=o('W3',q=>/patio/.test(q.label));
+    if(d3) seg('x',12.208-0.85,[T6,...d3,9.208-T4/2]); if(d4) seg('y',9.208+0.55,[T6,...d4,12.208+T4/2]); if(pa) seg('y',IX.I1-0.95,[IY.I7-T4/2,pa[0]]); if(pd) seg('x',DP-T6-0.9,[pd[1],IX.I1-T4/2]); }
   if(DIMS){
     const across=(dir,c)=>{ const ws=walls.filter(w=>w.axis===(dir==='h'?'y':'x') && c>=w.from-0.01 && c<=w.to+0.01).sort((a,b)=>a.at-b.at);
       const faces=ws.map(w=>{ const half=(w.size==='2x6'?T6:T4)/2, outer=w.ext&&w.sheath?w.sheath.side:0; return [w.at-half,w.at+half]; });
