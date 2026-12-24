@@ -189,6 +189,9 @@ input[type=number]{font-family:var(--mono);font-size:12.5px;text-align:right}
 .labrow{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .labrow input{width:84px}
 .tw{overflow-x:auto}
+.qbtn{font:inherit;font-variant-numeric:tabular-nums;color:var(--accent);background:none;border:1px dashed transparent;border-radius:4px;padding:1px 4px;cursor:pointer;white-space:nowrap}.qbtn:hover,.qbtn:focus-visible{border-color:var(--accent)}
+tr.tk-on td{background:color-mix(in srgb,var(--accent) 16%,transparent)}tr.tk-on .qbtn{background:var(--accent);color:var(--accent-ink)}
+.tkbar{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:8px;padding:6px 8px;border:1px solid var(--accent);border-radius:6px;font-size:12px}.tkbar span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th{font:600 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
 td{padding:4px 6px;border-bottom:1px solid rgba(38,50,62,.6);vertical-align:top}
@@ -896,7 +899,7 @@ function genFloor(){
         add({layer,lvl,cat:'Subfloor',sku:'SUB-2332',mode:'area',area:ar,label:'23/32" T&G subfloor, glued & screwed',color:COL.sub,g:{t:'box',c:[(a+b)/2,(yb+yt)/2,top+0.03],s:[b-a-0.03,yt-yb-0.03,0.719*IN],op:0.92}}); } } }
   if(J.truss){ for(const [y,x0,x1] of [[16.0,9.3,WD-T6],[19.8,T6,9.0],[0.85,T6,9.0]]) add({layer,lvl,cat:'Strongback',sku:'SYP-2x6',mode:'lf',len:x1-x0,label:'Strongback 2x6 on edge (floor-truss bracing, ≤ 10\' o.c.)',color:COL.short,g:{t:'box',c:[(x0+x1)/2,y+(J.d>=16?1.6:1.2),bot+0.35],s:[x1-x0,1.5*IN,5.5*IN]}}); }
   STATS.floorTruss=!!J.truss;
-  STATS.floorArea=area; STATS.floorBot=bot; STATS.joistHangers=hangers; STATS.trimmerHangers=1; STATS.joistName=J.name; STATS.joistDepth=J.d; STATS.joistOC=J.oc;
+  STATS.floorArea=area; STATS.floorBot=bot; STATS.joistHangers=hangers; STATS.trimmerHangers=STATS.floorIFC?0:1; STATS.joistName=J.name; STATS.joistDepth=J.d; STATS.joistOC=J.oc;
   STATS.joistSpan = DP-rimT-(BEAM_Y+BW/2);
   // stair: L-shaped per A-1/A-2 — short flight from the living room up to a landing in the front-right corner, then a straight flight toward the rear to the loft
   { const S=stairGeom(), sl='Stair', D=0.75*IN, rimTop=S.HL-D, ph=rimTop-5.5*IN;
@@ -1528,8 +1531,8 @@ function genHardware(){
   H('AB-12',ab,'Anchor bolts @ 6\' o.c., ≤12" from plate ends');
   H('TAPCON',pins,'Interior plate Tapcon screws @ 24" o.c., 6" from plate ends');
   H('SEAL',Math.ceil(extLF/50),'Sill sealer under exterior PT plates');
-  const ties = 2*(STATS.trusses+STATS.shedRafters+STATS.porchRafters);
-  H('H25A',ties,'Uplift tie at each truss/rafter bearing');
+  const ties = 2*STATS.trusses+STATS.shedRafters+STATS.porchRafters;   // rafters: tie at the beam end only, the LUS26 at the ledger is the uplift connection there
+  H('H25A',ties,'Uplift tie at both truss bearings and at the beam end of each shed/porch rafter');
   H('LUS26',STATS.shedRafters+STATS.porchRafters,'Rafter-to-ledger hangers');
   H(STATS.floorTruss?'HGR-T':'HGR-J',STATS.joistHangers,STATS.floorTruss?'Floor trusses hung from flush beam B1':'Joists hung from flush beam B1');
   H('HGR-2',STATS.trimmerHangers,'Double trimmer to beam');
@@ -1538,7 +1541,7 @@ function genHardware(){
   H('ABU66',STATS.posts+(STATS.stairHole?1:0),STATS.stairHole?'Post bases (porch, patio, column P2)':'Post bases (porch, patio)');
   H('CAP6',STATS.posts,'Post caps');
   H('STC',STATS.trussClips,'Partition-to-truss clips / nailer fasteners at loft walls');
-  H('MSTA36',(2*WD+2*DP)/4,'Floor-to-floor straps @ 48" (load path)');
+  H('MSTA36',WD/4,'Floor-to-floor straps @ 48" across the rear wall (front and side walls run past the floor, so no strap there)');
   H('ADH',(STATS.floorArea/32)*1.08/2,'Subfloor adhesive, 1 tube / 2 sheets');
   const pcs = M.filter(m=>m.mode!=='none'&&m.mode!=='ea'&&m.mode!=='area').length;
   H('N16',pcs/300,'Framing nails');
@@ -1631,27 +1634,29 @@ const price = sku => state.prices[sku]*state.market;
 
 function linesFor(layerId){
   const map=new Map(); const opt=new Map();
-  for(const m of M){ if(m.layer!==layerId||m.mode==='none'||!m.sku) continue;
-    if(state.cutopt && isDim(m.sku) && (m.mode==='piece'||m.mode==='lf')){ const e=opt.get(m.sku)||{lens:[],uses:new Set()}; e.lens.push(m.len); e.uses.add(m.cat); opt.set(m.sku,e); continue; }
+  M.forEach((m,mi)=>{ if(m.layer!==layerId||m.mode==='none'||!m.sku) return;
+    if(state.cutopt && isDim(m.sku) && (m.mode==='piece'||m.mode==='lf')){ const e=opt.get(m.sku)||{lens:[],uses:new Set(),mi:[]}; e.lens.push(m.len); e.uses.add(m.cat); e.mi.push(mi); opt.set(m.sku,e); return; }
     let key, stock=null;
-    if(m.mode==='piece'){ stock=stockLen(m.len); if(stock===null){ const n=Math.ceil(m.len/16); key=m.sku+'|16'; const e=map.get(key)||{sku:m.sku,mode:'piece',stock:16,n:0,uses:new Set()}; e.n+=n; e.uses.add(m.cat); map.set(key,e); continue; } key=m.sku+'|'+stock; }
+    if(m.mode==='piece'){ stock=stockLen(m.len); if(stock===null){ const n=Math.ceil(m.len/16); key=m.sku+'|16'; const e=map.get(key)||{sku:m.sku,mode:'piece',stock:16,n:0,uses:new Set(),mi:[]}; e.n+=n; e.uses.add(m.cat); e.mi.push(mi); map.set(key,e); return; } key=m.sku+'|'+stock; }
     else key=m.sku+'|'+m.mode;
-    const e=map.get(key)||{sku:m.sku,mode:m.mode,stock,n:0,lf:0,area:0,uses:new Set()};
-    e.n+= m.mode==='ea'?m.qty:1; e.lf+=m.len||0; e.area+=m.area||0; e.uses.add(m.cat); map.set(key,e);
-  }
+    const e=map.get(key)||{sku:m.sku,mode:m.mode,stock,n:0,lf:0,area:0,uses:new Set(),mi:[]};
+    e.n+= m.mode==='ea'?m.qty:1; e.lf+=m.len||0; e.area+=m.area||0; e.uses.add(m.cat); e.mi.push(mi); map.set(key,e);
+  });
+  // waste allowance on the SKU total (not per stock length), so a single 8' piece is not rounded up to two
   for(const [sku,e] of opt){ const r=optimizeCuts(e.lens); OPT.used+=r.used; OPT.bought+=r.bought; const yld=r.used/r.bought*100;
-    for(const [st,n] of r.counts) map.set(sku+'|opt|'+st,{sku,mode:'opt',stock:st,n,uses:new Set([...e.uses,`cut-optimized ${num(yld)}% yield`])}); }
+    const cs=[...r.counts], tot=cs.reduce((t,[,n])=>t+n,0), extra=Math.round(tot*(wasteF(sku)-1)), big=cs.reduce((b,c)=>c[1]>b[1]?c:b,cs[0]);
+    for(const [st,n] of cs) map.set(sku+'|opt|'+st,{sku,mode:'opt',stock:st,n:n+(st===big[0]?extra:0),mi:e.mi,uses:new Set([...e.uses,`cut-optimized ${num(yld)}% yield`])}); }
   const out=[];
   for(const e of map.values()){ const pb=PB[e.sku], wf=wasteF(e.sku); let qty,unit,uc,desc=pb.name,lf=0;
-    if(e.mode==='opt'){ qty=Math.ceil(e.n*wf); unit='pcs'; uc=price(e.sku)*e.stock; desc+=` × ${e.stock}'`; lf=qty*e.stock; }
-    else if(e.mode==='piece'){ qty=Math.ceil(e.n*wf); unit='pcs'; uc=price(e.sku)*e.stock; desc+=` × ${e.stock}'`; lf=qty*e.stock; }
-    else if(e.mode==='count'){ qty=Math.ceil(e.n*wf); unit='pcs'; uc=price(e.sku); }
+    if(e.mode==='opt'){ qty=e.n; unit='pcs'; uc=price(e.sku)*e.stock; desc+=` × ${e.stock}'`; lf=qty*e.stock; }
+    else if(e.mode==='piece'){ qty=Math.max(e.n,Math.round(e.n*wf)); unit='pcs'; uc=price(e.sku)*e.stock; desc+=` × ${e.stock}'`; lf=qty*e.stock; }
+    else if(e.mode==='count'){ qty=Math.max(e.n,Math.round(e.n*wf)); unit='pcs'; uc=price(e.sku); }
     else if(e.mode==='lf'){ qty=Math.ceil(e.lf*wf/16); unit='pcs'; uc=price(e.sku)*16; desc+=` × 16' (cut list ${num(e.lf)} LF)`; lf=qty*16; }
     else if(e.mode==='lfx'){ qty=Math.ceil(e.lf*wf); unit='LF'; uc=price(e.sku); lf=qty; }
     else if(e.mode==='area'){ qty=Math.ceil(e.area*wf/(pb.sf||32)); unit='sheets'; uc=price(e.sku); desc+=` (${num(e.area)} sf)`; }
-    else { qty=Math.ceil(e.n*wf); unit=pb.unit==='ea'?'ea':pb.unit; uc=price(e.sku); }
+    else { qty=Math.max(e.n,Math.round(e.n*wf)); unit=pb.unit==='ea'?'ea':pb.unit; uc=price(e.sku); }
     const bf = pb.bfEa ? qty*pb.bfEa : (pb.bf ? lf*pb.bf : 0);
-    out.push({sku:e.sku,cat:pb.cat,desc,qty,unit,uc,cost:qty*uc,uses:[...e.uses].join(', '),bf,stock:e.stock});
+    out.push({sku:e.sku,cat:pb.cat,desc,qty,unit,uc,cost:qty*uc,uses:[...e.uses].join(', '),bf,stock:e.stock,mi:e.mi||[]});
   }
   out.sort((a,b)=>CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat)||b.cost-a.cost);
   return out;
@@ -2075,7 +2080,7 @@ const groups={}; for(const L of LAYERS){ const g=new THREE.Group(); g.name=L.id;
 let meshes=[];
 function buildScene(){
   for(const g of Object.values(groups)){ for(const c of [...g.children]){ c.traverse(o=>{ if(o.geometry&&o.geometry!==boxGeo) o.geometry.dispose(); }); g.remove(c); } }
-  meshes=[]; selected=null; document.getElementById('sel').hidden=true;
+  meshes=[]; selected=null; document.getElementById('sel').hidden=true; if(typeof TK!=='undefined'&&TK.set){ TK.key=null; TK.set=null; }
   buildFoundation();
   M.forEach((m,i)=>{ const g=m.g; if(!g) return; let mesh;
     const op = g.op ?? (m.layer==='wsheath'?0.9:1);
@@ -2097,7 +2102,7 @@ function buildScene(){
   });
   buildFinish(); applyVisibility(); applyExplode();
 }
-function applyVisibility(){ for(const L of LAYERS) groups[L.id].visible=state.layers[L.id].vis; if(typeof applyFinish==='function') applyFinish(); }
+function applyVisibility(){ for(const L of LAYERS) groups[L.id].visible=state.layers[L.id].vis; if(typeof applyFinish==='function') applyFinish(); if(typeof TK!=='undefined'&&TK.set) tkApply(); }
 function applyExplode(){ const e=state.explode*6; for(const m of meshes) m.position.y=m.userData.baseY+e*m.userData.lvl; dimsDirty=true; }
 
 /* ---------- finished exterior preview: white board & batten, silver standing-seam roof, white trim, glass ---------- */
@@ -4277,17 +4282,40 @@ $('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[
 
 function takeoffAll(){ const map=new Map();
   for(const L of LAYERS){ if(!state.layers[L.id].inc) continue; for(const l of COST.layers[L.id].lines){ const k=l.desc.replace(/ \(cut list.*\)| \(\d[\d,]* sf\)/,'')+'|'+l.sku+'|'+l.unit+'|'+l.uc.toFixed(4);
-      const e=map.get(k)||{...l,desc:l.desc.replace(/ \(cut list.*\)| \(\d[\d,]* sf\)/,''),qty:0,cost:0,bf:0,layers:new Set()}; e.qty+=l.qty; e.cost+=l.cost; e.bf+=l.bf; e.layers.add(L.name.split(' · ')[0].replace('Main Roof','Roof')); map.set(k,e); } }
+      const e=map.get(k)||{...l,desc:l.desc.replace(/ \(cut list.*\)| \(\d[\d,]* sf\)/,''),qty:0,cost:0,bf:0,layers:new Set(),mi:[]}; e.qty+=l.qty; e.cost+=l.cost; e.bf+=l.bf; e.mi=e.mi.concat(l.mi||[]); e.layers.add(L.name.split(' · ')[0].replace('Main Roof','Roof')); map.set(k,e); } }
   return [...map.values()]; }
+// ---- takeoff → model highlight: chosen members lit, everything else ghosted ----
+const TK={key:null,set:null,lines:[]};
+const tkKey=l=>l.desc+'|'+l.sku+'|'+l.unit;
+const hlMat=new THREE.MeshStandardMaterial({color:'#ffb43c',emissive:'#9a4f00',emissiveIntensity:0.85,roughness:0.5});
+const ghostMat=new THREE.MeshBasicMaterial({color:'#93a1ae',transparent:true,opacity:0.07,depthWrite:false});
+function tkMembers(l){ const S=new Set(); const heads=[];
+  for(const i of l.mi||[]){ const m=M[i]; if(!m) continue; if(m.g) S.add(i); else heads.push(m.label); }
+  if(heads.length){ const hs=[...new Set(heads)]; M.forEach((m,i)=>{ if(m.g&&!m.sku&&hs.some(h=>m.label===h||m.label.startsWith(h+' '))) S.add(i); }); }
+  if(!S.size){ const k=(l.desc.match(/[A-Z]{1,5}\d[\w.]*/)||[])[0]; if(k) M.forEach((m,i)=>{ if(m.g&&m.label.includes(k)) S.add(i); }); }   // hardware: match the part number in the labels
+  return S; }
+function tkApply(){ const on=!!TK.set;
+  if(!on){ for(const ms of meshes) ms.material=ms.userData.mat; applyVisibility(); return; }
+  finGroup.visible=false; const lay=new Set([...TK.set].map(i=>M[i].layer));
+  for(const L of LAYERS) groups[L.id].visible=state.layers[L.id].vis||lay.has(L.id);
+  for(const ms of meshes) ms.material=TK.set.has(ms.userData.mi)?hlMat:ghostMat; }
+function tkShow(l){ if(state.view!=='3d') setMode('3d'); TK.key=tkKey(l); TK.set=tkMembers(l); TK.desc=l.desc; TK.qty=`${num(l.qty)} ${l.unit}`; tkApply(); tkMark(); tkBar(); }
+function tkClear(){ TK.key=null; TK.set=null; tkApply(); tkMark(); tkBar(); }
+function tkMark(){ for(const r of document.querySelectorAll('#tab-takeoff tr[data-tk]')){ const l=TK.lines[+r.dataset.tk]; r.classList.toggle('tk-on',!!l&&TK.key===tkKey(l)); } }
+function tkBar(){ const b=document.getElementById('tkbar'); if(!b) return; b.hidden=!TK.set; if(TK.set) document.getElementById('tkbar-t').textContent=`${TK.desc} · ${TK.qty} · ${TK.set.size?TK.set.size+' members lit':'no modeled members (bought by count)'}`; }
 function renderTakeoff(){
   const all=takeoffAll(); const byCat={}; for(const l of all)(byCat[l.cat]=byCat[l.cat]||[]).push(l);
-  const bfTot=all.reduce((s,l)=>s+l.bf,0);
+  const bfTot=all.reduce((s,l)=>s+l.bf,0); TK.lines=[];
   $('#tab-takeoff').innerHTML=`<div class="card"><div class="grp"><h3>Lumber package by type</h3><button class="btn" id="csv">Copy CSV</button></div>
+     <p class="note" style="margin:6px 0 0">Click a quantity to light up those members in the 3D model. Click it again, or Clear, to show everything.</p>
+     <div class="tkbar" id="tkbar" hidden><span id="tkbar-t"></span><button class="btn" id="tkclr">Clear</button></div>
      <div class="sum"><span>Dimensional + PT lumber</span><b>${num(bfTot)} BF</b><span>Material subtotal</span><b>${money(COST.mat)}</b></div></div>
    ${CAT_ORDER.filter(c=>byCat[c]).map(cat=>{ const ls=byCat[cat].sort((a,b)=>b.cost-a.cost); const sub=ls.reduce((s,l)=>s+l.cost,0); const bf=ls.reduce((s,l)=>s+l.bf,0);
      return `<div class="card"><div class="grp"><h3>${cat}</h3><span>${bf?num(bf)+' BF · ':''}${money(sub)}</span></div><div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Ext.</th></tr></thead><tbody>
-      ${ls.map(l=>`<tr><td>${esc(l.desc)}<small>${esc([...l.layers].join(' · '))}</small></td><td class="n">${num(l.qty)} ${l.unit}</td><td class="n">${money(l.cost)}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('')}
+      ${ls.map(l=>{ const k=TK.lines.push(l)-1; return `<tr data-tk="${k}"${TK.key===tkKey(l)?' class="tk-on"':''}><td>${esc(l.desc)}<small>${esc([...l.layers].join(' · '))}</small></td><td class="n"><button class="qbtn" data-tk="${k}" title="Show these members in the model">${num(l.qty)} ${l.unit}</button></td><td class="n">${money(l.cost)}</td></tr>`; }).join('')}</tbody></table></div></div>`; }).join('')}
    <p class="note" id="csv-msg">Totals reflect included layers only. Toggle layers on the Layers tab.</p>`;
+  for(const b of document.querySelectorAll('#tab-takeoff .qbtn')) b.onclick=()=>{ const l=TK.lines[+b.dataset.tk]; if(TK.key===tkKey(l)) tkClear(); else tkShow(l); };
+  $('#tkclr').onclick=()=>tkClear(); tkBar();
   $('#csv').onclick=async()=>{ const rows=[['Category','Item','Qty','Unit','Unit cost','Extended','Layers']]; for(const cat of CAT_ORDER) for(const l of (byCat[cat]||[])) rows.push([cat,l.desc,l.qty,l.unit,l.uc.toFixed(2),l.cost.toFixed(2),[...l.layers].join('; ')]);
     const txt=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
     try{ await navigator.clipboard.writeText(txt); $('#csv-msg').textContent='Copied takeoff CSV to the clipboard.'; }catch{ $('#csv-msg').textContent='Clipboard blocked here. Select the tables above and copy them manually.'; } };
