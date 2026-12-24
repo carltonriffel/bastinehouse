@@ -1620,22 +1620,22 @@ const KERF = 0.125*IN;
 let OPT = {used:0,bought:0};
 // Best-fit-decreasing cutting: splits > 20' into 16' runs (staggered splices), opens 16' stock (or longer for long pieces), then shrinks each stick to the shortest standard length that holds its cuts.
 function optimizeCuts(lengths){
-  const items=[]; for(let L of lengths){ while(L>20.01){ items.push(16); L-=16; } if(L>0.02) items.push(L); }
-  items.sort((a,b)=>b-a); const bins=[];
-  for(const it of items){ let bin=null, best=Infinity;
+  const items=[]; lengths.forEach((L,i)=>{ while(L>20.01){ items.push({L:16,i}); L-=16; } if(L>0.02) items.push({L,i}); });
+  items.sort((a,b)=>b.L-a.L); const bins=[];
+  for(const {L:it,i} of items){ let bin=null, best=Infinity;
     for(const b of bins){ const r=b.rem-it-KERF; if(r>=-1e-6 && r<best){ best=r; bin=b; } }
-    if(!bin){ const st = it>16-KERF ? stockLen(it) : 16; bin={stock:st,rem:st,used:0,n:0}; bins.push(bin); }
-    bin.rem-=it+KERF; bin.used+=it; bin.n++; }
-  const counts=new Map(); let used=0, bought=0;
-  for(const b of bins){ const need=b.stock-b.rem-KERF; const st=stockLen(need)||b.stock; counts.set(st,(counts.get(st)||0)+1); used+=b.used; bought+=st; }
-  return {counts,used,bought}; }
+    if(!bin){ const st = it>16-KERF ? stockLen(it) : 16; bin={stock:st,rem:st,used:0,n:0,src:[]}; bins.push(bin); }
+    bin.rem-=it+KERF; bin.used+=it; bin.n++; bin.src.push(i); }
+  const counts=new Map(), from=new Map(); let used=0, bought=0;   // from: stock length → which cuts come out of it
+  for(const b of bins){ const need=b.stock-b.rem-KERF; const st=stockLen(need)||b.stock; counts.set(st,(counts.get(st)||0)+1); if(!from.has(st)) from.set(st,new Set()); for(const i of b.src) from.get(st).add(i); used+=b.used; bought+=st; }
+  return {counts,from,used,bought}; }
 const isDim = sku => sku && (sku.startsWith('SYP-')||sku.startsWith('PT-'));
 const price = sku => state.prices[sku]*state.market;
 
 function linesFor(layerId){
   const map=new Map(); const opt=new Map();
   M.forEach((m,mi)=>{ if(m.layer!==layerId||m.mode==='none'||!m.sku) return;
-    if(state.cutopt && isDim(m.sku) && (m.mode==='piece'||m.mode==='lf')){ const e=opt.get(m.sku)||{lens:[],uses:new Set(),mi:[]}; e.lens.push(m.len); e.uses.add(m.cat); e.mi.push(mi); opt.set(m.sku,e); return; }
+    if(state.cutopt && isDim(m.sku) && (m.mode==='piece'||m.mode==='lf')){ const e=opt.get(m.sku)||{lens:[],uses:new Set(),mi:[]}; for(let q=m.mode==='piece'?(m.qty||1):1;q>0;q--){ e.lens.push(m.len); e.mi.push(mi); } opt.set(m.sku,e); return; }
     let key, stock=null;
     if(m.mode==='piece'){ stock=stockLen(m.len); if(stock===null){ const n=Math.ceil(m.len/16); key=m.sku+'|16'; const e=map.get(key)||{sku:m.sku,mode:'piece',stock:16,n:0,uses:new Set(),mi:[]}; e.n+=n; e.uses.add(m.cat); e.mi.push(mi); map.set(key,e); return; } key=m.sku+'|'+stock; }
     else key=m.sku+'|'+m.mode;
@@ -1645,7 +1645,7 @@ function linesFor(layerId){
   // waste allowance on the SKU total (not per stock length), so a single 8' piece is not rounded up to two
   for(const [sku,e] of opt){ const r=optimizeCuts(e.lens); OPT.used+=r.used; OPT.bought+=r.bought; const yld=r.used/r.bought*100;
     const cs=[...r.counts], tot=cs.reduce((t,[,n])=>t+n,0), extra=Math.round(tot*(wasteF(sku)-1)), big=cs.reduce((b,c)=>c[1]>b[1]?c:b,cs[0]);
-    for(const [st,n] of cs) map.set(sku+'|opt|'+st,{sku,mode:'opt',stock:st,n:n+(st===big[0]?extra:0),mi:e.mi,uses:new Set([...e.uses,`cut-optimized ${num(yld)}% yield`])}); }
+    for(const [st,n] of cs){ const mi=[...new Set([...r.from.get(st)].map(i=>e.mi[i]))]; map.set(sku+'|opt|'+st,{sku,mode:'opt',stock:st,n:n+(st===big[0]?extra:0),mi,uses:new Set([...mi.map(i=>M[i].cat),`cut-optimized ${num(yld)}% yield`])}); } }
   const out=[];
   for(const e of map.values()){ const pb=PB[e.sku], wf=wasteF(e.sku); let qty,unit,uc,desc=pb.name,lf=0;
     if(e.mode==='opt'){ qty=e.n; unit='pcs'; uc=price(e.sku)*e.stock; desc+=` × ${e.stock}'`; lf=qty*e.stock; }
@@ -4302,7 +4302,7 @@ function tkApply(){ const on=!!TK.set;
 function tkShow(l){ if(state.view!=='3d') setMode('3d'); TK.key=tkKey(l); TK.set=tkMembers(l); TK.desc=l.desc; TK.qty=`${num(l.qty)} ${l.unit}`; tkApply(); tkMark(); tkBar(); }
 function tkClear(){ TK.key=null; TK.set=null; tkApply(); tkMark(); tkBar(); }
 function tkMark(){ for(const r of document.querySelectorAll('#tab-takeoff tr[data-tk]')){ const l=TK.lines[+r.dataset.tk]; r.classList.toggle('tk-on',!!l&&TK.key===tkKey(l)); } }
-function tkBar(){ const b=document.getElementById('tkbar'); if(!b) return; b.hidden=!TK.set; if(TK.set) document.getElementById('tkbar-t').textContent=`${TK.desc} · ${TK.qty} · ${TK.set.size?TK.set.size+' members lit':'no modeled members (bought by count)'}`; }
+function tkBar(){ const b=document.getElementById('tkbar'); if(!b) return; b.hidden=!TK.set; if(TK.set) document.getElementById('tkbar-t').textContent=`${TK.desc} · ${TK.qty} · ${TK.set.size?TK.set.size+(/ × \d+'$/.test(TK.desc)?' cut pieces lit':' members lit'):'no modeled members (bought by count)'}`; }
 function renderTakeoff(){
   const all=takeoffAll(); const byCat={}; for(const l of all)(byCat[l.cat]=byCat[l.cat]||[]).push(l);
   const bfTot=all.reduce((s,l)=>s+l.bf,0); TK.lines=[];
