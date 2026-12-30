@@ -4324,9 +4324,10 @@ function takeoffAll(byStage=false){ const map=new Map();
         for(const p of byStage?[P]:parts) e.stages.set(p.s,(e.stages.get(p.s)||0)+p.q); map.set(k,e); } } }
   return [...map.values()]; }
 const stageTxt=l=>{ const st=[...l.stages].sort((a,b)=>a[0]-b[0]); return st.length===1?'Stage '+st[0][0]:'Stages '+st.map(([s,q])=>`${s} (${num(q)})`).join(', '); };
-// ---- supplier quotes: prices never live in this repo (suppliers mark them confidential). They come from a file the owner loads, kept in this browser. ----
+// ---- supplier quotes: from quotes.json next to the page, or a file loaded in this browser. Screen only: never print supplier names or prices in the PDF set. ----
 function quotesOk(q){ return !!(q&&q.v===1&&q.suppliers&&q.items&&Object.values(q.suppliers).every(s=>typeof s.name==='string')&&Object.values(q.items).every(i=>Object.entries(i).every(([k,x])=>q.suppliers[k]&&Number.isFinite(x.p)&&x.p>=0&&(x.per===undefined||x.per>0)))); }
 let QUOTES=null, QFIXED=false; { const w=window.BASTINE_QUOTES; if(quotesOk(w)){ QUOTES=w; QFIXED=true; } else try{ const q=JSON.parse(localStorage.getItem('bastine.quotes')||'null'); if(quotesOk(q)) QUOTES=q; }catch(e){} }
+let QSITE=false; async function siteQuotes(){ if(QUOTES) return; try{ const r=await fetch('quotes.json',{cache:'no-cache'}); if(!r.ok) return; const q=await r.json(); if(quotesOk(q)&&!QUOTES){ QUOTES=q; QSITE=true; renderTakeoff(); } }catch(e){} }
 state.tkView='stage';
 // each supplier's price for a takeoff line at today's quantity; items flagged "bad" (wrong product) are shown but not counted
 function quoteFor(l){ if(!QUOTES) return null; const it=QUOTES.items[l.sku+(l.stock?'|'+l.stock:'')]||{}, by={}; let lo=null,hi=null;
@@ -4356,9 +4357,9 @@ function tkBar(){ const b=document.getElementById('tkbar'); if(!b) return; b.hid
 function quoteCard(all){ if(!QUOTES) return `<div class="card"><div class="grp"><h3>Supplier quotes</h3><button class="btn" id="q-load">Load quotes</button></div><p class="note" style="margin:6px 0 0">Showing price-book estimates. Load your quotes file to see the price range from each supplier. It stays in this browser and is not uploaded.</p><input type="file" id="q-file" accept=".json,application/json" hidden></div>`;
   const now=new Date(), T=rangeSum(all), S=Object.entries(QUOTES.suppliers).map(([k,s])=>{ let c=0; const miss=[],bad=[]; for(const l of all){ const x=quoteFor(l).by[k]; if(!x) miss.push(l); else if(x.bad) bad.push([l,x]); else c+=x.cost; } const d=s.expires?new Date(s.expires+'T23:59:59'):null, days=d?Math.floor((d-now)/864e5):null; return {k,s,c,miss,bad,days}; });
   const nm=l=>l.desc.replace(/ \(.*\)$/,'');
-  return `<div class="card"><div class="grp"><h3>Supplier quotes</h3>${QFIXED?'':'<button class="btn" id="q-load">Replace</button><button class="btn" id="q-clear">Remove</button>'}</div>
+  return `<div class="card"><div class="grp"><h3>Supplier quotes</h3>${QFIXED?'':'<button class="btn" id="q-load">Load newer</button>'+(QSITE?'':'<button class="btn" id="q-clear">Reset</button>')}</div>
    <div class="sum"><span>Range, all items (before tax)</span><b>${rng(T.lo,T.hi)}</b><span>Of that, not quoted (my estimate)</span><b>${money(T.est)}</b></div>
-   ${S.map(({s,c,miss,bad,days})=>`<div class="qs"><b>${esc(s.name)}</b> <span class="note">#${esc(s.no||'')}</span><div class="sum"><span>Quote as written, before tax</span><b>${money(s.sub||0)}</b><span>Priced at today's quantities</span><b>${money(c)}</b></div>
+   ${S.map(({s,c,miss,bad,days})=>`<div class="qs"><b>${esc(s.full||s.name)}</b><p class="note">${[s.addr,s.phone,s.no?'Quote #'+s.no:'',s.date?'dated '+s.date:'',s.delivery?'delivery '+s.delivery:''].filter(Boolean).map(esc).join(' · ')}</p><div class="sum"><span>Quote as written, before tax</span><b>${money(s.sub||0)}</b><span>Priced at today's quantities</span><b>${money(c)}</b></div>
      <p class="note">${days===null?'':days<0?'<span class="pill warn">expired</span> ':days<=7?`<span class="pill warn">expires ${esc(s.expires)}</span> `:`Good until ${esc(s.expires)}. `}${miss.length?`Not quoted: ${esc(miss.map(nm).join(', '))}. `:''}${bad.map(([l,x])=>`Wrong item for ${esc(nm(l))}: ${esc(x.bad)}.`).join(' ')}</p></div>`).join('')}
    <input type="file" id="q-file" accept=".json,application/json" hidden></div>`; }
 function renderTakeoff(){
@@ -4383,8 +4384,8 @@ function renderTakeoff(){
   for(const b of document.querySelectorAll('#tab-takeoff .qbtn')) b.onclick=()=>{ const l=TK.lines[+b.dataset.tk]; if(TK.key===tkKey(l)) tkClear(); else tkShow(l); };
   for(const b of document.querySelectorAll('#tab-takeoff [data-tkv]')) b.onclick=()=>{ state.tkView=b.dataset.tkv; if(TK.set) tkClear(); renderTakeoff(); };
   $('#tkclr').onclick=()=>tkClear(); tkBar();
-  { const f=$('#q-file'), lb=$('#q-load'), cb=$('#q-clear'); if(lb) lb.onclick=()=>f.click(); if(cb) cb.onclick=()=>{ QUOTES=null; try{ localStorage.removeItem('bastine.quotes'); }catch(e){} renderTakeoff(); };
-    if(f) f.onchange=async()=>{ let q=null; try{ q=JSON.parse(await f.files[0].text()); }catch(e){} if(!quotesOk(q)){ $('#csv-msg').textContent='That file is not a quotes file for this takeoff.'; $('#csv-msg').scrollIntoView(); return; } QUOTES=q; try{ localStorage.setItem('bastine.quotes',JSON.stringify(q)); }catch(e){} renderTakeoff(); }; }
+  { const f=$('#q-file'), lb=$('#q-load'), cb=$('#q-clear'); if(lb) lb.onclick=()=>f.click(); if(cb) cb.onclick=()=>{ QUOTES=null; try{ localStorage.removeItem('bastine.quotes'); }catch(e){} renderTakeoff(); siteQuotes(); };
+    if(f) f.onchange=async()=>{ let q=null; try{ q=JSON.parse(await f.files[0].text()); }catch(e){} if(!quotesOk(q)){ $('#csv-msg').textContent='That file is not a quotes file for this takeoff.'; $('#csv-msg').scrollIntoView(); return; } QUOTES=q; QSITE=false; try{ localStorage.setItem('bastine.quotes',JSON.stringify(q)); }catch(e){} renderTakeoff(); }; }
   $('#csv').onclick=async()=>{ const sk=QUOTES?Object.keys(QUOTES.suppliers):[], rows=[['Stage','Category','Item','Qty','Unit','Est. unit cost','Est. extended',...sk.flatMap(k=>[QUOTES.suppliers[k].name+' extended',QUOTES.suppliers[k].name+' note']),'Layers']];
     for(const l of takeoffAll(true).sort((a,b)=>a.stage-b.stage||CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat)||a.desc.localeCompare(b.desc,'en',{numeric:true}))){ const q=quoteFor(l); rows.push([`${l.stage}. ${STAGES[l.stage].t}`,l.cat,l.desc,l.qty,l.unit,l.uc.toFixed(2),l.cost.toFixed(2),...sk.flatMap(k=>{ const x=q.by[k]; return x?[x.bad?'':x.cost.toFixed(2),x.bad||x.note||'']:['','not quoted']; }),[...l.layers].join('; ')]); }
     const txt=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -4443,7 +4444,7 @@ $('#b-dims').addEventListener('click',e=>{ state.dims=!state.dims; e.currentTarg
 $('#b-fit').addEventListener('click',()=>setView('iso'));
 $('#explode').addEventListener('input',e=>{ state.explode=+e.target.value; applyExplode(); });
 
-applyMirror(); rebuild(); renderPrices(); siteHeights(); siteContours(); buildScanExtras(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} applySite(!rot15); if(!rot15) redrawSite();
+applyMirror(); rebuild(); renderPrices(); siteQuotes(); siteHeights(); siteContours(); buildScanExtras(); if(state.site.x===null) alignOld(state.site.front||'N'); let rot15=null; try{ rot15=localStorage.getItem('bastine.rot15'); localStorage.setItem('bastine.rot15','1'); }catch(e){} applySite(!rot15); if(!rot15) redrawSite();
 { let sc=null; try{ sc=localStorage.getItem('bastine.scan2'); localStorage.setItem('bastine.scan2','1'); }catch(e){} if(!sc){ state.sp.cz=null; spSave(); seatHouse(); applySite(true); redrawSite(); } }
 { let l4=null; try{ l4=localStorage.getItem('bastine.lay4'); localStorage.setItem('bastine.lay4','1'); }catch(e){} if(!l4){ if(!CP_SLOTS[state.dw.slot]) state.dw.slot={L:'S',R:'N',LF:'S'}[state.dw.slot]||'S'; if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; setTimeout(()=>{ dwApplyLayout(l); dwBuild(); buildSitePlan(); redrawSite(); },0); } dwSave(); } }
 { let e1=null; try{ e1=localStorage.getItem('bastine.east1'); localStorage.setItem('bastine.east1','1'); }catch(e){} if(!e1){ state.site.front='N'; alignOld('N'); seatHouse();  if(state.dw.layout&&state.dw.layout!=='custom'&&DW_LAYOUTS[state.dw.layout]){ const l=state.dw.layout; state.dw.layout='custom'; state.dw.custom=null; dwApplyLayout(l); } else { dwMemo=null; dwSave(); } redrawSite(); } }
