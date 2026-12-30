@@ -1,0 +1,580 @@
+{
+ "v": 1,
+ "suppliers": {
+  "bv": {
+   "name": "Brand Vaughan",
+   "full": "Brand Vaughan Lumber Company",
+   "addr": "601 Maple St, Rossville, GA 30741",
+   "no": "1503491",
+   "date": "2026-12-28",
+   "expires": "2027-02-10",
+   "sub": 9009.27,
+   "tax": 720.78,
+   "total": 9730.05,
+   "delivery": "2027-01-11"
+  },
+  "ev": {
+   "name": "Evans",
+   "full": "Evans Lumber Company",
+   "addr": "2700 8th Ave, Chattanooga, TN 37407",
+   "phone": "(423) 698-8521",
+   "no": "2612-679415",
+   "date": "2026-12-29",
+   "expires": "2027-01-01",
+   "sub": 13179.42,
+   "tax": 1219.1,
+   "total": 14398.52
+  }
+ },
+ "items": {
+  "SYP-2x4|8": {
+   "bv": {
+    "p": 3.32,
+    "q": 6
+   },
+   "ev": {
+    "p": 5.2976,
+    "q": 6
+   }
+  },
+  "SYP-2x4|10": {
+   "bv": {
+    "p": 4.32,
+    "q": 80
+   },
+   "ev": {
+    "p": 6.5278,
+    "q": 79
+   }
+  },
+  "SYP-2x4|12": {
+   "bv": {
+    "p": 5.3,
+    "q": 2
+   },
+   "ev": {
+    "p": 7.2222,
+    "q": 2
+   }
+  },
+  "SYP-2x4|14": {
+   "bv": {
+    "p": 6.37,
+    "q": 1
+   },
+   "ev": {
+    "p": 11.8096,
+    "note": "Quoted as a 16' board"
+   }
+  },
+  "SYP-2x4|16": {
+   "bv": {
+    "p": 7.37,
+    "q": 70
+   },
+   "ev": {
+    "p": 11.8096,
+    "q": 71
+   }
+  },
+  "SYP-2x4|20": {
+   "bv": {
+    "p": 7.37,
+    "q": 2,
+    "per": 0.5,
+    "note": "Quoted as (2) 16' boards"
+   },
+   "ev": {
+    "p": 11.8096,
+    "per": 0.5,
+    "note": "Priced as (2) 16' boards"
+   }
+  },
+  "SYP-2x6|8": {
+   "bv": {
+    "p": 4.05,
+    "q": 1
+   },
+   "ev": {
+    "p": 7.2222,
+    "q": 1
+   }
+  },
+  "SYP-2x6|10": {
+   "bv": {
+    "p": 5.61,
+    "q": 94
+   },
+   "ev": {
+    "p": 11.5278,
+    "q": 94
+   }
+  },
+  "SYP-2x6|12": {
+   "bv": {
+    "p": 6.65,
+    "q": 12
+   },
+   "ev": {
+    "p": 13.75,
+    "q": 12
+   }
+  },
+  "SYP-2x6|14": {
+   "bv": {
+    "p": 7.66,
+    "q": 30
+   },
+   "ev": {
+    "p": 11.6375,
+    "q": 30
+   }
+  },
+  "SYP-2x6|16": {
+   "bv": {
+    "p": 8.64,
+    "q": 180
+   },
+   "ev": {
+    "p": 16.8767,
+    "q": 179
+   }
+  },
+  "SYP-2x6|18": {
+   "bv": {
+    "p": 11.07,
+    "q": 8
+   },
+   "ev": {
+    "p": 21.875,
+    "q": 8,
+    "note": "Quoted as a 20' board"
+   }
+  },
+  "SYP-2x8|8": {
+   "bv": {
+    "p": 5.55,
+    "q": 2
+   },
+   "ev": {
+    "p": 5.3334,
+    "q": 2
+   }
+  },
+  "SYP-2x8|10": {
+   "bv": {
+    "p": 7.12,
+    "q": 1
+   },
+   "ev": {
+    "p": 13.0988,
+    "q": 1
+   }
+  },
+  "SYP-2x8|14": {
+   "bv": {
+    "p": 9.94,
+    "q": 3
+   },
+   "ev": {
+    "p": 18.0875,
+    "q": 3
+   }
+  },
+  "SYP-2x8|16": {
+   "bv": {
+    "p": 12.49,
+    "q": 8
+   },
+   "ev": {
+    "p": 22.2625,
+    "q": 8
+   }
+  },
+  "SYP-2x10|14": {
+   "bv": {
+    "p": 10.68,
+    "q": 1
+   },
+   "ev": {
+    "p": 13.7666,
+    "q": 1
+   }
+  },
+  "SYP-2x12|8": {
+   "bv": {
+    "p": 8.3,
+    "q": 2
+   },
+   "ev": {
+    "p": 9.3019,
+    "q": 2
+   }
+  },
+  "SYP-2x12|14": {
+   "bv": {
+    "p": 15.64,
+    "q": 1
+   },
+   "ev": {
+    "p": 19.95,
+    "q": 1
+   }
+  },
+  "SYP-2x12|16": {
+   "bv": {
+    "p": 16.37,
+    "q": 7
+   },
+   "ev": {
+    "p": 19.0,
+    "q": 7
+   }
+  },
+  "PT-2x4|12": {
+   "bv": {
+    "p": 7.51,
+    "q": 1
+   },
+   "ev": {
+    "p": 7.5307,
+    "q": 1
+   }
+  },
+  "PT-2x4|14": {
+   "bv": {
+    "p": 8.95,
+    "q": 1
+   },
+   "ev": {
+    "p": 9.8279,
+    "note": "Quoted as a 16' board"
+   }
+  },
+  "PT-2x4|16": {
+   "bv": {
+    "p": 10.24,
+    "q": 4
+   },
+   "ev": {
+    "p": 9.8279,
+    "q": 5
+   }
+  },
+  "PT-2x6|10": {
+   "bv": {
+    "p": 8.31,
+    "q": 3
+   },
+   "ev": {
+    "p": 9.0133,
+    "q": 3
+   }
+  },
+  "PT-2x6|12": {
+   "bv": {
+    "p": 9.89,
+    "q": 2
+   },
+   "ev": {
+    "p": 9.856,
+    "q": 2
+   }
+  },
+  "PT-2x6|14": {
+   "bv": {
+    "p": 11.44,
+    "q": 2
+   },
+   "ev": {
+    "p": 13.0855,
+    "q": 2
+   }
+  },
+  "PT-2x6|16": {
+   "bv": {
+    "p": 13.07,
+    "q": 6
+   },
+   "ev": {
+    "p": 13.248,
+    "q": 6
+   }
+  },
+  "PT-2x8|12": {
+   "bv": {
+    "p": 14.66,
+    "q": 1
+   },
+   "ev": {
+    "p": 15.5947,
+    "q": 1
+   }
+  },
+  "PT-2x8|14": {
+   "bv": {
+    "p": 16.56,
+    "q": 1
+   },
+   "ev": {
+    "p": 15.5808,
+    "q": 1
+   }
+  },
+  "PT-2x8|16": {
+   "bv": {
+    "p": 18.99,
+    "q": 2
+   },
+   "ev": {
+    "p": 19.5127,
+    "q": 2
+   }
+  },
+  "PT-6x6|10": {
+   "bv": {
+    "p": 42.96,
+    "q": 5
+   },
+   "ev": {
+    "p": 40.12,
+    "q": 5
+   }
+  },
+  "RIM-11.875": {
+   "bv": {
+    "p": 41.17,
+    "q": 4,
+    "per": 12,
+    "note": "12' pieces"
+   },
+   "ev": {
+    "p": 44.0857,
+    "q": 4,
+    "per": 12,
+    "note": "12' pieces"
+   }
+  },
+  "LVL-11.875": {
+   "bv": {
+    "p": 138.4,
+    "q": 0,
+    "per": 20,
+    "note": "Quoted at $6.92/LF but with a quantity of 0, so it is missing from their total. Priced here as 20' pieces."
+   },
+   "ev": {
+    "p": 158.4,
+    "q": 3,
+    "per": 20,
+    "note": "20' pieces"
+   }
+  },
+  "SOF-TG": {
+   "bv": {
+    "p": 15.55,
+    "q": 72,
+    "per": 0.2135,
+    "note": "16' boards at about 6.8 sf each (5-1/8\" face). 72 boards cover the ceilings with no waste: order about 85."
+   },
+   "ev": {
+    "p": 23.1429,
+    "q": 90,
+    "per": 0.2135,
+    "note": "16' boards at about 6.8 sf each (5-1/8\" face)"
+   }
+  },
+  "RSH-58": {
+   "bv": {
+    "p": 16.78,
+    "q": 60,
+    "bad": "Quoted 7/16\" TechShield, not the 5/8\" on the plans"
+   }
+  },
+  "OSB-716": {
+   "bv": {
+    "p": 10.52,
+    "q": 66
+   },
+   "ev": {
+    "p": 11.45,
+    "q": 66
+   }
+  },
+  "SUB-2332": {
+   "bv": {
+    "p": 18.26,
+    "q": 18,
+    "note": "Huber Blue Plus 23/32\""
+   },
+   "ev": {
+    "p": 40.1655,
+    "q": 18,
+    "note": "AdvanTech 3/4\""
+   }
+  },
+  "LAG12": {
+   "bv": {
+    "p": 2.71,
+    "q": 5,
+    "note": "No washer included"
+   },
+   "ev": {
+    "p": 1.77,
+    "q": 5,
+    "note": "1/2\"×6\" lag + washer"
+   }
+  },
+  "AB-12": {
+   "bv": {
+    "p": 4.9917,
+    "q": 36,
+    "note": "10\" cast-in bolt; the 3×3 plate washers are not in the quote"
+   },
+   "ev": {
+    "p": 16.1715,
+    "q": 36,
+    "note": "8\" Titen HD screw anchor (drilled in after the pour) + 3×3 plate washer"
+   }
+  },
+  "SEAL": {
+   "bv": {
+    "p": 6.44,
+    "q": 3
+   },
+   "ev": {
+    "p": 6.1472,
+    "q": 3
+   }
+  },
+  "LLOK": {
+   "bv": {
+    "p": 55.69,
+    "q": 2,
+    "per": 50,
+    "note": "Box of 50"
+   },
+   "ev": {
+    "p": 45.8889,
+    "q": 2,
+    "per": 50,
+    "note": "Box of 50"
+   }
+  },
+  "N8": {
+   "bv": {
+    "p": 71.14,
+    "q": 6,
+    "note": "3\"×.120 ring shank, 4,000 per box: a framing nail, not the 8d on the plans"
+   },
+   "ev": {
+    "p": 76.1538,
+    "q": 6,
+    "note": "2-3/8\"×.113 ring shank. Box may be 1,000, which would be short of the ~15,000 needed: confirm the count"
+   }
+  },
+  "N16": {
+   "bv": {
+    "p": 65.9,
+    "q": 4,
+    "note": "3\"×.120, 4,000 per box (thinner and shorter than 16d)"
+   },
+   "ev": {
+    "p": 58.0,
+    "q": 4,
+    "note": "3\"×.131, 4,000 per box (shorter than 16d)"
+   }
+  },
+  "ABU66": {
+   "bv": {
+    "p": 28.47,
+    "q": 5,
+    "note": "ABA66Z: lower uplift rating than the ABU66 on the plans"
+   },
+   "ev": {
+    "p": 27.3438,
+    "q": 5,
+    "note": "ABA66Z: lower uplift rating than the ABU66 on the plans"
+   }
+  },
+  "CAP6": {
+   "ev": {
+    "p": 18.9857,
+    "q": 5
+   }
+  },
+  "HGR-2": {
+   "bv": {
+    "p": 4.54,
+    "q": 3
+   },
+   "ev": {
+    "p": 4.03,
+    "q": 3
+   }
+  },
+  "H25A": {
+   "bv": {
+    "p": 0.59,
+    "q": 58
+   },
+   "ev": {
+    "p": 0.5066,
+    "q": 58
+   }
+  },
+  "LUS26": {
+   "bv": {
+    "p": 1.91,
+    "q": 32
+   },
+   "ev": {
+    "p": 1.4996,
+    "q": 32
+   }
+  },
+  "ADH": {
+   "bv": {
+    "p": 6.99,
+    "q": 9
+   },
+   "ev": {
+    "p": 7.1102,
+    "q": 9
+   }
+  },
+  "MSTA36": {
+   "bv": {
+    "p": 1.75,
+    "q": 8,
+    "note": "They also added 8 LSTA36 straps ($30.80) that are not needed"
+   },
+   "ev": {
+    "p": 4.1143,
+    "q": 8
+   }
+  },
+  "STC": {
+   "ev": {
+    "p": 0.5957,
+    "q": 15
+   }
+  },
+  "TAPCON": {
+   "bv": {
+    "p": 0.4772,
+    "q": 80
+   },
+   "ev": {
+    "p": 0.3325,
+    "q": 80
+   }
+  },
+  "HGR-T": {
+   "bv": {
+    "p": 6.63,
+    "q": 14,
+    "bad": "Quoted an I-joist hanger 2-5/16\" wide; the floor trusses are 3-1/2\" wide"
+   }
+  }
+ }
+}

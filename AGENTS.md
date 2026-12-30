@@ -59,7 +59,7 @@ External code is loaded from CDNs at pinned versions: three.js `0.160.0` (jsdeli
 
 - Geometry & framing: `applyGeometry`, `WALLS`, `genTrusses`, `genFauxRakes`, `genPorch`, `genEntryGable`, `genWrap`, `wrapGeom`, `CARPORT_RECT`, `rebuild`.
 - Takeoff & pricing: `M` (all members), `takeoffAll`, `COST`, `CAT_ORDER`, `buildChecks`.
-- Order stages & supplier quotes: `STAGES`, `LAYER_STAGE`, `SKU_STAGE`, `lineStages` split each takeoff line by delivery; `quoteFor` prices it from a quotes file loaded in the browser (`bastine.quotes`). **Never commit supplier prices or quote files**: this repo and site are public and suppliers mark their pricing confidential.
+- Order stages & supplier quotes: `STAGES`, `LAYER_STAGE`, `SKU_STAGE`, `lineStages` split each takeoff line by delivery; `quoteFor` prices it from `quotes.json` (or a newer file loaded in the browser, `bastine.quotes`). The owner chose to show supplier prices on the site (Dec 2026). **Never put supplier names or prices in the PDF set**, and leave personal names and phone numbers from the quotes out of `quotes.json`.
 - Site & grading: `GRID`, `dirtRefresh`, `fitHardscape`, `foundationPass`, `autoGrade`, `drainCheck`, `dirtVolumes`, `SCAN_DRIVES`, `SCAN_UTIL`.
 - Driveway: `state.dw`, `DW_LAYOUTS`, `dwApplyLayout`, `dwDesign` (profile), `dwCompute` (grading), `dwBuild` (3D), `dwShift`, `dwFollowHouse`, `dwRegrade`.
 - N loop: `NL`, `nlDense` (designed path + profile), `nlIsland`, `nlGrade`, `nlTerrace`, `nlSmooth`, `nlWall`, `nlEntry`, `nlPlants`, `nlBuild3D`.
