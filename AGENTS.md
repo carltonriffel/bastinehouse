@@ -59,6 +59,7 @@ External code is loaded from CDNs at pinned versions: three.js `0.160.0` (jsdeli
 
 - Geometry & framing: `applyGeometry`, `WALLS`, `genTrusses`, `genFauxRakes`, `genPorch`, `genEntryGable`, `genWrap`, `wrapGeom`, `CARPORT_RECT`, `rebuild`.
 - Takeoff & pricing: `M` (all members), `takeoffAll`, `COST`, `CAT_ORDER`, `buildChecks`.
+- Order stages & supplier quotes: `STAGES`, `LAYER_STAGE`, `SKU_STAGE`, `lineStages` split each takeoff line by delivery; `quoteFor` prices it from a quotes file loaded in the browser (`bastine.quotes`). **Never commit supplier prices or quote files**: this repo and site are public and suppliers mark their pricing confidential.
 - Site & grading: `GRID`, `dirtRefresh`, `fitHardscape`, `foundationPass`, `autoGrade`, `drainCheck`, `dirtVolumes`, `SCAN_DRIVES`, `SCAN_UTIL`.
 - Driveway: `state.dw`, `DW_LAYOUTS`, `dwApplyLayout`, `dwDesign` (profile), `dwCompute` (grading), `dwBuild` (3D), `dwShift`, `dwFollowHouse`, `dwRegrade`.
 - N loop: `NL`, `nlDense` (designed path + profile), `nlIsland`, `nlGrade`, `nlTerrace`, `nlSmooth`, `nlWall`, `nlEntry`, `nlPlants`, `nlBuild3D`.

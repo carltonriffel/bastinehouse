@@ -191,6 +191,7 @@ input[type=number]{font-family:var(--mono);font-size:12.5px;text-align:right}
 .tw{overflow-x:auto}
 .qbtn{font:inherit;font-variant-numeric:tabular-nums;color:var(--accent);background:none;border:1px dashed transparent;border-radius:4px;padding:1px 4px;cursor:pointer;white-space:nowrap}.qbtn:hover,.qbtn:focus-visible{border-color:var(--accent)}
 tr.tk-on td{background:color-mix(in srgb,var(--accent) 16%,transparent)}tr.tk-on .qbtn{background:var(--accent);color:var(--accent-ink)}
+.qs{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.qs .note{margin:4px 0 0}.qp{display:inline-block;margin-right:8px;font-family:var(--mono)}.qbad{text-decoration:line-through;opacity:.7}.qn{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--muted)}.qn li{margin-bottom:4px}
 .tkbar{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:8px;padding:6px 8px;border:1px solid var(--accent);border-radius:6px;font-size:12px}.tkbar span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th{font:600 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
@@ -3210,15 +3211,16 @@ async function exportPdfSet(){
     head('FRAMING MATERIAL TAKEOFF - FOR REFERENCE',DX,DY+18);
     { const all=takeoffAll(); const body=[]; let n=0;
       for(const cat of CAT_ORDER){ const ls=all.filter(l=>l.cat===cat).sort((a,b)=>a.desc.localeCompare(b.desc,'en',{numeric:true})); if(!ls.length) continue;
-        body.push([{content:cat.toUpperCase(),colSpan:5,styles:{fontStyle:'bold'}}]);
-        for(const l of ls) body.push([String(++n),num(l.qty),l.unit,pt(l.desc),pt([...l.layers].join(', '))]); }
+        body.push([{content:cat.toUpperCase(),colSpan:6,styles:{fontStyle:'bold',halign:'left'}}]);
+        for(const l of ls) body.push([String(++n),num(l.qty),l.unit,pt(l.desc),pt([...l.stages].sort((a,b)=>a[0]-b[0]).map(([s,q])=>l.stages.size>1?`${s} (${num(q)})`:String(s)).join(', ')),pt([...l.layers].join(', '))]); }
       // two columns, split at a category heading near the middle
       let cut=Math.ceil(body.length/2); while(cut<body.length&&!(body[cut][0]&&body[cut][0].colSpan)) cut++; if(cut>=body.length-2) cut=Math.ceil(body.length/2);
-      const colW=(TBX-16-DX-24)/2, p0=doc.internal.getNumberOfPages(), cs={0:{halign:'right',cellWidth:30},1:{halign:'right',cellWidth:44},2:{cellWidth:44},4:{cellWidth:200}}, hd=[['Line','Qty','Unit','Description','Used in']];
+      const colW=(TBX-16-DX-24)/2, p0=doc.internal.getNumberOfPages(), cs={0:{halign:'right',cellWidth:36},1:{halign:'right',cellWidth:44},2:{cellWidth:52},4:{cellWidth:130},5:{cellWidth:150}}, hd=[['Line','Qty','Unit','Description','Order stage (qty)','Used in']];
       TABLE({styles:{font:'helvetica',fontSize:9,cellPadding:3,lineColor:[0,0,0],lineWidth:0.4,textColor:0},startY:DY+26,margin:{left:DX,right:PW-(DX+colW),top:MG+30,bottom:MG+18},tableWidth:colW,head:hd,body:body.slice(0,cut),columnStyles:cs});
       doc.setPage(p0); const curPg=cur.pg; cur={...cur,pg:p0};
       TABLE({styles:{font:'helvetica',fontSize:9,cellPadding:3,lineColor:[0,0,0],lineWidth:0.4,textColor:0},startY:DY+26,margin:{left:DX+colW+24,right:PW-(DX+2*colW+24),top:MG+30,bottom:MG+18},tableWidth:colW,head:hd,body:body.slice(cut),columnStyles:cs});
-      cur={...cur,pg:Math.max(curPg,doc.internal.getNumberOfPages())}; doc.setPage(doc.internal.getNumberOfPages()); }
+      cur={...cur,pg:Math.max(curPg,doc.internal.getNumberOfPages())}; doc.setPage(doc.internal.getNumberOfPages());
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(pt('ORDER STAGES:  '+STAGES.map((S,i)=>S&&all.some(l=>l.stages.has(i))?`${i} = ${S.t}`:null).filter(Boolean).join('   |   ')),DX+430,DY+18); }
 
     // sheet index on the cover
     { const n=doc.internal.getNumberOfPages(); doc.setPage(1); head('SHEET INDEX',DX,idxY,10);
@@ -4294,13 +4296,47 @@ $('#tab-layers').addEventListener('click',e=>{ const b=e.target.closest('button[
   if(b.dataset.act==='vis'){ const st=state.layers[id]; st.vis=!st.vis; b.setAttribute('aria-pressed',st.vis); b.innerHTML=st.vis?EYE_ON:EYE_OFF; applyVisibility(); renderPlan(); if(selected&&!selected.parent.visible) select(null); }
   if(b.dataset.act==='open'){ const open=!state.open.has(id); open?state.open.add(id):state.open.delete(id); b.setAttribute('aria-expanded',open); lay.querySelector('.lb').hidden=!open; } });
 
-function takeoffAll(){ const map=new Map();
-  for(const L of LAYERS){ if(!state.layers[L.id].inc) continue; for(const l of COST.layers[L.id].lines){ const k=l.desc.replace(/ \(cut list.*\)| \(\d[\d,]* sf\)/,'')+'|'+l.sku+'|'+l.unit+'|'+l.uc.toFixed(4);
-      const e=map.get(k)||{...l,desc:l.desc.replace(/ \(cut list.*\)| \(\d[\d,]* sf\)/,''),qty:0,cost:0,bf:0,layers:new Set(),mi:[]}; e.qty+=l.qty; e.cost+=l.cost; e.bf+=l.bf; e.mi=e.mi.concat(l.mi||[]); e.layers.add(L.name.split(' · ')[0].replace('Main Roof','Roof')); map.set(k,e); } }
+// ---- order stages: what goes on which delivery ----
+const STAGES=[null,
+  {t:'Slab & anchors',on:'On site before the pour',order:'Order now'},
+  {t:'First-floor walls',on:'On site when the slab is ready to frame on',order:'Order at the pour'},
+  {t:'Floor system & loft walls',on:'On site when the first-floor walls are plumbed and braced',order:'Floor trusses: order now (made to order). The rest: order when wall framing starts'},
+  {t:'Roof & dry-in',on:'On site when the loft walls are standing',order:'Roof trusses: order now (made to order). The rest: order when the subfloor is down'},
+  {t:'Porch & soffits',on:'On site when the main roof is decked',order:'Order when the trusses are set'},
+  {t:'Carport & drywall',on:'After dry-in',order:'Order separately'}];
+const LAYER_STAGE={l1ext:2,l1int:2,floor:3,l2walls:3,trusses:4,shed:4,rsheath:4,wsheath:2,porch:5,wrap:5,carport:6,drywall:6}, SKU_STAGE={'SOF-TG':5,'AB-12':1,SEAL:1,ABU66:1,TAPCON:2,N8:2,N16:2,'HGR-T':3,'HGR-J':3,LAG12:3,ADH:3,MSTA36:3,POCKET:2,STC:4,LLOK:4};
+function splitQty(qty,w){ const T=Object.values(w).reduce((a,b)=>a+b,0)||1, r=Object.entries(w).filter(([,v])=>v>0).map(([k,v])=>({s:+k,x:qty*v/T})); for(const e of r) e.q=Math.floor(e.x+1e-9); let left=Math.round(qty-r.reduce((a,e)=>a+e.q,0));
+  for(const e of [...r].sort((a,b)=>(b.x-b.q)-(a.x-a.q))){ if(left<=0) break; e.q++; left--; } return r.filter(e=>e.q>0); }
+const wallStage=m=>m.lvl===2?3:/^(Porch|Entry)/.test(m.label)?5:2;
+function lineStages(layer,l){   // [{s: stage, q: quantity, mi: members}]
+  if(layer!=='carport'&&layer!=='drywall'){
+    if(l.sku==='H25A') return splitQty(l.qty,{4:2*STATS.trusses+STATS.shedRafters,5:STATS.porchRafters-(STATS.porchJacks||0)}).map(e=>({...e,mi:l.mi}));
+    if(l.sku==='LUS26') return splitQty(l.qty,{4:STATS.shedRafters,5:STATS.porchRafters+(STATS.swing?2:0)}).map(e=>({...e,mi:l.mi}));
+    if(l.sku==='CAP6') return splitQty(l.qty,{4:1,5:Math.max(0,STATS.posts-1)}).map(e=>({...e,mi:l.mi}));
+    if(l.sku==='HGR-2'&&STATS.entry&&l.qty>1) return splitQty(l.qty,{3:l.qty-1,5:1}).map(e=>({...e,mi:l.mi}));
+    if(layer==='wsheath'){ const w={}; for(const i of l.mi) w[wallStage(M[i])]=(w[wallStage(M[i])]||0)+(M[i].area||0); return splitQty(l.qty,w).map(e=>({...e,mi:l.mi.filter(i=>wallStage(M[i])===e.s)})); }
+    if(SKU_STAGE[l.sku]) return [{s:SKU_STAGE[l.sku],q:l.qty,mi:l.mi}]; }
+  return [{s:LAYER_STAGE[layer]||2,q:l.qty,mi:l.mi}]; }
+function takeoffAll(byStage=false){ const map=new Map();
+  for(const L of LAYERS){ if(!state.layers[L.id].inc) continue; for(const l of COST.layers[L.id].lines){ const desc=l.desc.replace(/ \(cut list.*\)| \(\d[\d,]* sf\)/,''), k0=desc+'|'+l.sku+'|'+l.unit+'|'+l.uc.toFixed(4), parts=lineStages(L.id,l), name=L.name.split(' · ')[0].replace('Main Roof','Roof');
+      for(const P of byStage?parts:[{s:0,q:l.qty,mi:l.mi}]){ const k=k0+'|'+P.s, f=l.qty?P.q/l.qty:0;
+        const e=map.get(k)||{...l,desc,stage:P.s,stages:new Map(),qty:0,cost:0,bf:0,layers:new Set(),mi:[]}; e.qty+=P.q; e.cost+=l.cost*f; e.bf+=l.bf*f; e.mi=e.mi.concat(P.mi||[]); e.layers.add(name);
+        for(const p of byStage?[P]:parts) e.stages.set(p.s,(e.stages.get(p.s)||0)+p.q); map.set(k,e); } } }
   return [...map.values()]; }
+const stageTxt=l=>{ const st=[...l.stages].sort((a,b)=>a[0]-b[0]); return st.length===1?'Stage '+st[0][0]:'Stages '+st.map(([s,q])=>`${s} (${num(q)})`).join(', '); };
+// ---- supplier quotes: prices never live in this repo (suppliers mark them confidential). They come from a file the owner loads, kept in this browser. ----
+function quotesOk(q){ return !!(q&&q.v===1&&q.suppliers&&q.items&&Object.values(q.suppliers).every(s=>typeof s.name==='string')&&Object.values(q.items).every(i=>Object.entries(i).every(([k,x])=>q.suppliers[k]&&Number.isFinite(x.p)&&x.p>=0&&(x.per===undefined||x.per>0)))); }
+let QUOTES=null, QFIXED=false; { const w=window.BASTINE_QUOTES; if(quotesOk(w)){ QUOTES=w; QFIXED=true; } else try{ const q=JSON.parse(localStorage.getItem('bastine.quotes')||'null'); if(quotesOk(q)) QUOTES=q; }catch(e){} }
+state.tkView='stage';
+// each supplier's price for a takeoff line at today's quantity; items flagged "bad" (wrong product) are shown but not counted
+function quoteFor(l){ if(!QUOTES) return null; const it=QUOTES.items[l.sku+(l.stock?'|'+l.stock:'')]||{}, by={}; let lo=null,hi=null;
+  for(const k of Object.keys(QUOTES.suppliers)){ const x=it[k]; if(!x) continue; const n=x.per?Math.ceil(l.qty/x.per-1e-6):l.qty, c=n*x.p; by[k]={...x,n,cost:c}; if(x.bad) continue; lo=lo===null?c:Math.min(lo,c); hi=hi===null?c:Math.max(hi,c); }
+  return {by,lo,hi,has:lo!==null}; }
+const rng=(a,b)=>Math.round(a)===Math.round(b)?money(a):`${money(a)}–${money(b)}`;
+function rangeSum(ls){ let lo=0,hi=0,est=0; for(const l of ls){ const q=quoteFor(l); if(q&&q.has){ lo+=q.lo; hi+=q.hi; } else { lo+=l.cost; hi+=l.cost; est+=l.cost; } } return {lo,hi,est}; }
 // ---- takeoff → model highlight: chosen members lit, everything else ghosted ----
 const TK={key:null,set:null,lines:[]};
-const tkKey=l=>l.desc+'|'+l.sku+'|'+l.unit;
+const tkKey=l=>l.desc+'|'+l.sku+'|'+l.unit+'|'+(l.stage||0);
 const hlMat=new THREE.MeshStandardMaterial({color:'#ffb43c',emissive:'#9a4f00',emissiveIntensity:0.85,roughness:0.5});
 const ghostMat=new THREE.MeshBasicMaterial({color:'#93a1ae',transparent:true,opacity:0.07,depthWrite:false});
 function tkMembers(l){ const S=new Set(); const heads=[];
@@ -4317,20 +4353,40 @@ function tkShow(l){ if(state.view!=='3d') setMode('3d'); TK.key=tkKey(l); TK.set
 function tkClear(){ TK.key=null; TK.set=null; tkApply(); tkMark(); tkBar(); }
 function tkMark(){ for(const r of document.querySelectorAll('#tab-takeoff tr[data-tk]')){ const l=TK.lines[+r.dataset.tk]; r.classList.toggle('tk-on',!!l&&TK.key===tkKey(l)); } }
 function tkBar(){ const b=document.getElementById('tkbar'); if(!b) return; b.hidden=!TK.set; if(TK.set) document.getElementById('tkbar-t').textContent=`${TK.desc} · ${TK.qty} · ${TK.set.size?TK.set.size+(/ × \d+'$/.test(TK.desc)?' cut pieces lit':' members lit'):'no modeled members (bought by count)'}`; }
+function quoteCard(all){ if(!QUOTES) return `<div class="card"><div class="grp"><h3>Supplier quotes</h3><button class="btn" id="q-load">Load quotes</button></div><p class="note" style="margin:6px 0 0">Showing price-book estimates. Load your quotes file to see the price range from each supplier. It stays in this browser and is not uploaded.</p><input type="file" id="q-file" accept=".json,application/json" hidden></div>`;
+  const now=new Date(), T=rangeSum(all), S=Object.entries(QUOTES.suppliers).map(([k,s])=>{ let c=0; const miss=[],bad=[]; for(const l of all){ const x=quoteFor(l).by[k]; if(!x) miss.push(l); else if(x.bad) bad.push([l,x]); else c+=x.cost; } const d=s.expires?new Date(s.expires+'T23:59:59'):null, days=d?Math.floor((d-now)/864e5):null; return {k,s,c,miss,bad,days}; });
+  const nm=l=>l.desc.replace(/ \(.*\)$/,'');
+  return `<div class="card"><div class="grp"><h3>Supplier quotes</h3>${QFIXED?'':'<button class="btn" id="q-load">Replace</button><button class="btn" id="q-clear">Remove</button>'}</div>
+   <div class="sum"><span>Range, all items (before tax)</span><b>${rng(T.lo,T.hi)}</b><span>Of that, not quoted (my estimate)</span><b>${money(T.est)}</b></div>
+   ${S.map(({s,c,miss,bad,days})=>`<div class="qs"><b>${esc(s.name)}</b> <span class="note">#${esc(s.no||'')}</span><div class="sum"><span>Quote as written, before tax</span><b>${money(s.sub||0)}</b><span>Priced at today's quantities</span><b>${money(c)}</b></div>
+     <p class="note">${days===null?'':days<0?'<span class="pill warn">expired</span> ':days<=7?`<span class="pill warn">expires ${esc(s.expires)}</span> `:`Good until ${esc(s.expires)}. `}${miss.length?`Not quoted: ${esc(miss.map(nm).join(', '))}. `:''}${bad.map(([l,x])=>`Wrong item for ${esc(nm(l))}: ${esc(x.bad)}.`).join(' ')}</p></div>`).join('')}
+   <input type="file" id="q-file" accept=".json,application/json" hidden></div>`; }
 function renderTakeoff(){
-  const all=takeoffAll(); const byCat={}; for(const l of all)(byCat[l.cat]=byCat[l.cat]||[]).push(l);
+  const byS=state.tkView==='stage', all=takeoffAll(byS), whole=byS?takeoffAll():all; const byCat={}; for(const l of whole)(byCat[l.cat]=byCat[l.cat]||[]).push(l);
   const bfTot=all.reduce((s,l)=>s+l.bf,0); TK.lines=[];
-  $('#tab-takeoff').innerHTML=`<div class="card"><div class="grp"><h3>Lumber package by type</h3><button class="btn" id="csv">Copy CSV</button></div>
+  const row=l=>{ const k=TK.lines.push(l)-1, q=quoteFor(l), sup=q?Object.entries(q.by).map(([sk,x])=>`<span class="qp${x.bad?' qbad':''}"${x.note||x.bad?` title="${esc(x.note||x.bad)}"`:''}>${esc(QUOTES.suppliers[sk].name)} ${money2(x.p)}${x.per&&x.per!==1?` × ${num(x.n)}`:''}${x.note||x.bad?' *':''}</span>`).join(' '):'';
+    return `<tr data-tk="${k}"${TK.key===tkKey(l)?' class="tk-on"':''}><td>${esc(l.desc)}<small>${esc(byS?[...l.layers].join(' · '):stageTxt(l)+' · '+[...l.layers].join(' · '))}</small>${sup?`<small>${sup}</small>`:''}</td><td class="n"><button class="qbtn" data-tk="${k}" title="Show these members in the model">${num(l.qty)} ${l.unit}</button></td><td class="n">${q&&q.has?rng(q.lo,q.hi):money(l.cost)+(q?'<small>est.</small>':'')}</td></tr>`; };
+  const tot=ls=>{ const r=rangeSum(ls); return QUOTES?rng(r.lo,r.hi):money(ls.reduce((s,l)=>s+l.cost,0)); };
+  const table=ls=>`<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">${QUOTES?'Range':'Ext.'}</th></tr></thead><tbody>${ls.map(row).join('')}</tbody></table></div>`;
+  const notes=QUOTES?whole.flatMap(l=>Object.entries(quoteFor(l).by).filter(([,x])=>x.note||x.bad).map(([k,x])=>`<li><b>${esc(l.desc.replace(/ \(.*\)$/,''))}</b> (${esc(QUOTES.suppliers[k].name)}): ${esc(x.bad||x.note)}</li>`)):[];
+  $('#tab-takeoff').innerHTML=`<div class="card"><div class="grp"><h3>Material takeoff</h3><button class="btn" id="csv">Copy CSV</button></div>
+     <div class="seg" style="margin-top:8px"><button data-tkv="stage" aria-pressed="${byS}">By order stage</button><button data-tkv="type" aria-pressed="${!byS}">By type</button></div>
      <p class="note" style="margin:6px 0 0">Click a quantity to light up those members in the 3D model. Click it again, or Clear, to show everything.</p>
      <div class="tkbar" id="tkbar" hidden><span id="tkbar-t"></span><button class="btn" id="tkclr">Clear</button></div>
-     <div class="sum"><span>Dimensional + PT lumber</span><b>${num(bfTot)} BF</b><span>Material subtotal</span><b>${money(COST.mat)}</b></div></div>
-   ${CAT_ORDER.filter(c=>byCat[c]).map(cat=>{ const ls=byCat[cat].sort((a,b)=>b.cost-a.cost); const sub=ls.reduce((s,l)=>s+l.cost,0); const bf=ls.reduce((s,l)=>s+l.bf,0);
-     return `<div class="card"><div class="grp"><h3>${cat}</h3><span>${bf?num(bf)+' BF · ':''}${money(sub)}</span></div><div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Ext.</th></tr></thead><tbody>
-      ${ls.map(l=>{ const k=TK.lines.push(l)-1; return `<tr data-tk="${k}"${TK.key===tkKey(l)?' class="tk-on"':''}><td>${esc(l.desc)}<small>${esc([...l.layers].join(' · '))}</small></td><td class="n"><button class="qbtn" data-tk="${k}" title="Show these members in the model">${num(l.qty)} ${l.unit}</button></td><td class="n">${money(l.cost)}</td></tr>`; }).join('')}</tbody></table></div></div>`; }).join('')}
+     <div class="sum"><span>Dimensional + PT lumber</span><b>${num(bfTot)} BF</b><span>${QUOTES?'Material range':'Material subtotal'}</span><b>${QUOTES?tot(whole):money(COST.mat)}</b></div></div>
+   ${quoteCard(whole)}
+   ${byS?STAGES.map((S,i)=>{ if(!S) return ''; const ls=all.filter(l=>l.stage===i).sort((a,b)=>CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat)||a.desc.localeCompare(b.desc,'en',{numeric:true})); if(!ls.length) return '';
+       return `<div class="card"><div class="grp"><h3>${i}. ${esc(S.t)}</h3><span>${tot(ls)}</span></div><p class="note" style="margin:4px 0 6px"><b>${esc(S.order)}.</b> ${esc(S.on)}.</p>${table(ls)}</div>`; }).join('')
+     :CAT_ORDER.filter(c=>byCat[c]).map(cat=>{ const ls=byCat[cat].sort((a,b)=>b.cost-a.cost), bf=ls.reduce((s,l)=>s+l.bf,0); return `<div class="card"><div class="grp"><h3>${cat}</h3><span>${bf?num(bf)+' BF · ':''}${tot(ls)}</span></div>${table(ls)}</div>`; }).join('')}
+   ${notes.length?`<div class="card"><h3>* Quote notes</h3><ul class="qn">${notes.join('')}</ul></div>`:''}
    <p class="note" id="csv-msg">Totals reflect included layers only. Toggle layers on the Layers tab.</p>`;
   for(const b of document.querySelectorAll('#tab-takeoff .qbtn')) b.onclick=()=>{ const l=TK.lines[+b.dataset.tk]; if(TK.key===tkKey(l)) tkClear(); else tkShow(l); };
+  for(const b of document.querySelectorAll('#tab-takeoff [data-tkv]')) b.onclick=()=>{ state.tkView=b.dataset.tkv; if(TK.set) tkClear(); renderTakeoff(); };
   $('#tkclr').onclick=()=>tkClear(); tkBar();
-  $('#csv').onclick=async()=>{ const rows=[['Category','Item','Qty','Unit','Unit cost','Extended','Layers']]; for(const cat of CAT_ORDER) for(const l of (byCat[cat]||[])) rows.push([cat,l.desc,l.qty,l.unit,l.uc.toFixed(2),l.cost.toFixed(2),[...l.layers].join('; ')]);
+  { const f=$('#q-file'), lb=$('#q-load'), cb=$('#q-clear'); if(lb) lb.onclick=()=>f.click(); if(cb) cb.onclick=()=>{ QUOTES=null; try{ localStorage.removeItem('bastine.quotes'); }catch(e){} renderTakeoff(); };
+    if(f) f.onchange=async()=>{ let q=null; try{ q=JSON.parse(await f.files[0].text()); }catch(e){} if(!quotesOk(q)){ $('#csv-msg').textContent='That file is not a quotes file for this takeoff.'; $('#csv-msg').scrollIntoView(); return; } QUOTES=q; try{ localStorage.setItem('bastine.quotes',JSON.stringify(q)); }catch(e){} renderTakeoff(); }; }
+  $('#csv').onclick=async()=>{ const sk=QUOTES?Object.keys(QUOTES.suppliers):[], rows=[['Stage','Category','Item','Qty','Unit','Est. unit cost','Est. extended',...sk.flatMap(k=>[QUOTES.suppliers[k].name+' extended',QUOTES.suppliers[k].name+' note']),'Layers']];
+    for(const l of takeoffAll(true).sort((a,b)=>a.stage-b.stage||CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat)||a.desc.localeCompare(b.desc,'en',{numeric:true}))){ const q=quoteFor(l); rows.push([`${l.stage}. ${STAGES[l.stage].t}`,l.cat,l.desc,l.qty,l.unit,l.uc.toFixed(2),l.cost.toFixed(2),...sk.flatMap(k=>{ const x=q.by[k]; return x?[x.bad?'':x.cost.toFixed(2),x.bad||x.note||'']:['','not quoted']; }),[...l.layers].join('; ')]); }
     const txt=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
     try{ await navigator.clipboard.writeText(txt); $('#csv-msg').textContent='Copied takeoff CSV to the clipboard.'; }catch{ $('#csv-msg').textContent='Clipboard blocked here. Select the tables above and copy them manually.'; } };
 }
