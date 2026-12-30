@@ -34,7 +34,8 @@
    },
    "ev": {
     "p": 5.2976,
-    "q": 6
+    "q": 6,
+    "sp": "spruce"
    }
   },
   "SYP-2x4|10": {
@@ -44,7 +45,8 @@
    },
    "ev": {
     "p": 6.5278,
-    "q": 79
+    "q": 79,
+    "sp": "spruce"
    }
   },
   "SYP-2x4|12": {
@@ -54,7 +56,8 @@
    },
    "ev": {
     "p": 7.2222,
-    "q": 2
+    "q": 2,
+    "sp": "spruce"
    }
   },
   "SYP-2x4|14": {
@@ -64,7 +67,8 @@
    },
    "ev": {
     "p": 11.8096,
-    "note": "Quoted as a 16' board"
+    "note": "Quoted as a 16' board",
+    "sp": "spruce"
    }
   },
   "SYP-2x4|16": {
@@ -74,7 +78,8 @@
    },
    "ev": {
     "p": 11.8096,
-    "q": 71
+    "q": 71,
+    "sp": "spruce"
    }
   },
   "SYP-2x4|20": {
@@ -87,7 +92,8 @@
    "ev": {
     "p": 11.8096,
     "per": 0.5,
-    "note": "Priced as (2) 16' boards"
+    "note": "Priced as (2) 16' boards",
+    "sp": "spruce"
    }
   },
   "SYP-2x6|8": {
@@ -97,7 +103,8 @@
    },
    "ev": {
     "p": 7.2222,
-    "q": 1
+    "q": 1,
+    "sp": "spruce"
    }
   },
   "SYP-2x6|10": {
@@ -107,7 +114,8 @@
    },
    "ev": {
     "p": 11.5278,
-    "q": 94
+    "q": 94,
+    "sp": "spruce"
    }
   },
   "SYP-2x6|12": {
@@ -117,7 +125,8 @@
    },
    "ev": {
     "p": 13.75,
-    "q": 12
+    "q": 12,
+    "sp": "spruce"
    }
   },
   "SYP-2x6|14": {
@@ -127,7 +136,8 @@
    },
    "ev": {
     "p": 11.6375,
-    "q": 30
+    "q": 30,
+    "sp": "spruce"
    }
   },
   "SYP-2x6|16": {
@@ -137,7 +147,8 @@
    },
    "ev": {
     "p": 16.8767,
-    "q": 179
+    "q": 179,
+    "sp": "spruce"
    }
   },
   "SYP-2x6|18": {
@@ -148,7 +159,8 @@
    "ev": {
     "p": 21.875,
     "q": 8,
-    "note": "Quoted as a 20' board"
+    "note": "Quoted as a 20' board",
+    "sp": "spruce"
    }
   },
   "SYP-2x8|8": {
@@ -168,7 +180,8 @@
    },
    "ev": {
     "p": 13.0988,
-    "q": 1
+    "q": 1,
+    "sp": "spruce"
    }
   },
   "SYP-2x8|14": {
@@ -178,7 +191,8 @@
    },
    "ev": {
     "p": 18.0875,
-    "q": 3
+    "q": 3,
+    "sp": "spruce"
    }
   },
   "SYP-2x8|16": {
@@ -188,7 +202,8 @@
    },
    "ev": {
     "p": 22.2625,
-    "q": 8
+    "q": 8,
+    "sp": "spruce"
    }
   },
   "SYP-2x10|14": {
@@ -373,14 +388,12 @@
    "bv": {
     "p": 15.55,
     "q": 72,
-    "per": 0.2135,
-    "note": "16' boards at about 6.8 sf each (5-1/8\" face). 72 boards cover the ceilings with no waste: order about 85."
+    "note": "72 boards quoted. About 78 are needed with 8% waste (16' boards, 5-1/8\" face: confirm the face width)"
    },
    "ev": {
     "p": 23.1429,
     "q": 90,
-    "per": 0.2135,
-    "note": "16' boards at about 6.8 sf each (5-1/8\" face)"
+    "note": "90 boards quoted; about 78 are needed (16' boards, 5-1/8\" face: confirm the face width)"
    }
   },
   "RSH-58": {

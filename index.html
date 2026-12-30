@@ -586,7 +586,7 @@ const PB = {
   'GWB-12':{name:'1/2" gypsum board 4×12',cat:'Drywall',unit:'sheet',price:18.50,w:'P',sf:48},
   'OSB-716':{name:'7/16" OSB wall sheathing 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:15.75,w:'P'},
   'SUB-2332':{name:'23/32" T&G subfloor 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:39.50,w:'P'},
-  'SOF-TG':{name:'1x6 T&G pine soffit / porch ceiling, stained (32 sf bundle)',cat:'Sheathing & Subfloor',unit:'bundle',price:105.00,w:'P',sf:32},
+  'SOF-TG':{name:'1x6×16\' T&G soffit / porch ceiling board, stained',cat:'Sheathing & Subfloor',unit:'board',price:22.40,w:'P',sf:6.83},
   'SOF-38':{name:'3/8" beadboard soffit / porch ceiling panel 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:38.00,w:'P'},
   'FACE-58':{name:'5/8" smooth trim panel (porch fascia, end & gable faces) 4×8',cat:'Sheathing & Subfloor',unit:'sheet',price:42.00,w:'P'},
   'RSH-58':{name:'5/8" radiant-barrier OSB roof deck 4×8 (24/16 span rated)',cat:'Sheathing & Subfloor',unit:'sheet',price:27.50,w:'P'},
@@ -1136,6 +1136,8 @@ function genShed(){
 
 // #2 SYP reference design values (SPIB 2013): Fb by size, Fv 175 psi, E 1,400,000 psi; roof live load CD = 1.25
 const PORCH_DL = 15, PORCH_LL = 20;                                   // psf: roof + shingles + ceiling / roof live (no snow)
+// #2 values by nominal depth, psi (SFPA No.2 species comparison, Table D): Southern Yellow Pine and Spruce-Pine-Fir
+const LS={syp:{Fb:{4:1100,6:1000,8:925,10:800,12:750},Fc:{4:1450,6:1400},Fv:175}, spf:{Fb:{4:1315,6:1140,8:1050,10:965,12:875},Fc:{4:1325,6:1265},Fv:135}};
 const BEAM_D = {'2x6':5.5,'2x8':7.25,'2x10':9.25,'2x12':11.25}, BEAM_FB = {'2x6':1000,'2x8':925,'2x10':800,'2x12':750};
 function beamCheck(size,plies,Lft,wTL,wLL){
   const b=1.5*plies, d=BEAM_D[size], S=b*d*d/6, I=b*d**3/12, A=b*d, L=Lft*12, E=1.4e6, CD=1.25;
@@ -1662,7 +1664,7 @@ function linesFor(layerId){
     else if(e.mode==='count'){ qty=Math.max(e.n,Math.round(e.n*wf)); unit='pcs'; uc=price(e.sku); }
     else if(e.mode==='lf'){ qty=Math.ceil(e.lf*wf/16); unit='pcs'; uc=price(e.sku)*16; desc+=` × 16' (cut list ${num(e.lf)} LF)`; lf=qty*16; }
     else if(e.mode==='lfx'){ qty=Math.ceil(e.lf*wf); unit='LF'; uc=price(e.sku); lf=qty; }
-    else if(e.mode==='area'){ qty=Math.ceil(e.area*wf/(pb.sf||32)); unit=pb.unit==='bundle'?'bundles':'sheets'; uc=price(e.sku); desc+=` (${num(e.area)} sf)`; }
+    else if(e.mode==='area'){ qty=Math.ceil(e.area*wf/(pb.sf||32)); unit=pb.unit==='board'?'boards':'sheets'; uc=price(e.sku); desc+=` (${num(e.area)} sf)`; }
     else { qty=Math.max(e.n,Math.round(e.n*wf)); unit=pb.unit==='ea'?'ea':pb.unit; uc=price(e.sku); }
     const bf = pb.bfEa ? qty*pb.bfEa : (pb.bf ? lf*pb.bf : 0);
     out.push({sku:e.sku,cat:pb.cat,desc,qty,unit,uc,cost:qty*uc,uses:[...e.uses].join(', '),bf,stock:e.stock,mi:e.mi||[]});
@@ -1828,7 +1830,20 @@ function buildChecks(){
   if(STATS.entry){ const e=STATS.entry; push('Spans','ok','Entry gable over the steps',`7/12 gable, ${ftin(2*e.HW)} wide between the step posts (widened from 4'-0" on A-4). Ridge is level, ${ftin(e.zR-e.zE)} above the porch eave, ${e.atWall?`and runs into the house wall ${ftin(e.wallRise)} above the porch roof (valleys ${ftin(2*e.wallHW)} apart at the wall), so 2x6 nailers on the wall pick up the sheathing and step flashing is needed there`:`and dies into the 2/12 porch roof ${ftin(-e.yEnd)} from the wall`}. Boxed: the porch beam runs through the entry bay, the gable front is framed and faced over it, and the porch has a flat ceiling at the underside of the beam. Porch rafters stop at doubled 2x8 valley rafters (${STATS.porchJacks} porch jacks) running from the gable's front corners to the house ledger. A (2) 2x8 ridge beam ${e.atWall?'hangs from the house wall':'sits on the valley-rafter junction where the gable meets the porch roof'} and lands on a doubled 2x6 front rafter pair set flush with the porch fascia; ${STATS.entryRafters} 2x6 rafters @ 16" in all.`); }
   if(STATS.swing){ const L=STATS.swing.L*12, a=(L-48)/2, w=10/12, S6=7.5625, sh=20.8/(20.8+5.36), M1=280*a+w*L*L/8, M2=560*a+w*L*L/8, f1=M1*sh/S6, f2=M2*sh/S6;
     push('Spans',f1<=1100&&f2<=1760?'ok':'warn','Porch swing joist · 2x4 + 2x6 ply',`3rd porch ceiling joist from the south end, ${ftin(STATS.swing.L)} span. Swing chains 48" apart along the joist, 560 lb (two adults + swing): fb = ${num(f1)} psi of 1,100 allowed; doubled for swinging impact: ${num(f2)} of 1,760. Hang the swing with 1/2" through-bolted eye bolts in the 2x6 ply, not lag hooks. A second 2x4 ply alone would be overstressed.`); }
-  push('Spans','ok','Shed & porch rafters 2x6 #2 SYP @ 24"',`Rear shed (3/12) spans ${ftin(BK-DP)}; front porch (3/12) spans 8'-0"; both under the ~13'-0" allowable (20 psf live, 10 dead). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`);
+  { const Ls=BK-DP-1.5*IN-T6, Lp=7.75-1.5*IN, rf=(L,Fb)=>(10+20)*2*L*L/8*12/7.5625/(Fb*1.15*1.25), max=Fb=>Math.sqrt(Fb*1.15*1.25*7.5625*8/(30*2*12)), u=rf(Ls,LS.syp.Fb[6]);
+    push('Spans',u<=0.95?'ok':'warn','Shed & porch rafters 2x6 @ 24"',`Rear shed (3/12) spans ${ftin(Ls)} clear and uses ${num(u*100)}% of #2 yellow pine's bending strength (20 psf live, 10 dead; longest allowed ${ftin(max(LS.syp.Fb[6]))}). ${u>0.95?`That is right at the limit, with nothing left for a heavier roof. Either set the shed rafters at 16" o.c. (${num(u*200/3)}% used) or buy those boards in #2 spruce (${num(rf(Ls,LS.spf.Fb[6])*100)}% used). `:''}Front porch rafters span ${ftin(Lp)} (${num(rf(Lp,LS.syp.Fb[6])*100)}% used). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`); }
+  // ---- lumber species: the same members checked in #2 Southern Yellow Pine and #2 Spruce-Pine-Fir ----
+  { const rows=[], pc=v=>num(v*100)+'%', bm=(nm,size,pl,L,w)=>{ const d=BEAM_D[size], n=+size.slice(2), b=1.5*pl, fb=w*L*L/8*12/(b*d*d/6), fv=1.5*w*L/2/(b*d), r=k=>Math.max(fb/(LS[k].Fb[n]*1.25),fv/(LS[k].Fv*1.25)); rows.push([nm,r('syp'),r('spf')]); };
+    if(STATS.porchBeam) bm(`Porch beam (${STATS.porchBeam.plies}) ${STATS.porchBeam.size}`,STATS.porchBeam.size,STATS.porchBeam.plies,Math.max(...STATS.porchBeam.spans),STATS.porchBeam.W_TL);
+    if(STATS.patioBeam) bm(`Patio beam (${STATS.patioBeam.plies}) ${STATS.patioBeam.size}`,STATS.patioBeam.size,STATS.patioBeam.plies,Math.max(...STATS.patioBeam.spans),STATS.patioBeam.W_TL);
+    { const L=BK-DP-1.5*IN-T6, m=60*L*L/8*12/7.5625; rows.push(['Shed rafters 2x6 @ 24"',m/(LS.syp.Fb[6]*1.4375),m/(LS.spf.Fb[6]*1.4375)]); }
+    if(STATS.chkSup){ const Le=(PLATE1-11.875*IN)*12, cap=(A,d,Fc)=>{ const F=0.822*0.51e6/(Le/d)**2/Fc, a=(1+F)/1.6; return Fc*(a-Math.sqrt(a*a-F/0.8))*A; }, C=STATS.chkSup;
+      rows.push(['Column P2 (3) 2x6',C.P2/(0.6*cap(24.75,4.5,LS.syp.Fc[6])),C.P2/(0.6*cap(24.75,4.5,LS.spf.Fc[6]))]); rows.push(['B1 end post (3) 2x4',C.R/(3*cap(5.25,3.5,LS.syp.Fc[4])),C.R/(3*cap(5.25,3.5,LS.spf.Fc[4]))]); }
+    if(STATS.chkSH) rows.push(['Stair header (2) 2x12',Math.max(STATS.chkSH.fb/LS.syp.Fb[12],STATS.chkSH.fv/LS.syp.Fv),Math.max(STATS.chkSH.fb/LS.spf.Fb[12],STATS.chkSH.fv/LS.spf.Fv)]);
+    const okS=rows.every(r=>r[1]<=1), okF=rows.every(r=>r[2]<=1);
+    push('Lumber species',okS&&okF?'ok':'warn','#2 spruce and #2 yellow pine both work',`Share of strength used, yellow pine / spruce:<br>${rows.map(([n,a,b])=>`${n}: <code>${pc(a)} / ${pc(b)}</code>`).join('<br>')}<br>Stiffness is the same (E = 1.4 million psi). #2 spruce is rated higher in bending; yellow pine is rated higher in shear (175 vs 135 psi) and crushing (565 vs 425 psi), but neither controls here.`);
+    push('Lumber species','info','Connectors hold less in spruce','Hangers and ties are rated about 14% lower in spruce (LUS26 roof load: 1,060 lb in yellow pine, 910 lb in spruce). The gravity loads here are well under both. If the roof or truss ties land on spruce plates, have the engineer check wind uplift with the spruce ratings.');
+    push('Lumber species','info','Where each one makes sense','Yellow pine: beams, headers, columns, ledgers, plates and anything with hangers, plus all treated lumber (treated stock here is pine). Spruce, if you want it: long studs, cabinet and tile walls and door jambs, because it is lighter and usually stays straighter. Do not mix species within one built-up beam or column.'); }
   { const ledgerTop=SHED_SEAT+plumb(5.5/12,REAR_P)+0.04, sill=Math.min(...(wallById('U1').openings||[]).map(o=>o.sill??99));
     push('Heights & roof geometry', sill-ledgerTop>=0.67?'ok':'warn','Rear shed meets the main wall',`At 3/12 the shed roof reaches ${ftin(ledgerTop)} at the main rear wall, above the 2nd floor deck (${ftin(SUB2)}), so the ledger fastens to the loft wall studs with structural screws and solid blocking. Loft window sills are at ${ftin(sill)}, leaving ${ftin(sill-ledgerTop)} for step flashing and siding.`); }
   push('Spans','info',`Main roof trusses (${STATS.trusses}) @ ${STATS.trussOC||24}" o.c.`,state.trussStl?`Owner STL truss: 26'-0" asymmetrical scissor, rear seat on the loft wall plate ${ftin(PLATE2B)}, front seat on the balloon-framed front wall (${ftin(PLATE2F)}), ${ftin(STL_SEAT/12)} difference; front half re-pitched to a 7/12 parallel chord (~31" deep, ${num(HEEL_F*12,1)}" front heel), ${num(HEEL_R*12,1)}" rear heel. No gable trusses: the gable ends are stick-framed 2x6 rake walls with 2x6 end rafters and an 18" ladder overhang; Faux 7/12 ladder rakes on the rear half turn 90° into a sloped eave return, 1'-0" back along the rear wall (no boxed pork chop). Tails: 18" front, 4" rear (dormer look).`:`26'-0" asymmetrical scissor bearing on rear plate ${ftin(PLATE2B)} and front wall plate ${ftin(PLATE2F)}; gable ends framed as raked 2x6 walls with 12" ladder overhang. Truss pricing is a placeholder until the truss quote is in.`);
@@ -4354,6 +4369,16 @@ function tkShow(l){ if(state.view!=='3d') setMode('3d'); TK.key=tkKey(l); TK.set
 function tkClear(){ TK.key=null; TK.set=null; tkApply(); tkMark(); tkBar(); }
 function tkMark(){ for(const r of document.querySelectorAll('#tab-takeoff tr[data-tk]')){ const l=TK.lines[+r.dataset.tk]; r.classList.toggle('tk-on',!!l&&TK.key===tkKey(l)); } }
 function tkBar(){ const b=document.getElementById('tkbar'); if(!b) return; b.hidden=!TK.set; if(TK.set) document.getElementById('tkbar-t').textContent=`${TK.desc} · ${TK.qty} · ${TK.set.size?TK.set.size+(/ × \d+'$/.test(TK.desc)?' cut pieces lit':' members lit'):'no modeled members (bought by count)'}`; }
+// cheapest full source for the lumber package, then the other yard only for what the first one cannot supply
+function suggestOrder(all){ const ks=Object.keys(QUOTES.suppliers), good=(l,k)=>{ const x=quoteFor(l).by[k]; return x&&!x.bad?x:null; };
+  const both=all.filter(l=>ks.every(k=>good(l,k))), sum=k=>both.reduce((t,l)=>t+good(l,k).cost,0), main=[...ks].sort((a,b)=>sum(a)-sum(b))[0], out={main,save:Math.max(...ks.map(sum))-sum(main),cost:0,fill:[],open:[],dear:[]};
+  for(const l of all){ const m=good(l,main); if(m){ out.cost+=m.cost; continue; } const o=ks.map(k=>[k,good(l,k)]).filter(([,x])=>x).sort((a,b)=>a[1].cost-b[1].cost)[0]; if(o) out.fill.push([l,o[0],o[1].cost]); else out.open.push(l); }
+  return out; }
+function suggestCard(all){ if(!QUOTES||Object.keys(QUOTES.suppliers).length<2) return ''; const S=suggestOrder(all), nm=l=>l.desc.replace(/ \(.*\)$/,''), N=k=>esc(QUOTES.suppliers[k].name), spf=Object.values(QUOTES.items).some(i=>Object.values(i).some(x=>x.sp));
+  return `<div class="card"><h3>Suggested order</h3><div class="sum"><span>Main package from ${N(S.main)}</span><b>${money(S.cost)}</b><span>Saved vs. the other yard, same items</span><b>${money(S.save)}</b></div>
+   ${S.fill.length?`<p class="note"><b>Add from the other yard:</b> ${S.fill.map(([l,k,c])=>`${esc(nm(l))} (${N(k)}, ${money(c)})`).join(', ')}.</p>`:''}
+   ${S.open.length?`<p class="note"><b>Still needs a price:</b> ${S.open.map(l=>esc(nm(l))).join(', ')}.</p>`:''}
+   ${spf?`<p class="note"><b>Spruce or yellow pine?</b> #2 of either works in the main load-carrying members of this model (see Checks → Lumber species), so spruce only makes sense where straightness matters. It holds nails and hangers less tightly: about 14% lower hanger ratings.</p>`:''}</div>`; }
 function quoteCard(all){ if(!QUOTES) return `<div class="card"><div class="grp"><h3>Supplier quotes</h3><button class="btn" id="q-load">Load quotes</button></div><p class="note" style="margin:6px 0 0">Showing price-book estimates. Load your quotes file to see the price range from each supplier. It stays in this browser and is not uploaded.</p><input type="file" id="q-file" accept=".json,application/json" hidden></div>`;
   const now=new Date(), T=rangeSum(all), S=Object.entries(QUOTES.suppliers).map(([k,s])=>{ let c=0; const miss=[],bad=[]; for(const l of all){ const x=quoteFor(l).by[k]; if(!x) miss.push(l); else if(x.bad) bad.push([l,x]); else c+=x.cost; } const d=s.expires?new Date(s.expires+'T23:59:59'):null, days=d?Math.floor((d-now)/864e5):null; return {k,s,c,miss,bad,days}; });
   const nm=l=>l.desc.replace(/ \(.*\)$/,'');
@@ -4365,7 +4390,7 @@ function quoteCard(all){ if(!QUOTES) return `<div class="card"><div class="grp">
 function renderTakeoff(){
   const byS=state.tkView==='stage', all=takeoffAll(byS), whole=byS?takeoffAll():all; const byCat={}; for(const l of whole)(byCat[l.cat]=byCat[l.cat]||[]).push(l);
   const bfTot=all.reduce((s,l)=>s+l.bf,0); TK.lines=[];
-  const row=l=>{ const k=TK.lines.push(l)-1, q=quoteFor(l), sup=q?Object.entries(q.by).map(([sk,x])=>`<span class="qp${x.bad?' qbad':''}"${x.note||x.bad?` title="${esc(x.note||x.bad)}"`:''}>${esc(QUOTES.suppliers[sk].name)} ${money2(x.p)}${x.per&&x.per!==1?` × ${num(x.n)}`:''}${x.note||x.bad?' *':''}</span>`).join(' '):'';
+  const row=l=>{ const k=TK.lines.push(l)-1, q=quoteFor(l), sup=q?Object.entries(q.by).map(([sk,x])=>`<span class="qp${x.bad?' qbad':''}"${x.note||x.bad?` title="${esc(x.note||x.bad)}"`:''}>${esc(QUOTES.suppliers[sk].name)} ${money2(x.p)}${x.sp?' '+esc(x.sp):''}${x.per&&x.per!==1?` × ${num(x.n)}`:''}${x.note||x.bad?' *':''}</span>`).join(' '):'';
     return `<tr data-tk="${k}"${TK.key===tkKey(l)?' class="tk-on"':''}><td>${esc(l.desc)}<small>${esc(byS?[...l.layers].join(' · '):stageTxt(l)+' · '+[...l.layers].join(' · '))}</small>${sup?`<small>${sup}</small>`:''}</td><td class="n"><button class="qbtn" data-tk="${k}" title="Show these members in the model">${num(l.qty)} ${l.unit}</button></td><td class="n">${q&&q.has?rng(q.lo,q.hi):money(l.cost)+(q?'<small>est.</small>':'')}</td></tr>`; };
   const tot=ls=>{ const r=rangeSum(ls); return QUOTES?rng(r.lo,r.hi):money(ls.reduce((s,l)=>s+l.cost,0)); };
   const table=ls=>`<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">${QUOTES?'Range':'Ext.'}</th></tr></thead><tbody>${ls.map(row).join('')}</tbody></table></div>`;
@@ -4375,7 +4400,7 @@ function renderTakeoff(){
      <p class="note" style="margin:6px 0 0">Click a quantity to light up those members in the 3D model. Click it again, or Clear, to show everything.</p>
      <div class="tkbar" id="tkbar" hidden><span id="tkbar-t"></span><button class="btn" id="tkclr">Clear</button></div>
      <div class="sum"><span>Dimensional + PT lumber</span><b>${num(bfTot)} BF</b><span>${QUOTES?'Material range':'Material subtotal'}</span><b>${QUOTES?tot(whole):money(COST.mat)}</b></div></div>
-   ${quoteCard(whole)}
+   ${quoteCard(whole)}${suggestCard(whole)}
    ${byS?STAGES.map((S,i)=>{ if(!S) return ''; const ls=all.filter(l=>l.stage===i).sort((a,b)=>CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat)||a.desc.localeCompare(b.desc,'en',{numeric:true})); if(!ls.length) return '';
        return `<div class="card"><div class="grp"><h3>${i}. ${esc(S.t)}</h3><span>${tot(ls)}</span></div><p class="note" style="margin:4px 0 6px"><b>${esc(S.order)}.</b> ${esc(S.on)}.</p>${table(ls)}</div>`; }).join('')
      :CAT_ORDER.filter(c=>byCat[c]).map(cat=>{ const ls=byCat[cat].sort((a,b)=>b.cost-a.cost), bf=ls.reduce((s,l)=>s+l.bf,0); return `<div class="card"><div class="grp"><h3>${cat}</h3><span>${bf?num(bf)+' BF · ':''}${tot(ls)}</span></div>${table(ls)}</div>`; }).join('')}
