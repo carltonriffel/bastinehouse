@@ -413,7 +413,7 @@ let HEEL_R = plumb(TC_D,4/12), HEEL_F = plumb(TC_D,7/12);     // standard: 3-11/
 let HEEL_UP = 0.5;
 let BK, PLATE1, SUB2, PLATE2B, YR, RTC, PLATE2F, RBC, SHED_SEAT, PORCH_SEAT, AREA_L1, BUMP_PLATE, LOFT_WIN, LOFT_HEAD, GABLE_HEAD;
 const PB_ = 4/12, PF_ = 7/12;                    // rear / front main-roof pitch (A-9)
-const JOIST_D = {syp:11.25, ij:11.875, ft:12, ft16:16};
+const JOIST_D = {syp:11.25, ij:11.875, ft:12, ft14:14, ft16:16};
 // Resolved mode: plan strings close to the overall dims; plate heights stay as drawn and studs are cut from stock lengths.
 function applyGeometry(){
   const Rz = state.geo==='resolved';
@@ -577,9 +577,12 @@ const PB = {
   'PT-6x6':{name:'6x6 PT post',cat:'Pressure-Treated',unit:'LF',price:4.60,w:'L',bf:3.0},
   'LVL-9.25':{name:'1-3/4 × 9-1/4 LVL',cat:'Engineered Lumber',unit:'LF',price:7.40,w:'E'},
   'LVL-11.875':{name:'1-3/4 × 11-7/8 LVL',cat:'Engineered Lumber',unit:'LF',price:9.10,w:'E'},
+  'LVL-14':{name:'1-3/4 × 14 LVL',cat:'Engineered Lumber',unit:'LF',price:10.75,w:'E'},
+  'RIM-14':{name:'1-1/8 × 14 rim board',cat:'Engineered Lumber',unit:'LF',price:3.90,w:'E'},
   'IJ-11.875':{name:'11-7/8" I-joist',cat:'Engineered Lumber',unit:'LF',price:3.45,w:'E'},
   'RIM-11.875':{name:'1-1/8 × 11-7/8 rim board',cat:'Engineered Lumber',unit:'LF',price:3.30,w:'E'},
   'FT-12':{name:'12" open-web floor truss (4x2 chords)',cat:'Floor Trusses',unit:'LF',price:7.50,w:'N'},
+  'FT-14':{name:'14" open-web floor truss (4x2 chords)',cat:'Floor Trusses',unit:'LF',price:8.20,w:'N'},
   'FT-16':{name:'16" open-web floor truss w/ duct chase',cat:'Floor Trusses',unit:'LF',price:8.90,w:'N'},
   'PSL-5.25':{name:'5-1/4 × 5-1/4 PSL column',cat:'Engineered Lumber',unit:'LF',price:15.50,w:'E'},
   'TRUSS-GABLE':{name:'Gable-end truss, studded @ 16", 26\'-0" scissor profile',cat:'Roof Trusses',unit:'ea',price:345,w:'N'},
@@ -598,6 +601,7 @@ const PB = {
   'LUS26':{name:'LUS26 rafter hanger',cat:'Hardware & Fasteners',unit:'ea',price:1.55,w:'H'},
   'LUS28':{name:'LUS28 rafter hanger',cat:'Hardware & Fasteners',unit:'ea',price:1.85,w:'H'},
   'HGR-J':{name:'Joist hanger to flush beam',cat:'Hardware & Fasteners',unit:'ea',price:2.60,w:'H'},
+  'HGR-L':{name:'3-1/2 × 14 face-mount hanger (double LVL)',cat:'Hardware & Fasteners',unit:'ea',price:16.00,w:'N'},
   'HGR-T':{name:'Top-flange floor-truss hanger to beam',cat:'Hardware & Fasteners',unit:'ea',price:6.40,w:'H'},
   'HGR-2':{name:'Double 2x face-mount hanger',cat:'Hardware & Fasteners',unit:'ea',price:9.50,w:'H'},
   'LLOK':{name:'5" structural ledger screw',cat:'Hardware & Fasteners',unit:'ea',price:2.15,w:'H'},
@@ -646,7 +650,7 @@ const state = {
   trussStl:(()=>{ try{ return localStorage.getItem('bastine.trussstl')!=='0'; }catch(e){ return true; } })(),
   heelUp:(()=>{ try{ return localStorage.getItem('bastine.heelup')!=='0'; }catch(e){ return true; } })(),
   loftLow:(()=>{ try{ return localStorage.getItem('bastine.loftlow')!=='0'; }catch(e){ return true; } })(),
-  extOC:16, joist:'ft', porchPosts:4, patioPosts:1, bedClear:38-26-5.5/12-1/12, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
+  extOC:16, joist:'ft14', porchPosts:4, patioPosts:1, bedClear:38-26-5.5/12-1/12, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
   layers:Object.fromEntries(LAYERS.map(l=>[l.id,{vis:l.vis,inc:l.inc!==false}])),
@@ -815,8 +819,10 @@ function genFloor(){
   const J = {syp:{sku:'SYP-2x12',mode:'piece',d:11.25,oc:16,w:1.5,name:'2x12 #2 SYP',rim:'SYP-2x12',rimMode:'lf',rimT:1.5},
              ij:{sku:'IJ-11.875',mode:'piece',d:11.875,oc:16,w:2.0625,name:'11-7/8" I-joist',rim:'RIM-11.875',rimMode:'lfx',rimT:1.125},
              ft:{sku:'FT-12',mode:'lfx',d:12,oc:16,w:3.5,name:'12" open-web floor truss',rim:'RIM-11.875',rimMode:'lfx',rimT:1.125,truss:true},
+             ft14:{sku:'FT-14',mode:'lfx',d:14,oc:16,w:3.5,name:'14" open-web floor truss',rim:'RIM-14',rimMode:'lfx',rimT:1.125,truss:true},
              ft16:{sku:'FT-16',mode:'lfx',d:16,oc:16,w:3.5,name:'16" open-web floor truss',rim:'RIM-11.875',rimMode:'lfx',rimT:1.125,truss:true}}[state.joist];
   const layer='floor', lvl=1, top=SUB2-0.719*IN, bot=top-J.d*IN, zc=(top+bot)/2, dz=J.d*IN, rimT=J.rimT*IN, OC=J.oc*IN;
+  const B1D=J.d===14?14:11.875, B1SKU=J.d===14?'LVL-14':'LVL-11.875', B1TXT=J.d===14?'14':'11-7/8'; STATS.b1D=B1D; STATS.b1Txt=B1TXT;   // flush beam depth: matches 14" trusses exactly, 11-7/8" for 12"
   const B1P=2, BW=B1P*1.75*IN, BEAM_Y=12.0-5.25*IN/2+BW/2;   // B1 (2) 1-3/4 LVL; front face held on the open-below/railing line
   const xsAll=[J.w*IN/2]; for(let k=1;k*OC<WD-0.4;k++) xsAll.push(k*OC); xsAll.push(WD-J.w*IN/2);
   let hangers=0;
@@ -851,7 +857,7 @@ function genFloor(){
   const even=(a,b)=>{ const n=Math.max(1,Math.ceil((b-a)/OC-1e-6)); return Array.from({length:n+1},(_,i)=>a+i*(b-a)/n); };
   const XL=T6+J.w*IN/2, XR=WD-T6-J.w*IN/2;   // both side walls run past the floor: end trusses sit inside their faces
   const TD=8.95, I11X=9.208, I10Y=12.208, B1S=I11X-T4/2, I10F=I10Y-T4/2;
-  // Paragon floor-truss layout (New Bastine.ifc, analyzed): 12" open-web @ 19.2" o.c., chases aligned at 6'-5" (dining) and 19'-0" (rear),
+  // Paragon floor-truss layout (New Bastine.ifc, analyzed at 12" deep; same layout kept at 14", re-engineering needed): open-web @ 19.2" o.c., chases aligned at 6'-5" (dining) and 19'-0" (rear),
   // 24" clear. Plan X is mirrored from the IFC (X = 30' − X_ifc). FT2 full length / 2-span over I10, FT1 hung from B1, FT3 jacks off the stair header.
   const IFCL=J.truss&&J.d<16&&HOLE;
   if(IFCL){ const I=v=>v/12, CHF=I(77), CHR=I(227.94), HW=1.0, YJ=I(178.62);
@@ -860,7 +866,8 @@ function genFloor(){
     joist(25.542,BEAM_Y+BW/2,I(310.88),'· rear bay (hung from B1), trimmer at the stair opening (carries the stair header)',null,[CHR],HW); hangers++;
     for(const X of [27.140,28.740]){ joist(X,YJ,I(309.88),'· rear bay jack (off stair header)',null,[CHR],HW); hangers++; }
     const hx0=25.542+J.w*IN/2;
-    for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-2x12',mode:'piece',len:WD-T6-hx0,label:'Stair header SH · (2) 2x12 #2 SYP (face-mount hangers to trimmer FT1 + a (3) 2x6 stud pack in the right wall)',color:COL.header,g:{t:'box',c:[(hx0+WD-T6)/2,YJ-HDW+(i+0.5)*1.5*IN,top-11.25*IN/2],s:[WD-T6-hx0,1.5*IN,11.25*IN]}});
+    if(J.d===14){ STATS.shLVL=true; for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'LVL-14',mode:'lfx',len:WD-T6-hx0,label:'Stair header SH · (2) 1-3/4×14 LVL (face-mount hangers to trimmer FT1 + a (3) 2x6 stud pack in the right wall)',color:COL.lvl,g:{t:'box',c:[(hx0+WD-T6)/2,YJ-HDW+(i+0.5)*1.75*IN,top-7*IN],s:[WD-T6-hx0,1.75*IN,14*IN]}}); }
+    else for(let i=0;i<2;i++) add({layer,lvl,cat:'Beam',sku:'SYP-2x12',mode:'piece',len:WD-T6-hx0,label:'Stair header SH · (2) 2x12 #2 SYP (face-mount hangers to trimmer FT1 + a (3) 2x6 stud pack in the right wall)',color:COL.header,g:{t:'box',c:[(hx0+WD-T6)/2,YJ-HDW+(i+0.5)*1.5*IN,top-11.25*IN/2],s:[WD-T6-hx0,1.5*IN,11.25*IN]}});
     STATS.shSpan=WD-T6-hx0; add({layer,lvl,cat:'Posts',sku:'SYP-2x6',mode:'piece',qty:3,len:SUB2-4.5*IN,label:'Stud pack (3) 2x6 in the right wall under the stair header SH, slab to top plate (carries the SH hanger)',color:COL.header,g:{t:'box',c:[WD-T6/2,YJ-HDW+1.5*IN,(SUB2)/2],s:[T6,4.5*IN,SUB2-0.05]}}); STATS.shJack=I(309.88)-YJ;
     hangers+=2; STATS.floorLayout={rear:19.2,jack:19.2}; STATS.floorLayoutF=19.2; STATS.floorIFC=true;
   } else {
@@ -893,9 +900,9 @@ function genFloor(){
 
   // flush beam B1
   const BL=HOLE?HX0-1.5*J.w*IN*0-0.0:WD; STATS.b1End=BL; STATS.b1Start=B1S; STATS.stairHole=HOLE;
-  STATS.b1Plies=B1P; for(let i=0;i<B1P;i++) add({layer,lvl,cat:'Beam',sku:'LVL-11.875',mode:'lfx',len:BL-B1S,label:`Flush beam B1 · (${B1P}) 1-3/4×11-7/8 LVL, one span from the dining/living corner${HOLE?' to column P2 at the stair':''} (no mid column)`,color:COL.lvl,g:{t:'box',c:[(B1S+BL)/2,BEAM_Y-BW/2+(i+0.5)*1.75*IN,top-11.875*IN/2],s:[BL-B1S,1.75*IN,11.875*IN]}});
-  for(let i=0;i<3;i++) add({layer,lvl:0,cat:'Posts',sku:'SYP-2x4',mode:'piece',len:PLATE1-11.875*IN-0.375,label:'B1 end post · (3) 2x4 built-up in wall I11 at the dining/living corner',color:COL.stud,g:{t:'box',c:[9.208,BEAM_Y+(i-1)*1.5*IN,(PLATE1-11.875*IN-0.375)/2],s:[3.5*IN,1.5*IN,PLATE1-11.875*IN-0.375]}});
-  if(HOLE){ for(let i=0;i<3;i++) add({layer,lvl:0,cat:'Posts',sku:'SYP-2x6',mode:'piece',len:top-11.875*IN,label:'Column P2 at the stair (B1 end) · (3) 2x6 #2 SYP built-up, nailed per IRC, in the stair-side 2x6 wall',color:COL.stud,g:{t:'box',c:[BL-2.75*IN,BEAM_Y+(i-1)*1.5*IN,(top-11.875*IN)/2],s:[5.5*IN,1.5*IN,top-11.875*IN]}}); }
+  STATS.b1Plies=B1P; for(let i=0;i<B1P;i++) add({layer,lvl,cat:'Beam',sku:B1SKU,mode:'lfx',len:BL-B1S,label:`Flush beam B1 · (${B1P}) 1-3/4×${B1TXT} LVL, one span from the dining/living corner${HOLE?' to column P2 at the stair':''} (no mid column)`,color:COL.lvl,g:{t:'box',c:[(B1S+BL)/2,BEAM_Y-BW/2+(i+0.5)*1.75*IN,top-B1D*IN/2],s:[BL-B1S,1.75*IN,B1D*IN]}});
+  for(let i=0;i<3;i++) add({layer,lvl:0,cat:'Posts',sku:'SYP-2x4',mode:'piece',len:PLATE1-4.5*IN,label:'B1 end post · (3) 2x4 built-up in wall I11 at the dining/living corner',color:COL.stud,g:{t:'box',c:[9.208,BEAM_Y+(i-1)*1.5*IN,(PLATE1-1.5*IN)/2],s:[3.5*IN,1.5*IN,PLATE1-4.5*IN]}});
+  if(HOLE){ for(let i=0;i<3;i++) add({layer,lvl:0,cat:'Posts',sku:'SYP-2x6',mode:'piece',len:top-B1D*IN,label:'Column P2 at the stair (B1 end) · (3) 2x6 #2 SYP built-up, nailed per IRC, in the stair-side 2x6 wall',color:COL.stud,g:{t:'box',c:[BL-2.75*IN,BEAM_Y+(i-1)*1.5*IN,(top-B1D*IN)/2],s:[5.5*IN,1.5*IN,top-B1D*IN]}}); }
   // subfloor 4x8 tiles, long edge across joists, staggered
   const regions=HOLE?[[T6,HX0,BEAM_Y,DP],[HX0,WD-T6,HY,DP],[T6,9.0,T6,BEAM_Y]]:[[T6,WD-T6,BEAM_Y,DP],[T6,9.0,T6,BEAM_Y]];   // subfloor stops at the balloon-framed front and right walls
   let area=0;
@@ -1308,7 +1315,7 @@ function genDrywall(){
 function genHVAC(){
   const layer='hvac', H=[]; STATS.hvac=H;
   const AHU='#9aa4ad', SHT='#c9d1d8', FLX='#b8c2cb', RET='#8fa3b8', REG='#f4f4f1', FREG='#3a3f45', LS='#2f3a44', CND='#7d8790', CD='#6fa8dc', EXH='#c7b8a3';
-  const top=SUB2-0.719*IN, zc=top-0.5, dh=8*IN;                       // floor-truss cavity: ducts 8" tall, centered in the 12" truss depth
+  const top=SUB2-0.719*IN, JD=(STATS.joistDepth||12)*IN, zc=top-JD/2, FB=top-JD, dh=8*IN;   // floor-truss cavity: ducts 8" tall, centered in the truss depth
   const box=(lvl,label,x0,x1,y0,y1,z0,z1,color,o={})=>add({layer,lvl,cat:'HVAC',sku:null,mode:'none',label,color,g:{t:'box',c:[(x0+x1)/2,(y0+y1)/2,(z0+z1)/2],s:[Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)],op:o.op??1}});
   const run=(lvl,label,a,b,w,d,color)=>add({layer,lvl,cat:'HVAC',sku:null,mode:'none',label,color,g:{t:'stick',a,b,w,d}});
   // floor-truss positions (to keep every run inside a truss bay)
@@ -1341,7 +1348,7 @@ function genHVAC(){
     box(2,`Floor drop ${nm} 10×8 (plenum bottom through the subfloor)`,x-0.417,x+0.417,2.3,2.9,zc-dh/2,SUB2+0.02,SHT);
     run(1,`Supply run ${nm} 10×8 rect in the truss bay (≈380 CFM, 0.08"/100') to the chase trunk`,[x,2.3,zc],[x,CH0,zc],0.833,0.667,SHT); }
   // dining ceiling register off run B
-  const xd=bx[1]; box(1,'Boot + ceiling register 10×6 (dining, 6", 90 CFM) off run B',xd-0.42,xd+0.42,7.2,7.7,top-1-0.06,zc-dh/2,REG);
+  const xd=bx[1]; box(1,'Boot + ceiling register 10×6 (dining, 6", 90 CFM) off run B',xd-0.42,xd+0.42,7.2,7.7,FB-0.06,zc-dh/2,REG);
   H.push({tag:'S-1',what:'Dining ceiling 10×6, 6"',cfm:90});
   // trunk through the chase
   const seg=[[4.3,5.9,10*IN,'10×8 (west end, loft over dining)'],[5.9,12.4,18*IN,'18×8 (590 CFM)'],[12.4,20.5,14*IN,'14×8 (≈420 CFM)'],[20.5,28.3,10*IN,'10×8 (≈200 CFM), end cap']];
@@ -1352,13 +1359,13 @@ function genHVAC(){
     ['Bath ceiling 10×6',24.3,21.0,6,80,'c'],['Primary bedroom high sidewall 10×6 (through the rear rim)',25.0,DP-1.5*IN,6,90,'w'],['Loft bath floor register 4×10',27.9,22.6,5,40,'f']];
   for(const [nm,x0,y1,d,cfm,k] of BR){ const x=bay(x0,y1), D=d*IN;
     run(1,`Branch ${d}" round (${cfm} CFM, balancing damper at the trunk) → ${nm}`,[x,CH1,zc],[x,y1-(k==='w'?0:D/2),zc],D,D,FLX);
-    if(k==='c'){ box(1,`Boot + ceiling register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,y1-0.25,y1+0.25,top-1-0.06,zc-D/2,REG); }
+    if(k==='c'){ box(1,`Boot + ceiling register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,y1-0.25,y1+0.25,FB-0.06,zc-D/2,REG); }
     if(k==='f'){ box(2,`Boot + floor register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,y1-0.17,y1+0.17,zc,SUB2+0.03,FREG); }
     if(k==='w'){ box(1,`Rim boot 6" through the rear rim (hole ≤ 1/3 rim depth, centered) → ${nm}`,x-0.3,x+0.3,DP-0.15,DP+0.02,zc-0.25,zc+0.25,SHT); box(1,`Register ${nm} · ${cfm} CFM`,x-0.42,x+0.42,DP+0.01,DP+0.05,zc-0.25,zc+0.25,REG); }
     H.push({tag:'S',what:`${nm}, ${d}"`,cfm}); }
   // bedroom return path: 10" jump duct (hall ceiling grille ↔ bedroom high-wall grille through the rim)
   { const x=bay(20.2,24.6); run(1,'Jump duct 10" (bedroom return path when the door is closed)',[x,23.9,zc],[x,DP-1.5*IN,zc],0.833,0.833,RET);
-    box(1,'Jump-duct grille 10×6 in the hall ceiling',x-0.42,x+0.42,23.6,24.1,top-1-0.06,zc-0.42,REG); box(1,'Jump-duct grille 10×6 high on the bedroom wall (through the rim)',x-0.42,x+0.42,DP+0.01,DP+0.05,zc-0.25,zc+0.25,REG); }
+    box(1,'Jump-duct grille 10×6 in the hall ceiling',x-0.42,x+0.42,23.6,24.1,FB-0.06,zc-0.42,REG); box(1,'Jump-duct grille 10×6 high on the bedroom wall (through the rim)',x-0.42,x+0.42,DP+0.01,DP+0.05,zc-0.25,zc+0.25,REG); }
   // refrigerant line set + primary condensate: storage floor → floor cavity → out the left wall → down to the condenser
   { const xl=bay(1.2,9); const zL=SUB2+0.12, Ys=3.15, Yo=11.0, GR=-1.1;   // floor run along the front end of the storage, clear of the door; GR = finished grade beside the house
     run(2,'Line set 3/8" liquid + 3/4" insulated suction (storage floor run)',[AX0,Ys,zL],[xl,Ys,zL],0.12,0.12,LS);
@@ -1374,7 +1381,7 @@ function genHVAC(){
     H.push({tag:'HP-1',what:'Outdoor unit, 2.5-ton variable-speed heat pump',where:'Pad on the left side between the dining windows'}); }
   // exhaust fans (separate from the air system)
   { const xb=bay(27.9,16.0);
-    box(1,'Bath exhaust fan 80 CFM (1st-floor bath ceiling)',xb-0.42,xb+0.42,15.7,16.3,top-1-0.05,zc-0.1,EXH);
+    box(1,'Bath exhaust fan 80 CFM (1st-floor bath ceiling)',xb-0.42,xb+0.42,15.7,16.3,FB-0.05,zc-0.1,EXH);
     run(1,'Bath exhaust 4" rigid, through the end truss web to a wall cap on the right wall',[xb,16.0,zc-0.15],[WD+0.1,16.0,zc-0.15],0.33,0.33,EXH);
     const yl=22.6, zl=bc(yl), ze=Math.min(zl+0.3,rakeTop(yl)-0.75);
     box(2,'Loft bath exhaust fan 80 CFM (ceiling)',28.2,28.9,yl-0.3,yl+0.3,zl-0.05,zl+0.35,EXH);
@@ -1546,7 +1553,8 @@ function genHardware(){
   H('LUS26',STATS.shedRafters+STATS.porchRafters+(STATS.swing?2:0),`Rafter-to-ledger hangers${STATS.swing?' + both ends of the porch swing joist':''}`);
   const shH=M.some(m=>m.label&&m.label.startsWith('Stair header SH'))?2:0;
   H(STATS.floorTruss?'HGR-T':'HGR-J',STATS.joistHangers-shH,STATS.floorTruss?'Floor trusses hung from flush beam B1':'Joists hung from flush beam B1');
-  H('HGR-2',(STATS.trimmerHangers||0)+shH+(STATS.entry?1:0),`Double 2x hangers: ${[STATS.trimmerHangers?'trimmer to beam':'',shH?'both ends of stair header SH':'',STATS.entry?'entry ridge beam at the house wall':''].filter(Boolean).join(', ')}`);
+  H('HGR-2',(STATS.trimmerHangers||0)+(STATS.shLVL?0:shH)+(STATS.entry?1:0),`Double 2x hangers: ${[STATS.trimmerHangers?'trimmer to beam':'',shH&&!STATS.shLVL?'both ends of stair header SH':'',STATS.entry?'entry ridge beam at the house wall':''].filter(Boolean).join(', ')}`);
+  if(STATS.shLVL) H('HGR-L',shH,'Both ends of stair header SH');
   H('LLOK',STATS.ledgerLF/1.33*2,'Ledger screws, 2 rows @ 16" staggered');
   H('POCKET',WALLS.reduce((n,w)=>n+(w.openings||[]).filter(o=>o.pocket).length,0),'Pocket door frame kit (header track + split studs)');
   H('LAG12',M.filter(m=>m.label&&m.label.startsWith('Front ledger 2x6')).reduce((n,m)=>n+Math.ceil(m.len*12/32)+1,0),'Lags @ 32" at the floor-truss ledger on the front wall');
@@ -1769,7 +1777,7 @@ function buildChecks(){
     const sg=v=>{ const a=Math.abs(v); if(a<1/16) return '0"'; const f=ftin(a/12).replace(/^0'-/,'').replace(/^0 /,''); return `${v>0?'+':'−'}${f}`; };
     push('Room sizes (finished)',bad?'warn':'ok',`${r.name} <span class="note">(${r.src||'A-'+r.lvl})</span>`,`Built ${r.raw?'(to framing/sheathing)':'(finished faces)'}: <code>${ftin(b.w)} × ${ftin(b.d)}</code> · ${r.src==='sketch'?'Sketch':'Drawn'}: <code>${r.label.replace(' X ',' × ')}</code>${bad?` · off by ${sg(dw)} × ${sg(dd)}`:' · within 1/2"'}`); }
   push('Room sizes (finished)','warn','Living room vs. loft "open below" disagree',`The same opening edge is dimensioned 11'-9" deep on A-1 (living room) and 11'-3" on A-2 (open below), a 6" conflict. The model puts the edge at the face of the flush beam, ${ftin(BEAM_FACE()-T6-DW)} clear of the finished front wall, which matches A-2.`);
-  { const xo=VENT_X(), dl=(PLATE1+0.4-4.6)+(IX.I1+IH+0.3-xo)+(DP-RF()+0.2); push('Room sizes (finished)','info','Dryer vent to the patio wall',`The W/D closet backs onto the bedroom, not the patio (the patio side of the rear wall ends ${num((IX.I1+IH-14.5)*12,1)}" left of the closet). So the 4" rigid duct rises behind the stacked unit into the 12" floor-truss bay, jogs ${num((IX.I1+IH+0.3-xo)*12,0)}" west through the truss webs and exits the rear wall rim at about ${ftin(PLATE1+0.7)} under the patio roof (${ftin(SHED_SEAT)} at the wall). About ${ftin(dl)} of pipe + 3 elbows ≈ ${Math.round(dl+15)}' equivalent length vs. the 35' limit (M1502.4.5). Hood ${num(Math.hypot(xo-(PATIO_C()+1.5),PLATE1+0.7-6-8/12),1)}' from the kitchen patio door opening (3' min).`); }
+  { const xo=VENT_X(), dl=(PLATE1+0.4-4.6)+(IX.I1+IH+0.3-xo)+(DP-RF()+0.2); push('Room sizes (finished)','info','Dryer vent to the patio wall',`The W/D closet backs onto the bedroom, not the patio (the patio side of the rear wall ends ${num((IX.I1+IH-14.5)*12,1)}" left of the closet). So the 4" rigid duct rises behind the stacked unit into the ${STATS.joistDepth||12}" floor-truss bay, jogs ${num((IX.I1+IH+0.3-xo)*12,0)}" west through the truss webs and exits the rear wall rim at about ${ftin(PLATE1+0.7)} under the patio roof (${ftin(SHED_SEAT)} at the wall). About ${ftin(dl)} of pipe + 3 elbows ≈ ${Math.round(dl+15)}' equivalent length vs. the 35' limit (M1502.4.5). Hood ${num(Math.hypot(xo-(PATIO_C()+1.5),PLATE1+0.7-6-8/12),1)}' from the kitchen patio door opening (3' min).`); }
   // framing conflicts
   let conflicts=0, teeN=0;
   for(const o of OPEN_REC){ teeN+=o.tees.length; const hit=o.tees.filter(t=>t.s+t.half>o.zone[0]+0.03&&t.s-t.half<o.zone[1]-0.03);
@@ -1807,20 +1815,22 @@ function buildChecks(){
     push('Truss bearing','ok','Gable end rafters with ladder overhang',`Each gable rake wall carries a 2x6 end rafter (7/12 front, 4/12 rear) on its raked top plate, flush with the truss top chords, so the roof deck is nailed at the wall line. The plate sits one rafter depth (${num(plumb(5.5,PF_),2)}" front, ${num(plumb(5.5,PB_),2)}" rear, plumb) below the roof plane. The 18" rake is a ladder: 2x6 blocks @ 24" from the end rafter to a 2x6 fly rafter. The first truss is 2' in.`);
     push('Truss bearing','ok','Loft partitions tied to trusses',`Walls crossing the trusses get STC clips (slotted, so the truss can deflect); walls running between trusses get flat 2x4 nailers @ 24". Wall tops follow the bottom-chord slope.`);
     push('Truss bearing','info','Truss design by manufacturer',`Bearing widths, heel heights and uplift values above should match the sealed truss drawings; the uplift tie may change if the design reactions exceed H2.5A capacity.`); }
-  const allowJ={syp:17.0, ij:19.0, ft:22.0, ft16:26.0}[state.joist];   // open-web trusses @ 16" o.c.
-  if(STATS.floorTruss) push('Spans', state.joist==='ft16'?'ok':'info', 'HVAC through the floor trusses', state.joist==='ft16'
+  const allowJ={syp:17.0, ij:19.0, ft:22.0, ft14:24.0, ft16:26.0}[state.joist];   // open-web trusses @ 16" o.c.
+  if(STATS.floorTruss) push('Spans', state.joist==='ft'?'info':'ok', 'HVAC through the floor trusses', state.joist==='ft14'
+    ? `14" trusses carry the 8" tall supply trunk through the open chase with about 1-1/2" clear above and below it between the chords (12" trusses left about 1/2"). Branch runs pass through the webs. Confirm the chase size and location with the truss designer and HVAC sub before the layout is sealed.`
+    : state.joist==='ft16'
     ? `16" trusses with an open chase panel at mid-span of each bay (shown in the model) leave room for a rectangular supply trunk; branch runs pass through the webs. Confirm chase size and location with the truss designer and HVAC sub before the layout is sealed.`
     : `12" trusses pass small round branch ducts through the webs and a modest chase panel at mid-span (shown in the model). A full rectangular trunk usually needs 14"–16" trusses: try the 16" option, which raises the loft ${num(4,0)}" in resolved mode. Confirm duct sizes with the HVAC sub.`);
-  push('Spans',STATS.joistSpan<=allowJ?'ok':'warn',`2nd floor ${STATS.joistName} @ ${STATS.joistOC}" o.c.`,`Clear span <code>${ftin(STATS.joistSpan)}</code> vs approx. allowable <code>${ftin(allowJ)}</code> (40 psf live / 10 dead, L/360).`);
-  { const L=(STATS.stairHole?STATS.b1End-0.22:WD)-9.208, trib=(DP-12)/2, wT=trib*55, wL=trib*40, Lin=L*12, S3=(STATS.b1Plies||3)*1.75*11.875**2/6, I3=(STATS.b1Plies||3)*1.75*11.875**3/12, fb=wT*L*L/8*12/S3, dL=5*(wL/12)*Lin**4/(384*2.0e6*I3), dT=5*(wT/12)*Lin**4/(384*2.0e6*I3), ok=fb<=2600&&Lin/dL>=360&&Lin/dT>=240; STATS.chkB1={L,w:wT,fb,rl:Lin/dL,rt:Lin/dT,R:wT*L/2,fv:1.5*(wT*L/2)/((STATS.b1Plies||3)*1.75*11.875),ok};
-    push('Spans',ok?'ok':'warn',`Flush beam B1 · (${STATS.b1Plies||3}) 1-3/4×11-7/8 LVL`,`B1 starts at the dining/living corner (the dining-room floor trusses run full length, front rim to rear rim, bearing on dining wall I10, so B1 does not enter the dining room), then clear-spans <code>${ftin(L)}</code>${STATS.stairHole?' to column P2 at the stair (P2 stays because nothing else can carry the beam end without crossing over the stair; it is built into a short 2x6 wall beside the stair so there is no freestanding post)':''}. ~${ftin(trib)} of floor (${num(wT)} plf at 15 DL + 40 LL): bending ${num(fb)} of 2,600 psi, deflection L/${num(Lin/dL)} live, L/${num(Lin/dT)} total. Point load at each end ≈ ${num(wT*L/2)} lb: (3) studs under the dining-corner end. Confirm with LVL sizing software or an engineer.`); }
+  push('Spans',STATS.joistSpan<=allowJ?'ok':'warn',`2nd floor ${STATS.joistName} @ ${STATS.floorLayout?STATS.floorLayout.rear.toFixed(1):STATS.joistOC}" o.c.`,`Clear span <code>${ftin(STATS.joistSpan)}</code> vs approx. allowable <code>${ftin(allowJ)}</code> (40 psf live / 10 dead, L/360).`);
+  { const L=(STATS.stairHole?STATS.b1End-0.22:WD)-9.208, trib=(DP-12)/2, wT=trib*55, wL=trib*40, Lin=L*12, S3=(STATS.b1Plies||3)*1.75*STATS.b1D**2/6, I3=(STATS.b1Plies||3)*1.75*STATS.b1D**3/12, fb=wT*L*L/8*12/S3, dL=5*(wL/12)*Lin**4/(384*2.0e6*I3), dT=5*(wT/12)*Lin**4/(384*2.0e6*I3), ok=fb<=2600&&Lin/dL>=360&&Lin/dT>=240; STATS.chkB1={L,w:wT,fb,rl:Lin/dL,rt:Lin/dT,R:wT*L/2,fv:1.5*(wT*L/2)/((STATS.b1Plies||3)*1.75*STATS.b1D),ok};
+    push('Spans',ok?'ok':'warn',`Flush beam B1 · (${STATS.b1Plies||3}) 1-3/4×${STATS.b1Txt} LVL`,`B1 starts at the dining/living corner (the dining-room floor trusses run full length, front rim to rear rim, bearing on dining wall I10, so B1 does not enter the dining room), then clear-spans <code>${ftin(L)}</code>${STATS.stairHole?' to column P2 at the stair (P2 stays because nothing else can carry the beam end without crossing over the stair; it is built into a short 2x6 wall beside the stair so there is no freestanding post)':''}. ~${ftin(trib)} of floor (${num(wT)} plf at 15 DL + 40 LL): bending ${num(fb)} of 2,600 psi, deflection L/${num(Lin/dL)} live, L/${num(Lin/dT)} total. Point load at each end ≈ ${num(wT*L/2)} lb: (3) studs under the dining-corner end. Confirm with LVL sizing software or an engineer.`); }
   { const L=(STATS.stairHole?STATS.b1End-0.22:WD)-9.208, trib=(DP-12)/2, w=trib*55+20, R=w*L/2, S=stairGeom();
     const trim=STATS.stairHole?(((DP-S.YT)/2)*55*S.W/2 + 0.5*(S.W*(S.YT-S.YL))*50)*(DP-S.YT)/(DP-12) + (DP-12)/2*55*(16/12)/2 : 0, P2=R+trim;
     const col=(A,d,Le,Fc,Emin,c)=>{ const FcE=0.822*Emin/(Le/d)**2, F=FcE/Fc, a=(1+F)/(2*c), Cp=a-Math.sqrt(a*a-F/c); return Fc*Cp*A; };
-    const Le=(PLATE1-11.875*IN)*12, cP=0.6*col(4.5*5.5,4.5,Le,1400,0.51e6,0.8), c3=3*col(1.5*3.5,3.5,Le,1450,0.51e6,0.8)*1.0, ftg=6.25*1500, pad=4*1500;
+    const Le=(SUB2*12-0.719-STATS.b1D), cP=0.6*col(4.5*5.5,4.5,Le,1400,0.51e6,0.8), c3=3*col(1.5*3.5,3.5,Le,1450,0.51e6,0.8)*1.0, ftg=6.25*1500, pad=4*1500;
     STATS.chkSup={P2,cP,R,c3,trim}; push('Spans',P2<cP&&R<c3?'ok':'warn','Flush beam B1 supports (stair column P2 · dining-corner post)',`B1 clear span ${ftin(L)} at ~${num(w)} plf (${ftin(trib)} of loft floor at 15 DL + 40 LL, plus the LVL). <b>Stair end, column P2:</b> beam reaction ${num(R)} lb + stair trimmer/header ${num(trim)} lb ≈ <code>${num(P2)} lb</code>. (3) 2x6 #2 SYP built-up column (replaces the 5-1/4" PSL), ${num(Le/12,1)}' tall, braced by the wall: capacity ≈ ${num(cP)} lb with a 0.6 built-up factor (${num(P2/cP*100)}% used). LVL bearing on P2 needs ${num(P2/(750*3.5),1)}" (4-1/2" provided). F3 pad 30"×30" ≈ ${num(ftg)} lb at 1,500 psf soil. The closet door sits between P2 and the bath wall, so P2 doubles as its king stud. <b>Dining-corner end:</b> ≈ <code>${num(R)} lb</code> on the 18" wall stub beside the 3670 cased opening: (3) 2x4 #2 SYP studs ≈ ${num(c3)} lb, on the F4 thickened strip under the dining wall. Both supports work with margin; confirm with LVL sizing software or an engineer.`); }
-  if(STATS.stairHole&&STATS.shSpan){ const L=STATS.shSpan, w=(STATS.shJack/2)*55+((DP-12)/2)*0, P=STATS.chkSup?0:0, stair=0.5*stairGeom().W*Math.max(0,stairGeom().YT-stairGeom().YL)*50/2, M=w*L*L/8+stair*L/4, S=2*31.64, I=2*177.98, fb=M*12/S, Lin=L*12, d=5*(w/12)*Lin**4/(384*1.4e6*I), V=w*L/2+stair/2, fv=1.5*V/(2*1.5*11.25), ok=fb<=750&&fv<=175&&Lin/d>=360;
-    STATS.chkSH={L,w,fb,fv,r:Lin/d,ok}; push('Spans',ok?'ok':'warn','Stair header SH · (2) 2x12 #2 SYP',`Replaces the (2) 1-3/4×11-7/8 LVL. Span ${ftin(L)} carrying the stair-side jack trusses (${ftin(STATS.shJack)} long, ${num(w)} plf) plus the top of the stair stringers (~${num(stair)} lb): bending ${num(fb)} of 750 psi, shear ${num(fv)} of 175 psi, deflection L/${num(Math.min(Lin/d,9999))}. Hang the jack trusses with top-flange hangers set for the 11-1/4" header (3/4" shallower than the trusses) and hang SH off the girder truss with a face-mount hanger.`); }
+  if(STATS.stairHole&&STATS.shSpan){ const L=STATS.shSpan, w=(STATS.shJack/2)*55+((DP-12)/2)*0, P=STATS.chkSup?0:0, stair=0.5*stairGeom().W*Math.max(0,stairGeom().YT-stairGeom().YL)*50/2, M=w*L*L/8+stair*L/4, lv=!!STATS.shLVL, S=lv?2*57.17:2*31.64, I=lv?2*400.2:2*177.98, Fb=lv?2600:750, Fv=lv?285:175, fb=M*12/S, Lin=L*12, d=5*(w/12)*Lin**4/(384*(lv?2.0e6:1.4e6)*I), V=w*L/2+stair/2, fv=1.5*V/(lv?2*1.75*14:2*1.5*11.25), ok=fb<=Fb&&fv<=Fv&&Lin/d>=360;
+    STATS.chkSH={L,w,fb,fv,Fb,Fv,lv,r:Lin/d,ok}; push('Spans',ok?'ok':'warn',`Stair header SH · ${lv?'(2) 1-3/4×14 LVL':'(2) 2x12 #2 SYP'}`,`Span ${ftin(L)} carrying the stair-side jack trusses (${ftin(STATS.shJack)} long, ${num(w)} plf) plus the top of the stair stringers (~${num(stair)} lb): bending ${num(fb)} of ${num(Fb)} psi, shear ${num(fv)} of ${Fv} psi, deflection L/${num(Math.min(Lin/d,9999))}. ${lv?'It matches the 14" trusses, so the jack trusses hang flush in standard top-flange hangers. Hang SH':'Hang the jack trusses with top-flange hangers set for the 11-1/4" header (3/4" shallower than the trusses) and hang SH'} off the girder truss with a face-mount hanger.`); }
   { const pb=STATS.patioBeam, c=pb.check, one=state.patioPosts!==2;
     push('Spans',pb.ok?'ok':'warn',`Patio beam · (${pb.plies}) ${pb.size} #2 SYP`,`${ftin(pb.trib)} of 3/12 shed roof on it (${num(pb.W_TL)} plf). Span${pb.spans.length>1?'s':''} ${pb.spans.map(ftin).join(' · ')}: bending ${num(c.fb)} of ${num(c.Fb)} psi, shear ${num(c.fv)} of ${num(c.Fv)} psi, deflection L/${num(Math.min(c.rLL,9999))} live, L/${num(Math.min(c.rTL,9999))} total.${pb.ok?'':` No double-ply 2x member works on this span: use (3) ${pb.alt3.size} or add a mid post, which allows (2) ${pb.altPost.size}.`}`); }
   { const pbm=STATS.porchBeam, worst=pbm.checks.reduce((a,c)=>c.Lft>a.Lft?c:a);
@@ -1838,9 +1848,9 @@ function buildChecks(){
     if(STATS.porchBeam) bm(`Porch beam (${STATS.porchBeam.plies}) ${STATS.porchBeam.size}`,STATS.porchBeam.size,STATS.porchBeam.plies,Math.max(...STATS.porchBeam.spans),STATS.porchBeam.W_TL);
     if(STATS.patioBeam) bm(`Patio beam (${STATS.patioBeam.plies}) ${STATS.patioBeam.size}`,STATS.patioBeam.size,STATS.patioBeam.plies,Math.max(...STATS.patioBeam.spans),STATS.patioBeam.W_TL);
     { const L=BK-DP-1.5*IN-T6, m=30*SHED_OC*L*L/8*12/7.5625; rows.push(['Shed rafters 2x6 @ 16"',m/(LS.syp.Fb[6]*1.4375),m/(LS.spf.Fb[6]*1.4375)]); }
-    if(STATS.chkSup){ const Le=(PLATE1-11.875*IN)*12, cap=(A,d,Fc)=>{ const F=0.822*0.51e6/(Le/d)**2/Fc, a=(1+F)/1.6; return Fc*(a-Math.sqrt(a*a-F/0.8))*A; }, C=STATS.chkSup;
+    if(STATS.chkSup){ const Le=(SUB2*12-0.719-STATS.b1D), cap=(A,d,Fc)=>{ const F=0.822*0.51e6/(Le/d)**2/Fc, a=(1+F)/1.6; return Fc*(a-Math.sqrt(a*a-F/0.8))*A; }, C=STATS.chkSup;
       rows.push(['Column P2 (3) 2x6',C.P2/(0.6*cap(24.75,4.5,LS.syp.Fc[6])),C.P2/(0.6*cap(24.75,4.5,LS.spf.Fc[6]))]); rows.push(['B1 end post (3) 2x4',C.R/(3*cap(5.25,3.5,LS.syp.Fc[4])),C.R/(3*cap(5.25,3.5,LS.spf.Fc[4]))]); }
-    if(STATS.chkSH) rows.push(['Stair header (2) 2x12',Math.max(STATS.chkSH.fb/LS.syp.Fb[12],STATS.chkSH.fv/LS.syp.Fv),Math.max(STATS.chkSH.fb/LS.spf.Fb[12],STATS.chkSH.fv/LS.spf.Fv)]);
+    if(STATS.chkSH&&!STATS.chkSH.lv) rows.push(['Stair header (2) 2x12',Math.max(STATS.chkSH.fb/LS.syp.Fb[12],STATS.chkSH.fv/LS.syp.Fv),Math.max(STATS.chkSH.fb/LS.spf.Fb[12],STATS.chkSH.fv/LS.spf.Fv)]);
     const okS=rows.every(r=>r[1]<=1), okF=rows.every(r=>r[2]<=1);
     push('Lumber species',okS&&okF?'ok':'warn','#2 spruce and #2 yellow pine both work',`Share of strength used, yellow pine / spruce:<br>${rows.map(([n,a,b])=>`${n}: <code>${pc(a)} / ${pc(b)}</code>`).join('<br>')}<br>Stiffness is the same (E = 1.4 million psi). #2 spruce is rated higher in bending; yellow pine is rated higher in shear (175 vs 135 psi) and crushing (565 vs 425 psi), but neither controls here.`);
     push('Lumber species','info','Connectors hold less in spruce','Hangers and ties are rated about 14% lower in spruce (LUS26 roof load: 1,060 lb in yellow pine, 910 lb in spruce). The gravity loads here are well under both. If the roof or truss ties land on spruce plates, have the engineer check wind uplift with the spruce ratings.');
@@ -2414,7 +2424,7 @@ function renderPlan(opts={}){
   const labs=[]; const lab=(X,Y,t,sz,fill,opt={})=>{ const L={X,Y,t:String(t),sz,fill,prio:2,cands:[[0,0]],...opt}; if(state.mirror){ L.X=30-L.X; L.cands=L.cands.map(([dx,dy])=>[-dx,dy]); } labs.push(L); };
   // site outlines
   if(lvl===1){ rect(0,0,WD,BK,'none',`stroke="${C.slab}" stroke-width="0.06"`); rect(1+11/12,-8,WD-(1+11/12),0,(PRINT?'#efefef':'rgba(58,65,73,.35)'),`stroke="${C.slab}" stroke-width="0.05"`);
-    rect(0,DP,14.5,BK,(PRINT?'#efefef':'rgba(58,65,73,.35)')); line([STATS.b1Start||0,12.0],[STATS.stairHole?STATS.b1End:WD,12.0],C.mut,0.035,'stroke-dasharray="0.4 0.25"'); { const bs=STATS.b1Start||0, be=STATS.stairHole?STATS.b1End:WD; lab((bs+be)/2,12.3,`FLUSH BEAM B1 ABOVE: (${STATS.b1Plies||2}) 1-3/4" x 11-7/8" LVL, ${ftin(be-bs)} (P1 TO P2)`,0.32,C.mut,{prio:4,drop:true,cands:[[0,0],[0,0.4],[-2,0],[2,0]]}); }
+    rect(0,DP,14.5,BK,(PRINT?'#efefef':'rgba(58,65,73,.35)')); line([STATS.b1Start||0,12.0],[STATS.stairHole?STATS.b1End:WD,12.0],C.mut,0.035,'stroke-dasharray="0.4 0.25"'); { const bs=STATS.b1Start||0, be=STATS.stairHole?STATS.b1End:WD; lab((bs+be)/2,12.3,`FLUSH BEAM B1 ABOVE: (${STATS.b1Plies||2}) 1-3/4" x ${STATS.b1Txt}" LVL, ${ftin(be-bs)} (P1 TO P2)`,0.32,C.mut,{prio:4,drop:true,cands:[[0,0],[0,0.4],[-2,0],[2,0]]}); }
     for(const m of M) if(m.cat==='Posts' && m.g && m.g.c[2]<6){ const [x,y]=m.g.c; rect(x-0.23,y-0.23,x+0.23,y+0.23,'none',`stroke="${C.stud}" stroke-width="0.04"`); } }
   else { rect(9.208,T6,WD-T6,BEAM_FACE(),(PRINT?'#f4f8fb':'rgba(115,169,222,.06)'),`stroke="${C.mut}" stroke-width="0.04" stroke-dasharray="0.35 0.2"`);
     line([9.208,T6],[WD-T6,BEAM_FACE()],C.mut,0.02); line([9.208,BEAM_FACE()],[WD-T6,T6],C.mut,0.02); }
@@ -3194,23 +3204,23 @@ async function exportPdfSet(){
         // ---- member schedule ----
         const BL0=STATS.b1End||WD, B1S0=STATS.b1Start||0, cB=STATS.chkB1||{}, cS=STATS.chkSup||{}, cH=STATS.chkSH, len=rx=>{ const ls=M.filter(m=>m.layer==='floor'&&rx.test(m.label||'')&&/top chord$/.test(m.label)).map(m=>Math.hypot(m.g.b[0]-m.g.a[0],m.g.b[1]-m.g.a[1])); return ls.length?ftin(Math.max(...ls)):'—'; };
         const n=k=>tops.filter(m=>kind(m)===k).length, pbC=pb?.check, pmC=pm?.checks?.reduce((a,c)=>c.fb/c.Fb>a.fb/a.Fb?c:a,pm.checks[0]);
-        const rimLF=M.filter(m=>m.layer==='floor'&&m.cat==='Rim').reduce((a,m)=>a+(m.len||0),0), sbLF=M.filter(m=>m.cat==='Strongback').reduce((a,m)=>a+(m.len||0),0);
+        const rimLF=M.filter(m=>m.layer==='floor'&&m.cat==='Rim'&&/^RIM/.test(m.sku||'')).reduce((a,m)=>a+(m.len||0),0), sbLF=M.filter(m=>m.cat==='Strongback').reduce((a,m)=>a+(m.len||0),0);
         const shRx=cH?Math.round(cH.w*cH.L/2):0, rows=[
           ['T1','Roof truss, asym. scissor (owner STL)',`${STATS.trusses}`,`26'-0" + 18" tails`,'@ 24" o.c.',`Front wall plate ${ftin(PLATE2F)} · rear plate ${ftin(PLATE2B)}; H2.5A each end`,'Supplier design'],
           ['R1','Rear shed rafter, 2x6 #2 SYP','—',ftin(BK-DP+OH),'@ 16" o.c., 3/12','Ledger on rear wall · PB; H2.5A',`${ftin(BK-DP-1.5*IN-T6)} clear vs ${ftin(Math.sqrt(LS.syp.Fb[6]*1.4375*7.5625*8/(30*SHED_OC*12)))} allow.`],
           ['R2','Porch rafter, 2x6 #2 SYP','—',"8'-0\" +",'@ 24" o.c., 3/12','Ledger · PM; H2.5A',`${ftin(7.75-1.5*IN)} clear vs ${ftin(Math.sqrt(LS.syp.Fb[6]*1.4375*7.5625*8/(60*12)))} allow.`],
           ['ER','Gable end rafter, 2x6 #2 SYP (7/12 front, 4/12 rear)','4',ftin(YR+OH)+' / '+ftin(DP+OHR-YR),'One each side of peak, both gables','Raked top plate of gable wall U3 / U4; H2.5A @ 48"','Bears full length on wall'],
           ['GL','Gable ladder: 2x6 blocks + 2x6 fly rafter','—','18" rake','@ 24" o.c.','Blocks face-nailed to ER and fly rafter','Nominal'],
-          ['FT1',`${STATS.joistName}, hung from B1`,String(n('FT1')),len(/rear bay \(hung/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.rear/12)} o.c.`:'@ 16"','Top-flange hanger to B1 · bears on rear rim',`${ftin(STATS.joistSpan)} clear vs ~22'-0"`],
-          ['FT2',`${STATS.joistName}, full length, 2-span`,String(n('FT2')),len(/continuous/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.front/12)} o.c.`:'@ 16"','Front rim · top plate of dining wall I10 (interior bearing) · rear rim','Supplier: 2-span, bearing vertical at I10'],
+          ['FT1',`${STATS.joistName}, hung from B1`,String(n('FT1')),len(/rear bay \(hung/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.rear/12)} o.c.`:'@ 16"','Top-flange hanger to B1 · bears on rear rim',`${ftin(STATS.joistSpan)} clear vs ~${STATS.joistDepth===14?24:22}'-0"`],
+          ['FT2',`${STATS.joistName}, full length, 2-span`,String(n('FT2')),len(/continuous/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.front/12)} o.c.`:'@ 16"','Front ledger · top plate of dining wall I10 (interior bearing) · rear rim','Supplier: 2-span, bearing vertical at I10'],
 
           ...(n('FT3')?[['FT3',`${STATS.joistName}, jack at stair`,String(n('FT3')),len(/jack/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.jack/12)} o.c.`:'@ 16"','Top-flange hanger to SH · rear rim','Short span, OK']]:[]),
           ...(n('GT1')?[['GT1',`2-ply girder ${STATS.joistName}`,`${n('GT1')} plies`,len(/girder/),'At stair opening',`Hanger to B1 at P2 · rear rim; carries SH (~${num(shRx)} lb)`,'Supplier design (point load from SH)']]:[]),
-          ['B1',`(${STATS.b1Plies||3}) 1-3/4" x 11-7/8" LVL, flush`,'1',ftin(BL0-B1S0),'—','P1 · P2; FT1 in top-flange hangers',cB.fb?`fb ${num(cB.fb)}/2,600 psi · L/${num(cB.rl)} LL · L/${num(cB.rt)} TL`:''],
-          ...(cH?[['SH','(2) 2x12 #2 SYP stair header','1',ftin(cH.L),'—','Face-mount hangers to trimmer FT1 · (3) 2x6 stud pack in right wall',`fb ${num(cH.fb)}/750 · fv ${num(cH.fv)}/175 · L/${num(Math.min(cH.r,9999))}`]]:[]),
-          ['P1','(3) 2x4 #2 SYP built-up post in wall I11','1',ftin(PLATE1-11.875*IN),'—','F4 thickened slab',cS.c3?`${num(cS.R)} of ${num(cS.c3)} lb`:''],
-          ...(STATS.stairHole?[['P2','(3) 2x6 #2 SYP built-up column in wall I13','1',ftin(PLATE1-11.875*IN),'—','F3 pad, ABU base / post base',cS.cP?`${num(cS.P2)} of ${num(cS.cP)} lb`:'']]:[]),
-          ['RB','1-1/8" x 11-7/8" rim board','—',`${num(rimLF)} LF`,'—','On plates; toe-nail per mfr.','—'],
+          ['B1',`(${STATS.b1Plies||3}) 1-3/4" x ${STATS.b1Txt}" LVL, flush`,'1',ftin(BL0-B1S0),'—','P1 · P2; FT1 in top-flange hangers',cB.fb?`fb ${num(cB.fb)}/2,600 psi · L/${num(cB.rl)} LL · L/${num(cB.rt)} TL`:''],
+          ...(cH?[['SH',cH.lv?'(2) 1-3/4" x 14" LVL stair header':'(2) 2x12 #2 SYP stair header','1',ftin(cH.L),'—','Face-mount hangers to trimmer FT1 · (3) 2x6 stud pack in right wall',`fb ${num(cH.fb)}/${num(cH.Fb)} · fv ${num(cH.fv)}/${cH.Fv} · L/${num(Math.min(cH.r,9999))}`]]:[]),
+          ['P1','(3) 2x4 #2 SYP built-up post in wall I11','1',ftin(PLATE1-4.5*IN),'—','F4 thickened slab',cS.c3?`${num(cS.R)} of ${num(cS.c3)} lb`:''],
+          ...(STATS.stairHole?[['P2','(3) 2x6 #2 SYP built-up column in wall I13','1',ftin(SUB2-(0.719+STATS.b1D)*IN),'—','F3 pad; built into wall I13, no post base',cS.cP?`${num(cS.P2)} of ${num(cS.cP)} lb`:'']]:[]),
+          ['RB',`1-1/8" x ${STATS.joistDepth===14?'14':'11-7/8'}" rim board`,'—',`${num(rimLF)} LF`,'—','On plates; toe-nail per mfr.','—'],
           ['SB','2x6 strongback on edge through trusses','—',`${num(sbLF)} LF`,'≤ 10\' o.c.','Fasten to each truss vertical','Bracing'],
           ...(pb?[['PB',`(${pb.plies}) ${pb.size} #2 SYP patio beam`,'1',ftin(Math.max(...pb.spans)),'—','Corner post · bedroom wall',pbC?`fb ${num(pbC.fb)}/${num(pbC.Fb)} · L/${num(Math.min(pbC.rLL,9999))} LL`:'']]:[]),
           ...(pm?[['PM',`(${pm.plies}) ${pm.size} #2 SYP porch beam`,'1',ftin(Math.max(...pm.spans)),'—','6x6 posts',pmC?`fb ${num(pmC.fb)}/${num(pmC.Fb)} · L/${num(Math.min(pmC.rLL,9999))} LL`:'']]:[]),
@@ -4168,7 +4178,7 @@ function framingSection(){
   return UI.sec('framing','Framing',`
     ${UI.row('Plan layout',o('o-mir',[['0','As drawn'],['1','Mirrored','Flip the house plan left↔right']],state.mirror?'1':'0'))}
     ${UI.row('Ext. studs',o('o-oc',[['16','16" o.c.'],['24','24" o.c.','Advanced framing']],state.extOC),'2x6 exterior walls')}
-    ${UI.row('2nd floor',sel('o-j',[['ft','12" floor truss @ 16"'],['ft16','16" floor truss @ 16"'],['ij','11-7/8" I-joist @ 16"'],['syp','2x12 SYP @ 16"']]))}
+    ${UI.row('2nd floor',sel('o-j',[['ft','12" floor truss @ 19.2"'],['ft14','14" floor truss @ 19.2"'],['ft16','16" floor truss @ 16"'],['ij','11-7/8" I-joist @ 16"'],['syp','2x12 SYP @ 16"']]))}
     ${UI.row('Headers',sel('o-h',[['auto','Built-up, sized by span'],['std','Built-up, deepest fit'],['lvl','LVL']]))}
     ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
     ${UI.row('Bedroom',o('o-bd',[[String(38-26-5.5/12-1/12),"11'-5½\" (38' overall)"],['11',"11' (37'-6½\" overall)"],[String(37-26-5.5/12-1/12),"10'-5½\" (37' overall)"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
@@ -4320,7 +4330,7 @@ const STAGES=[null,
   {t:'Roof & dry-in',on:'On site when the loft walls are standing',order:'Roof trusses: order now (made to order). The rest: order when the subfloor is down'},
   {t:'Porch & soffits',on:'On site when the main roof is decked',order:'Order when the trusses are set'},
   {t:'Carport & drywall',on:'After dry-in',order:'Order separately'}];
-const LAYER_STAGE={l1ext:2,l1int:2,floor:3,l2walls:3,trusses:4,shed:4,rsheath:4,wsheath:2,porch:5,wrap:5,carport:6,drywall:6}, SKU_STAGE={'SOF-TG':5,'AB-12':1,SEAL:1,ABU66:1,TAPCON:2,N8:2,N16:2,'HGR-T':3,'HGR-J':3,LAG12:3,ADH:3,MSTA36:3,POCKET:2,STC:4,LLOK:4};
+const LAYER_STAGE={l1ext:2,l1int:2,floor:3,l2walls:3,trusses:4,shed:4,rsheath:4,wsheath:2,porch:5,wrap:5,carport:6,drywall:6}, SKU_STAGE={'SOF-TG':5,'AB-12':1,SEAL:1,ABU66:1,TAPCON:2,N8:2,N16:2,'HGR-T':3,'HGR-L':3,'HGR-J':3,LAG12:3,ADH:3,MSTA36:3,POCKET:2,STC:4,LLOK:4};
 function splitQty(qty,w){ const T=Object.values(w).reduce((a,b)=>a+b,0)||1, r=Object.entries(w).filter(([,v])=>v>0).map(([k,v])=>({s:+k,x:qty*v/T})); for(const e of r) e.q=Math.floor(e.x+1e-9); let left=Math.round(qty-r.reduce((a,e)=>a+e.q,0));
   for(const e of [...r].sort((a,b)=>(b.x-b.q)-(a.x-a.q))){ if(left<=0) break; e.q++; left--; } return r.filter(e=>e.q>0); }
 const wallStage=m=>m.lvl===2?3:/^(Porch|Entry)/.test(m.label)?5:2;
@@ -4329,6 +4339,7 @@ function lineStages(layer,l){   // [{s: stage, q: quantity, mi: members}]
     if(l.sku==='H25A') return splitQty(l.qty,{4:2*STATS.trusses+STATS.shedRafters,5:STATS.porchRafters-(STATS.porchJacks||0)}).map(e=>({...e,mi:l.mi}));
     if(l.sku==='LUS26') return splitQty(l.qty,{4:STATS.shedRafters,5:STATS.porchRafters+(STATS.swing?2:0)}).map(e=>({...e,mi:l.mi}));
     if(l.sku==='CAP6') return splitQty(l.qty,{4:1,5:Math.max(0,STATS.posts-1)}).map(e=>({...e,mi:l.mi}));
+    if(l.sku==='HGR-2'&&STATS.entry&&l.qty===1) return [{s:5,q:1,mi:l.mi}];
     if(l.sku==='HGR-2'&&STATS.entry&&l.qty>1) return splitQty(l.qty,{3:l.qty-1,5:1}).map(e=>({...e,mi:l.mi}));
     if(layer==='wsheath'){ const w={}; for(const i of l.mi) w[wallStage(M[i])]=(w[wallStage(M[i])]||0)+(M[i].area||0); return splitQty(l.qty,w).map(e=>({...e,mi:l.mi.filter(i=>wallStage(M[i])===e.s)})); }
     if(SKU_STAGE[l.sku]) return [{s:SKU_STAGE[l.sku],q:l.qty,mi:l.mi}]; }
