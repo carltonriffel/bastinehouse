@@ -451,6 +451,7 @@ const rakeTop = Y => tc(Y) - plumb(5.5/12, pitchAt(Y));
 const OH = 1.5;                                // 18" eave and rake overhang (main roof front, rear shed, carport)
 const OHR = 4/12;                              // 4" eave + rake on the main rear 4/12 slope (reads as a shed dormer)
 const SHED_P = 3/12;                           // front porch roof (shed ends), 8'-10" posts
+const SHED_OC = 16/12;                         // rear shed rafter spacing: 24" o.c. overstresses #2 SYP 2x6 at the 38' house depth
 const REAR_P = 3/12;                           // rear shed roof over the bedroom and covered patio
 const shedSeat = Y => SHED_SEAT - (Y-DP)*REAR_P;
 const porchSeat = Y => PORCH_SEAT + Y*SHED_P;  // Y negative in front of the house
@@ -645,7 +646,7 @@ const state = {
   trussStl:(()=>{ try{ return localStorage.getItem('bastine.trussstl')!=='0'; }catch(e){ return true; } })(),
   heelUp:(()=>{ try{ return localStorage.getItem('bastine.heelup')!=='0'; }catch(e){ return true; } })(),
   loftLow:(()=>{ try{ return localStorage.getItem('bastine.loftlow')!=='0'; }catch(e){ return true; } })(),
-  extOC:16, joist:'ft', porchPosts:4, patioPosts:1, bedClear:11, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
+  extOC:16, joist:'ft', porchPosts:4, patioPosts:1, bedClear:38-26-5.5/12-1/12, stair:'land2', header:'auto', geo:'resolved', snap:true, cutopt:true, wrapEnd:(()=>{ try{ return JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').end||'shed'; }catch(e){ return 'shed'; } })(), wrapLen:(()=>{ try{ const v=JSON.parse(localStorage.getItem('bastine.wrapopt')||'{}').len; return v==='win'||!v||+v<24?'win':+v; }catch(e){ return 'win'; } })(), wrap:(()=>{ try{ return localStorage.getItem('bastine.wrap')==='1'; }catch(e){ return false; } })(), mirror:(()=>{ try{ return localStorage.getItem('bastine.mirror')==='1'; }catch(e){ return false; } })(),
   prices:Object.fromEntries(Object.entries(PB).map(([k,v])=>[k,v.price])),
   waste:{...DEFAULT_WASTE}, market:1.0, tax:7.0, delivery:195,
   layers:Object.fromEntries(LAYERS.map(l=>[l.id,{vis:l.vis,inc:l.inc!==false}])),
@@ -1102,9 +1103,9 @@ function genTrusses(){
 function genShed(){
   const layer='shed', lvl=1; const yL=DP+1.5*IN, yE=BK+OH;
   add({layer,lvl,cat:'Ledger',sku:'PT-2x8',mode:'lf',len:WD,label:'Shed ledger on the loft wall studs (structural screws + solid blocking)',color:COL.pt,g:{t:'box',c:[WD/2,DP+0.75*IN,SHED_SEAT+5.5*IN-7.25*IN/2+0.02],s:[WD,1.5*IN,7.25*IN]}});
-  const xs=[0.75*IN]; for(let x=2;x<=28.01;x+=2) xs.push(x); xs.push(WD-0.75*IN);
+  const xs=[0.75*IN]; for(let x=SHED_OC;x<WD-0.3;x+=SHED_OC) xs.push(x); xs.push(WD-0.75*IN);
   for(const X of xs){ const ph=plumb(2.75/12,REAR_P), a=[X,yL,shedSeat(yL)+ph], b=[X,yE,shedSeat(yE)+ph];
-    add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:stickLen(a,b),label:'Shed rafter 2x6 @ 24" (3/12)',color:COL.rafter,g:{t:'stick',a,b,w:1.5*IN,d:5.5*IN}}); }
+    add({layer,lvl,cat:'Rafters',sku:'SYP-2x6',mode:'piece',len:stickLen(a,b),label:'Shed rafter 2x6 @ 16" (3/12)',color:COL.rafter,g:{t:'stick',a,b,w:1.5*IN,d:5.5*IN}}); }
   STATS.shedRafters=xs.length;
   // flat bedroom ceiling: 2x6 ceiling joists @ 16" on the 9'-0" plates, main rear wall to bedroom rear wall
   { let n=0; const y0=DP-T6, y1=BK, len=y1-y0;
@@ -1830,13 +1831,13 @@ function buildChecks(){
   if(STATS.entry){ const e=STATS.entry; push('Spans','ok','Entry gable over the steps',`7/12 gable, ${ftin(2*e.HW)} wide between the step posts (widened from 4'-0" on A-4). Ridge is level, ${ftin(e.zR-e.zE)} above the porch eave, ${e.atWall?`and runs into the house wall ${ftin(e.wallRise)} above the porch roof (valleys ${ftin(2*e.wallHW)} apart at the wall), so 2x6 nailers on the wall pick up the sheathing and step flashing is needed there`:`and dies into the 2/12 porch roof ${ftin(-e.yEnd)} from the wall`}. Boxed: the porch beam runs through the entry bay, the gable front is framed and faced over it, and the porch has a flat ceiling at the underside of the beam. Porch rafters stop at doubled 2x8 valley rafters (${STATS.porchJacks} porch jacks) running from the gable's front corners to the house ledger. A (2) 2x8 ridge beam ${e.atWall?'hangs from the house wall':'sits on the valley-rafter junction where the gable meets the porch roof'} and lands on a doubled 2x6 front rafter pair set flush with the porch fascia; ${STATS.entryRafters} 2x6 rafters @ 16" in all.`); }
   if(STATS.swing){ const L=STATS.swing.L*12, a=(L-48)/2, w=10/12, S6=7.5625, sh=20.8/(20.8+5.36), M1=280*a+w*L*L/8, M2=560*a+w*L*L/8, f1=M1*sh/S6, f2=M2*sh/S6;
     push('Spans',f1<=1100&&f2<=1760?'ok':'warn','Porch swing joist · 2x4 + 2x6 ply',`3rd porch ceiling joist from the south end, ${ftin(STATS.swing.L)} span. Swing chains 48" apart along the joist, 560 lb (two adults + swing): fb = ${num(f1)} psi of 1,100 allowed; doubled for swinging impact: ${num(f2)} of 1,760. Hang the swing with 1/2" through-bolted eye bolts in the 2x6 ply, not lag hooks. A second 2x4 ply alone would be overstressed.`); }
-  { const Ls=BK-DP-1.5*IN-T6, Lp=7.75-1.5*IN, rf=(L,Fb)=>(10+20)*2*L*L/8*12/7.5625/(Fb*1.15*1.25), max=Fb=>Math.sqrt(Fb*1.15*1.25*7.5625*8/(30*2*12)), u=rf(Ls,LS.syp.Fb[6]);
-    push('Spans',u<=0.95?'ok':'warn','Shed & porch rafters 2x6 @ 24"',`Rear shed (3/12) spans ${ftin(Ls)} clear and uses ${num(u*100)}% of #2 yellow pine's bending strength (20 psf live, 10 dead; longest allowed ${ftin(max(LS.syp.Fb[6]))}). ${u>0.95?`That is right at the limit, with nothing left for a heavier roof. Either set the shed rafters at 16" o.c. (${num(u*200/3)}% used) or buy those boards in #2 spruce (${num(rf(Ls,LS.spf.Fb[6])*100)}% used). `:''}Front porch rafters span ${ftin(Lp)} (${num(rf(Lp,LS.syp.Fb[6])*100)}% used). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`); }
+  { const Ls=BK-DP-1.5*IN-T6, Lp=7.75-1.5*IN, rf=(L,Fb,oc=2)=>(10+20)*oc*L*L/8*12/7.5625/(Fb*1.15*1.25), max=(Fb,oc=2)=>Math.sqrt(Fb*1.15*1.25*7.5625*8/(30*oc*12)), u=rf(Ls,LS.syp.Fb[6],SHED_OC);
+    push('Spans',u<=0.95?'ok':'warn','Shed rafters 2x6 @ 16", porch rafters 2x6 @ 24"',`Rear shed (3/12) spans ${ftin(Ls)} clear and uses ${num(u*100)}% of #2 yellow pine's bending strength at 16" o.c. (20 psf live, 10 dead; longest allowed ${ftin(max(LS.syp.Fb[6],SHED_OC))}). At 24" o.c. it would be ${num(rf(Ls,LS.syp.Fb[6])*100)}%${rf(Ls,LS.syp.Fb[6])>1?', overstressed':''}. Front porch rafters span ${ftin(Lp)} at 24" o.c. (${num(rf(Lp,LS.syp.Fb[6])*100)}% used). Bedroom ceiling joists 2x6 @ 16" span ${ftin(BK-DP)} (no attic storage).`); }
   // ---- lumber species: the same members checked in #2 Southern Yellow Pine and #2 Spruce-Pine-Fir ----
   { const rows=[], pc=v=>num(v*100)+'%', bm=(nm,size,pl,L,w)=>{ const d=BEAM_D[size], n=+size.slice(2), b=1.5*pl, fb=w*L*L/8*12/(b*d*d/6), fv=1.5*w*L/2/(b*d), r=k=>Math.max(fb/(LS[k].Fb[n]*1.25),fv/(LS[k].Fv*1.25)); rows.push([nm,r('syp'),r('spf')]); };
     if(STATS.porchBeam) bm(`Porch beam (${STATS.porchBeam.plies}) ${STATS.porchBeam.size}`,STATS.porchBeam.size,STATS.porchBeam.plies,Math.max(...STATS.porchBeam.spans),STATS.porchBeam.W_TL);
     if(STATS.patioBeam) bm(`Patio beam (${STATS.patioBeam.plies}) ${STATS.patioBeam.size}`,STATS.patioBeam.size,STATS.patioBeam.plies,Math.max(...STATS.patioBeam.spans),STATS.patioBeam.W_TL);
-    { const L=BK-DP-1.5*IN-T6, m=60*L*L/8*12/7.5625; rows.push(['Shed rafters 2x6 @ 24"',m/(LS.syp.Fb[6]*1.4375),m/(LS.spf.Fb[6]*1.4375)]); }
+    { const L=BK-DP-1.5*IN-T6, m=30*SHED_OC*L*L/8*12/7.5625; rows.push(['Shed rafters 2x6 @ 16"',m/(LS.syp.Fb[6]*1.4375),m/(LS.spf.Fb[6]*1.4375)]); }
     if(STATS.chkSup){ const Le=(PLATE1-11.875*IN)*12, cap=(A,d,Fc)=>{ const F=0.822*0.51e6/(Le/d)**2/Fc, a=(1+F)/1.6; return Fc*(a-Math.sqrt(a*a-F/0.8))*A; }, C=STATS.chkSup;
       rows.push(['Column P2 (3) 2x6',C.P2/(0.6*cap(24.75,4.5,LS.syp.Fc[6])),C.P2/(0.6*cap(24.75,4.5,LS.spf.Fc[6]))]); rows.push(['B1 end post (3) 2x4',C.R/(3*cap(5.25,3.5,LS.syp.Fc[4])),C.R/(3*cap(5.25,3.5,LS.spf.Fc[4]))]); }
     if(STATS.chkSH) rows.push(['Stair header (2) 2x12',Math.max(STATS.chkSH.fb/LS.syp.Fb[12],STATS.chkSH.fv/LS.syp.Fv),Math.max(STATS.chkSH.fb/LS.spf.Fb[12],STATS.chkSH.fv/LS.spf.Fv)]);
@@ -1854,7 +1855,7 @@ function buildChecks(){
     ['ok','Continuous load path','H2.5A at every truss and rafter bearing; MSTA36 straps across the floor @ 48".'],
     ['ok','#2 Southern Yellow Pine framing','Regional species; every piece cut from standard 8\'–20\' stock.'],
     ['ok','2x6 exterior walls, insulated 2-ply headers','Matches the 6-1/2" exterior wall note on A-1. California corners and backers counted.'],
-    ['ok','5/8" radiant-barrier OSB roof deck on trusses and rafters @ 24" o.c.','Stiffer deck at 24" spacing (no H-clips needed); radiant barrier cuts attic heat gain in the cooling-dominated Southeast.'],
+    ['ok','5/8" radiant-barrier OSB roof deck on trusses and porch rafters @ 24" o.c., shed rafters @ 16"','Stiffer deck at 24" spacing (no H-clips needed); radiant barrier cuts attic heat gain in the cooling-dominated Southeast.'],
     ['ok','23/32" T&G subfloor, glued and screwed','Long edge across joists, staggered 4\'.'],
     ['ok','Fire blocking in gable walls over 10\'','Mid-height row in the raked loft walls (R602.8).'],
     ['info','Termite protection not priced','Consider borate-treated framing or a soil treatment for the slab.'],
@@ -3196,8 +3197,8 @@ async function exportPdfSet(){
         const rimLF=M.filter(m=>m.layer==='floor'&&m.cat==='Rim').reduce((a,m)=>a+(m.len||0),0), sbLF=M.filter(m=>m.cat==='Strongback').reduce((a,m)=>a+(m.len||0),0);
         const shRx=cH?Math.round(cH.w*cH.L/2):0, rows=[
           ['T1','Roof truss, asym. scissor (owner STL)',`${STATS.trusses}`,`26'-0" + 18" tails`,'@ 24" o.c.',`Front wall plate ${ftin(PLATE2F)} · rear plate ${ftin(PLATE2B)}; H2.5A each end`,'Supplier design'],
-          ['R1','Rear shed rafter, 2x6 #2 SYP','—',ftin(BK-DP+OH),'@ 24" o.c., 3/12','Ledger on rear wall · PB; H2.5A',`${ftin(BK-DP)} vs ~13'-0" allow.`],
-          ['R2','Porch rafter, 2x6 #2 SYP','—',"8'-0\" +",'@ 24" o.c., 3/12','Ledger · PM; H2.5A',`8'-0" vs ~13'-0" allow.`],
+          ['R1','Rear shed rafter, 2x6 #2 SYP','—',ftin(BK-DP+OH),'@ 16" o.c., 3/12','Ledger on rear wall · PB; H2.5A',`${ftin(BK-DP-1.5*IN-T6)} clear vs ${ftin(Math.sqrt(LS.syp.Fb[6]*1.4375*7.5625*8/(30*SHED_OC*12)))} allow.`],
+          ['R2','Porch rafter, 2x6 #2 SYP','—',"8'-0\" +",'@ 24" o.c., 3/12','Ledger · PM; H2.5A',`${ftin(7.75-1.5*IN)} clear vs ${ftin(Math.sqrt(LS.syp.Fb[6]*1.4375*7.5625*8/(60*12)))} allow.`],
           ['ER','Gable end rafter, 2x6 #2 SYP (7/12 front, 4/12 rear)','4',ftin(YR+OH)+' / '+ftin(DP+OHR-YR),'One each side of peak, both gables','Raked top plate of gable wall U3 / U4; H2.5A @ 48"','Bears full length on wall'],
           ['GL','Gable ladder: 2x6 blocks + 2x6 fly rafter','—','18" rake','@ 24" o.c.','Blocks face-nailed to ER and fly rafter','Nominal'],
           ['FT1',`${STATS.joistName}, hung from B1`,String(n('FT1')),len(/rear bay \(hung/),STATS.floorLayout?`@ ${ftin(STATS.floorLayout.rear/12)} o.c.`:'@ 16"','Top-flange hanger to B1 · bears on rear rim',`${ftin(STATS.joistSpan)} clear vs ~22'-0"`],
@@ -4170,7 +4171,7 @@ function framingSection(){
     ${UI.row('2nd floor',sel('o-j',[['ft','12" floor truss @ 16"'],['ft16','16" floor truss @ 16"'],['ij','11-7/8" I-joist @ 16"'],['syp','2x12 SYP @ 16"']]))}
     ${UI.row('Headers',sel('o-h',[['auto','Built-up, sized by span'],['std','Built-up, deepest fit'],['lvl','LVL']]))}
     ${UI.row('Stair',sel('o-st',[['land2','1 step + landing'],['land1','Landing only'],['land6','6 steps + landing']]))}
-    ${UI.row('Bedroom',o('o-bd',[['11',"11' (37'-6½\" overall)"],[String(37-26-5.5/12-1/12),"10'-5½\" (37' overall)"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
+    ${UI.row('Bedroom',o('o-bd',[[String(38-26-5.5/12-1/12),"11'-5½\" (38' overall)"],['11',"11' (37'-6½\" overall)"],[String(37-26-5.5/12-1/12),"10'-5½\" (37' overall)"],['10',"10'"],['0','As drawn']],state.bedClear||0),'Clear depth')}
     ${UI.row('Porch posts',o('o-pp',[['4','4'],['5','5','Adds a post in the long bay']],state.porchPosts))}
     ${UI.row('Trusses',o('o-truss',[['1','Owner STL · 24" o.c.','Common truss from the supplied STL at 24" o.c.; stick-framed gable ends; front seat 10" above the loft floor on a balloon-framed front wall (no knee wall) so the loft bath takes a 6\'-4" door'],['0','Parametric · 24" o.c.','The model\'s own scissor truss (heel and loft options below)']],state.trussStl?'1':'0'))}
     ${state.trussStl?`<div class="prow"><span class="pl">Truss profile</span><div class="acts"><button class="btn" id="b-dxf">Export DXF</button></div></div>`:''}
